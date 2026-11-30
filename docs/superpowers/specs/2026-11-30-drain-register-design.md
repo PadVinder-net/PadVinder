@@ -45,7 +45,7 @@ What would make this a failure even if it works:
 - A drain that changes transects without someone seeing it happen.
 - A route on the map that a volunteer cannot walk because it cuts through houses.
 - Drain locations reaching anyone outside the organization (other organizations, applicants, the public). Only a bounding box leaves our server to fetch streets.
-- A base map that stops working because a free service changed its terms, during the season.
+- A base map that cannot be replaced quickly when the free service it uses stops or changes its terms. Its address lives in one place.
 
 ## Constraints
 
@@ -75,7 +75,7 @@ Decided with the maintainer between 25 and 30 November 2026.
 **Who a drain belongs to.** Considered:
 
 1. _A drain has a working group_, assigned by an admin after the import; a route holds only its group's drains. Rejected: an extra step after every import, and drains on a border have to pick one group.
-2. _A drain belongs only to its organization; its working groups follow from the transects it is on_ (chosen, 30 November 2026). Only transects have a working group. Coordinators draw routes for their own groups anywhere in the organization. A drain may be on several transects (the maintainer leans towards allowing overlap, 27 November 2026). That is harmless: check status is per drain, so a drain just checked on one route shows as checked on the other.
+2. _A drain belongs only to its organization; its working groups follow from the transects it is on_ (chosen, 30 November 2026). Only transects have a working group. Coordinators draw routes for their own groups anywhere in the organization. A drain may be on several transects (decided by the maintainer on 30 November 2026). That is harmless: check status is per drain, so a drain just checked on one route shows as checked on the other.
 
 **The route editor.** Considered:
 
@@ -84,8 +84,8 @@ Decided with the maintainer between 25 and 30 November 2026.
 
 **The base map.** Considered:
 
-1. _A self-hosted vector tile file_ (recommended, the author's call; see "The base map"): a Protomaps extract of the Netherlands from OpenStreetMap, as one PMTiles file on our own disk, served by our API, read by MapLibre with the `pmtiles` plugin. No third party sees who looks at which area, nothing to break during the season, no cost beyond disk.
-2. _OpenFreeMap_, a free public tile service without keys or limits, run by one company in Hungary on donations, "as-is" and without SLA. A good stopgap, but a third party sees every map view, and the area someone views reveals roughly where the drains are.
+1. _OpenFreeMap_ (chosen by the maintainer "for now", 30 November 2026): a free public service of OpenStreetMap vector tiles, without keys, registration or limits, run by one company in Hungary on donations, "as-is" and without SLA. Its access logs keep no IP addresses. The whole step is one style URL. Accepted costs: a third party sees which areas people look at, and it could stop.
+2. _A self-hosted vector tile file_: a Protomaps extract of the Netherlands as one PMTiles file on our own disk, served by our API. No third party, nothing to break during the season, but a command to make the extract, a directory outside the releases, bundled style, fonts and sprites, and a fixture extract for development and CI. A follow-up.
 3. _OpenStreetMap's own raster tiles_ (`tile.openstreetmap.org`): best effort, may be blocked without notice, raster only. Rejected.
 
 ## Design
@@ -294,15 +294,11 @@ One map component in `packages/ui` (`MapView` or similar), MapLibre GL JS throug
 
 ### The base map
 
-_(The author's call, for the maintainer to check; see "Approaches".)_
-
-- **Tiles:** an extract of the Netherlands from the Protomaps daily build (`pmtiles extract … --bbox=… --maxzoom=15`), one `.pmtiles` file. Its size must be measured; it has to fit next to the app on the 50 GB disk. If the country is too large, one extract per organization's region instead.
-- **Where it lives:** on the server in a directory outside the release directories, so a deploy does not copy it. The path comes from an environment variable. An `infra/` command makes or refreshes the extract and places it, a few times a year.
-- **Serving:** the API serves the file with HTTP range requests, to logged-in users only. The browser reads it with the `pmtiles` protocol for MapLibre. The style (Protomaps basemaps, CC0), fonts (SIL OFL) and sprites (MIT) are bundled into the apps, not fetched from a third party.
-- **Local development and CI:** a small extract (a few megabytes) around the seed's area is committed as a fixture, so setup, the end-to-end tests and the visual tests need no download. It is OpenStreetMap data under its open licence, with the attribution in a README next to it. _(Author's call.)_ The server's extract is made by the `infra/` command on the maintainer's machine and copied over SSH, like a deploy.
-- **Licence:** the tiles are an ODbL Produced Work; the attribution above covers them.
-
-If the extract turns out impractical, OpenFreeMap is the stopgap: only the style URL changes.
+- **OpenFreeMap** (chosen by the maintainer on 30 November 2026, "for now"): the style `https://tiles.openfreemap.org/styles/liberty` or one of its other styles, chosen by the builder for legibility of streets and paths. No key.
+- **One place.** The style URL is a single constant in `packages/ui`, so a move to a self-hosted extract (a follow-up) changes only that constant and adds the serving.
+- **Attribution:** MapLibre's attribution control shows OpenFreeMap's text ("OpenFreeMap © OpenMapTiles Data from OpenStreetMap") with the link to <https://www.openstreetmap.org/copyright>; that covers the "© OpenStreetMap-bijdragers" rule above.
+- **Tests:** stories, visual tests, component tests and end-to-end tests use a plain style without tiles (a background colour), so CI never calls OpenFreeMap and screenshots stay the same. Only the running apps load it. _(Author's call.)_
+- **Privacy note:** the browser asks OpenFreeMap for tiles, so OpenFreeMap sees the person's IP address and which area they view; it sets no cookies and keeps no IP addresses in its access logs (its privacy page, checked 30 November 2026). The drains themselves never go there.
 
 ### API
 
@@ -314,7 +310,6 @@ All under `/api`, Zod schemas in `packages/contracts`, errors with `apiErrorSche
 - `POST /drain-imports/{id}/presence`, `POST /drain-imports/{id}/mail-me`, `POST /drain-imports/{id}/retry`, `POST /drain-imports/{id}/discard`, `POST /drain-imports/{id}/apply` (409 `import_outdated`, 409 `import_not_ready`).
 - `GET /organizations/{id}/transects` (search, working group, page), `POST /organizations/{id}/transects`, `GET /transects/{id}` (with its drains in order and the drains along it but not on it), `PATCH /transects/{id}` (`name`, `workingGroupId`, `active`, `route`).
 - `GET /organizations/{id}/street-network`: segments as GeoJSON within the organization's drains plus 500 m.
-- `GET /map/tiles.pmtiles` (range requests) for the base map.
 
 New error codes: `invalid_drain_file`, `coordinate_system_required`, `import_outdated`, `import_not_ready`, `transect_changed`, `drain_not_along_line`, with Dutch texts in `packages/ui/src/lib/messages.ts`.
 
@@ -326,7 +321,7 @@ New live events, both audience `organization`: `drains-changed` (after an import
 
 ### Seed
 
-Made-up drains for "Paddentrek Voorbeeldstad" around one area, with one or two drain routes, and the matching street cells, so the pages show something after setup without Overpass. The location is not one of the municipality's drains; the repository is public. _Which area is the builder's call, together with the local tile extract._
+Made-up drains for "Paddentrek Voorbeeldstad" around one area, with one or two drain routes, and the matching street cells, so the pages show something after setup without Overpass. The location is not one of the municipality's drains; the repository is public. _Which area is the builder's call._
 
 ### Tests
 
@@ -344,7 +339,7 @@ As `AGENTS.md` asks, and in particular:
 ## Order of work
 
 1. **Proof of the route editor** (throwaway, not merged): Terra Draw with the route snap mode on a network fetched from Overpass for a small test area, in a plain page. It must show: routing between clicked points, straight legs, removing the last point, starting over, editing a saved line from its waypoints, and the size of network it handles smoothly. If it fails, the same proof with `route_snapper`. The result decides the editor's library; the builder reports it to the maintainer before step 4.
-2. **The map:** the base map extract and its serving, the map component with stories, OpenStreetMap attribution.
+2. **The map:** the map component with OpenFreeMap, its stories and the plain test style, attribution.
 3. **Drains:** the tables, the importer and the worker job, the street network, the four import steps, the drains page, download, mails, audit, events.
 4. **Transects:** the tables, the list, the detail page, the editor, audit, events; the glossary and `AGENTS.md`.
 
@@ -367,7 +362,8 @@ As `AGENTS.md` asks, and in particular:
 - Fetching streets for an area without drains, and refreshing old cells.
 - Square or round, drain types, and the emptying calendar, once the municipality's data is known.
 - A self-hosted Overpass or a Geofabrik extract, if the public instances turn out unreliable.
+- A self-hosted base map (a Protomaps extract as a PMTiles file served by our API), replacing OpenFreeMap.
 
 ## Open questions
 
-- Whether a drain may be on more than one transect is with the maintainer and the team; this design allows it. Allowing only one would add a check on save and a sentence in the editor.
+None that block planning.
