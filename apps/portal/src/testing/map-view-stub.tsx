@@ -20,7 +20,8 @@ const key = (target: MapTarget | null | undefined) =>
 /**
  * A stand-in for `MapView` in jsdom, where MapLibre cannot render: one button per drain
  * (`Put {id}`) and import change (`Wijziging {id}`), `onHover` on pointer enter and leave,
- * `onSelect` on click, and `hovered` and `selected` as `data-hovered` and `data-selected`.
+ * `onSelect` on click, `hovered` and `selected` as `data-hovered` and `data-selected`, and the
+ * `instructions` as they are.
  */
 export function MapViewStub({
   drains = [],
@@ -33,6 +34,7 @@ export function MapViewStub({
   onSelect,
   onMapClick,
   children,
+  instructions,
   ref,
   ariaLabel,
 }: MapViewProps) {
@@ -76,6 +78,7 @@ export function MapViewStub({
           Klik op de kaart
         </button>
       )}
+      {instructions}
       {children}
     </div>
   );

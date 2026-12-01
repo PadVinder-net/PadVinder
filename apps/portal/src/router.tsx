@@ -108,10 +108,26 @@ const pages: RouteObject[] = [
     ),
   },
   {
+    path: "transects/new",
+    element: (
+      <RequireManagesSomething>
+        <TransectPage mode="new" />
+      </RequireManagesSomething>
+    ),
+  },
+  {
     path: "transects/:transectId",
     element: (
       <RequireManagesSomething>
         <TransectPage mode="view" />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "transects/:transectId/edit",
+    element: (
+      <RequireManagesSomething>
+        <TransectPage mode="edit" />
       </RequireManagesSomething>
     ),
   },

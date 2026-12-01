@@ -1,5 +1,13 @@
-import { apiErrorCode, useDrainMap, useTransect, useTransectMap } from "@padvinder/api-client";
-import type { Transect } from "@padvinder/contracts";
+import {
+  apiErrorCode,
+  mayCreateTransect,
+  useDrainMap,
+  useMe,
+  useOrganizations,
+  useTransect,
+  useTransectMap,
+} from "@padvinder/api-client";
+import type { MeResponse, Transect } from "@padvinder/contracts";
 import {
   Button,
   MapSplitLayout,
@@ -19,17 +27,27 @@ import {
 import { Link, useParams } from "react-router";
 import { LoadError } from "./load-error";
 import { NotFoundPage } from "./not-found-page";
+import {
+  drainOrganizationsFor,
+  useChosenOrganization,
+  type DrainOrganization,
+} from "./organization-chooser";
+import { TransectEditor } from "./transect-editor";
 
 export type TransectPageMode = "view" | "edit" | "new";
 
 /**
- * One transect (`/transects/{transectId}`): its name, its drains in walking order and a map.
- * Only the view is built here; the editor follows.
+ * One transect (`/transects/{transectId}`): its name, its drains in walking order and a map; with
+ * `edit` (`/transects/{transectId}/edit`) the editor, for someone who may change it. `new`
+ * (`/transects/new?organization=`) is the editor for a new transect.
  */
 export function TransectPage({ mode }: { mode: TransectPageMode }) {
+  return mode === "new" ? <NewTransect /> : <ExistingTransect mode={mode} />;
+}
+
+function ExistingTransect({ mode }: { mode: "view" | "edit" }) {
   const { transectId = "" } = useParams();
   const transect = useTransect(transectId);
-  if (mode !== "view") return <NotFoundPage />;
   if (transect.isPending)
     return (
       <main className="mx-auto max-w-7xl p-4">
@@ -45,8 +63,63 @@ export function TransectPage({ mode }: { mode: TransectPageMode }) {
       </main>
     );
   }
+  if (mode === "edit") {
+    if (!transect.data.mayEdit) return <NotFoundPage />;
+    return (
+      <TransectEditor
+        key={transect.data.id}
+        mode="edit"
+        transect={transect.data}
+        organizationId={transect.data.organizationId}
+      />
+    );
+  }
   // A new page per transect, so nothing of one shows on another.
   return <TransectView key={transect.data.id} transect={transect.data} />;
+}
+
+/** The editor for a new transect in the organization of `?organization=`, for whoever may make one there. */
+function NewTransect() {
+  const me = useMe().data;
+  if (!me) return null;
+  return me.user.isPlatformAdmin ? (
+    <NewTransectOfAll me={me} />
+  ) : (
+    <NewTransectIn me={me} organizations={drainOrganizationsFor(me, undefined)} />
+  );
+}
+
+function NewTransectOfAll({ me }: { me: MeResponse }) {
+  const organizations = useOrganizations();
+  if (!organizations.data) {
+    return (
+      <main className="mx-auto max-w-7xl p-4">
+        {organizations.error ? (
+          <LoadError onRetry={() => void organizations.refetch()} />
+        ) : (
+          <p className="text-lg">Even geduld…</p>
+        )}
+      </main>
+    );
+  }
+  return (
+    <NewTransectIn
+      me={me}
+      organizations={drainOrganizationsFor(me, organizations.data.organizations)}
+    />
+  );
+}
+
+function NewTransectIn({
+  me,
+  organizations,
+}: {
+  me: MeResponse;
+  organizations: DrainOrganization[];
+}) {
+  const { organizationId } = useChosenOrganization(organizations, "/transects");
+  if (organizationId === null || !mayCreateTransect(me, organizationId)) return <NotFoundPage />;
+  return <TransectEditor key={organizationId} mode="new" organizationId={organizationId} />;
 }
 
 function TransectView({ transect }: { transect: Transect }) {
