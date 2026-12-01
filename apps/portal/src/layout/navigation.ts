@@ -14,6 +14,7 @@ export function navigationFor(me: MeResponse): NavItem[] {
     items.push({ label: "Werkgroepen", to: "/working-groups" });
     items.push({ label: "Aanmeldingen", to: "/membership-requests" });
     items.push({ label: "Putten", to: "/drains" });
+    items.push({ label: "Trajecten", to: "/transects" });
   }
   const [onlyOrganization, ...otherOrganizations] = me.organizationAdminOf;
   if (me.user.isPlatformAdmin || otherOrganizations.length > 0) {

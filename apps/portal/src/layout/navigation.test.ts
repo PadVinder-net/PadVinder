@@ -29,6 +29,7 @@ test("navigationFor puts Aanmeldingen after Werkgroepen for a coordinator", () =
     { label: "Werkgroepen", to: "/working-groups" },
     { label: "Aanmeldingen", to: "/membership-requests" },
     { label: "Putten", to: "/drains" },
+    { label: "Trajecten", to: "/transects" },
   ]);
 });
 
@@ -38,6 +39,7 @@ test("navigationFor", () => {
     ["Werkgroepen", "/working-groups"],
     ["Aanmeldingen", "/membership-requests"],
     ["Putten", "/drains"],
+    ["Trajecten", "/transects"],
     ["Organisatie", "/organizations/0192f3c0-0000-7000-8000-0000000000a2"],
     ["Logboek", "/audit-log"],
   ]);
@@ -45,6 +47,7 @@ test("navigationFor", () => {
     { label: "Werkgroepen", to: "/working-groups" },
     { label: "Aanmeldingen", to: "/membership-requests" },
     { label: "Putten", to: "/drains" },
+    { label: "Trajecten", to: "/transects" },
     { label: "Organisatie", to: "/organizations/0192f3c0-0000-7000-8000-0000000000a2" },
     { label: "Logboek", to: "/audit-log" },
   ]);
@@ -52,6 +55,7 @@ test("navigationFor", () => {
     ["Werkgroepen", "/working-groups"],
     ["Aanmeldingen", "/membership-requests"],
     ["Putten", "/drains"],
+    ["Trajecten", "/transects"],
     ["Organisaties", "/organizations"],
     ["Logboek", "/audit-log"],
   ]);
@@ -59,6 +63,7 @@ test("navigationFor", () => {
     "/working-groups",
     "/membership-requests",
     "/drains",
+    "/transects",
     "/organizations",
     "/species",
     "/audit-log",
@@ -70,6 +75,7 @@ test("navigationFor", () => {
     "Werkgroepen",
     "Aanmeldingen",
     "Putten",
+    "Trajecten",
     "Organisaties",
     "Soorten",
     "Logboek",
@@ -87,6 +93,7 @@ test("navigationFor", () => {
     "/working-groups",
     "/membership-requests",
     "/drains",
+    "/transects",
     "/organizations",
     "/species",
     "/audit-log",
@@ -143,4 +150,18 @@ test("Putten comes after Aanmeldingen for everyone who manages something", () =>
   }
   expect(navigationFor(meFixture).map((item) => item.label)).not.toContain("Putten");
   expect(navigationFor(applicantMeFixture).map((item) => item.label)).not.toContain("Putten");
+});
+
+test("Trajecten comes after Putten for everyone who manages something", () => {
+  for (const me of [
+    coordinatorMeFixture,
+    organizationAdminMe,
+    twoOrganizationAdminMe,
+    platformAdminMeFixture,
+  ]) {
+    const labels = navigationFor(me).map((item) => item.label);
+    expect(labels[labels.indexOf("Putten") + 1]).toBe("Trajecten");
+  }
+  expect(navigationFor(meFixture).map((item) => item.label)).not.toContain("Trajecten");
+  expect(navigationFor(applicantMeFixture).map((item) => item.label)).not.toContain("Trajecten");
 });
