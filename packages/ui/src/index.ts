@@ -40,6 +40,14 @@ export {
   passkeyErrorMessage,
   personOutsideOrganizationMessage,
   speciesNameTakenMessage,
+  transectDrainsNotAlongMessage,
+  transectNameMissingMessage,
+  transectNameTakenMessage,
+  transectTooFewPointsMessage,
+  transectTooLongMessage,
+  transectTooManyBendsMessage,
+  transectTooManyDrainsMessage,
+  transectTooManyPointsMessage,
   workingGroupNameTakenMessage,
 } from "./lib/messages";
 export { foldText, filterWorkingGroups } from "./lib/filter-working-groups";
@@ -193,3 +201,17 @@ export {
   locateOnLine,
 } from "./lib/along-line";
 export { followLine, transectDrainLists, type LineDrain } from "./lib/transect-drains";
+export { Switch } from "./components/ui/switch";
+export {
+  transectCountsText,
+  transectLegendLabel,
+  transectSubtitle,
+  transectSubtitleParts,
+} from "./lib/transects";
+export { TransectTable, type TransectTableProps } from "./components/transects/transect-table";
+export {
+  TransectDrainList,
+  type TransectDrainListProps,
+} from "./components/transects/transect-drain-list";
+export { TransectFields, type TransectFieldsProps } from "./components/transects/transect-fields";
+export { RouteEditorBox, type RouteEditorBoxProps } from "./components/transects/route-editor-box";
