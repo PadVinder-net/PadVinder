@@ -30,3 +30,22 @@ test("fails the dev server on a PORTAL_PORT that is not a number", () => {
   vi.stubEnv("PORTAL_PORT", "abc");
   expect(resolveDev).toThrow(/PORTAL_PORT/);
 });
+
+test("a build uses OpenFreeMap even with MAP_STYLE=fixture", () => {
+  vi.stubEnv("MAP_STYLE", "fixture");
+  expect(resolve().define?.__MAP_STYLE_URL__).toBe(
+    JSON.stringify("https://tiles.openfreemap.org/styles/liberty"),
+  );
+});
+
+test("the dev server uses the fixture with MAP_STYLE=fixture", () => {
+  vi.stubEnv("PORTAL_PORT", "4102");
+  vi.stubEnv("MAP_STYLE", "fixture");
+  expect(resolveDev().define?.__MAP_STYLE_URL__).toBe(JSON.stringify("/map-fixture/style.json"));
+});
+
+test("the dev server refuses an unknown MAP_STYLE", () => {
+  vi.stubEnv("PORTAL_PORT", "4102");
+  vi.stubEnv("MAP_STYLE", "fixtures");
+  expect(resolveDev).toThrow(/MAP_STYLE must be fixture or openfreemap/);
+});
