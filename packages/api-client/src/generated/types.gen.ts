@@ -2792,6 +2792,256 @@ export type ApplyDrainImportResponses = {
 
 export type ApplyDrainImportResponse = ApplyDrainImportResponses[keyof ApplyDrainImportResponses];
 
+export type ListTransectsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        search?: string;
+        workingGroupId?: string;
+        cursor?: string;
+    };
+    url: '/api/organizations/{organizationId}/transects';
+};
+
+export type ListTransectsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListTransectsError = ListTransectsErrors[keyof ListTransectsErrors];
+
+export type ListTransectsResponses = {
+    /**
+     * Default Response
+     */
+    200: TransectListResponse;
+};
+
+export type ListTransectsResponse = ListTransectsResponses[keyof ListTransectsResponses];
+
+export type CreateTransectData = {
+    body: CreateTransectRequestInput;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organizationId}/transects';
+};
+
+export type CreateTransectErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type CreateTransectError = CreateTransectErrors[keyof CreateTransectErrors];
+
+export type CreateTransectResponses = {
+    /**
+     * Default Response
+     */
+    201: Transect;
+};
+
+export type CreateTransectResponse = CreateTransectResponses[keyof CreateTransectResponses];
+
+export type ListTransectMapData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        search?: string;
+        workingGroupId?: string;
+        status?: 'all' | 'active';
+    };
+    url: '/api/organizations/{organizationId}/transects/map';
+};
+
+export type ListTransectMapErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListTransectMapError = ListTransectMapErrors[keyof ListTransectMapErrors];
+
+export type ListTransectMapResponses = {
+    /**
+     * Default Response
+     */
+    200: TransectMapResponse;
+};
+
+export type ListTransectMapResponse = ListTransectMapResponses[keyof ListTransectMapResponses];
+
+export type GetTransectData = {
+    body?: never;
+    path: {
+        transectId: string;
+    };
+    query?: never;
+    url: '/api/transects/{transectId}';
+};
+
+export type GetTransectErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetTransectError = GetTransectErrors[keyof GetTransectErrors];
+
+export type GetTransectResponses = {
+    /**
+     * Default Response
+     */
+    200: Transect;
+};
+
+export type GetTransectResponse = GetTransectResponses[keyof GetTransectResponses];
+
+export type UpdateTransectData = {
+    body: UpdateTransectRequestInput;
+    path: {
+        transectId: string;
+    };
+    query?: never;
+    url: '/api/transects/{transectId}';
+};
+
+export type UpdateTransectErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type UpdateTransectError = UpdateTransectErrors[keyof UpdateTransectErrors];
+
+export type UpdateTransectResponses = {
+    /**
+     * Default Response
+     */
+    200: Transect;
+};
+
+export type UpdateTransectResponse = UpdateTransectResponses[keyof UpdateTransectResponses];
+
+export type GetStreetNetworkData = {
+    body?: never;
+    path?: never;
+    query: {
+        organizationId: string;
+    };
+    url: '/api/street-network';
+};
+
+export type GetStreetNetworkErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetStreetNetworkError = GetStreetNetworkErrors[keyof GetStreetNetworkErrors];
+
+export type GetStreetNetworkResponses = {
+    /**
+     * Default Response
+     */
+    200: StreetNetwork;
+};
+
+export type GetStreetNetworkResponse = GetStreetNetworkResponses[keyof GetStreetNetworkResponses];
+
 export type ListAuditLogEntriesData = {
     body?: never;
     path?: never;
