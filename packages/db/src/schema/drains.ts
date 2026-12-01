@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { drainImportStatusSchema } from "@padvinder/contracts";
+import { drainImportStatusSchema, FAR_FROM_STREET_M } from "@padvinder/contracts";
 import { users } from "./auth";
 import { organizations } from "./organizations";
 
@@ -102,7 +102,9 @@ export const drains = pgTable(
     // Above `FAR_FROM_STREET_M` (15 m), or unknown.
     farFromStreet: boolean("far_from_street")
       .notNull()
-      .generatedAlwaysAs(sql`distance_to_street_m is null or distance_to_street_m > 15`),
+      .generatedAlwaysAs(
+        sql`distance_to_street_m is null or distance_to_street_m > ${sql.raw(String(FAR_FROM_STREET_M))}`,
+      ),
     createdByImportId: uuid("created_by_import_id")
       .notNull()
       .references(() => drainImports.id),
@@ -158,7 +160,7 @@ export const drainImportRows = pgTable(
     farFromStreet: boolean("far_from_street")
       .notNull()
       .generatedAlwaysAs(
-        sql`(coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > 15)`,
+        sql`(coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > ${sql.raw(String(FAR_FROM_STREET_M))})`,
       ),
   },
   (table) => [

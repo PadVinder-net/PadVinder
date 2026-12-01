@@ -141,20 +141,18 @@ export async function handleDeadDrainImport(deps: DrainImportDeps, job: QueueJob
     return;
   }
   const { drainImportId } = parsed.data;
-  const logger = jobLogger(deps, job, drainImportId);
-  // There is no run to quote: the stored log is the line that the job died. Only an import that
-  // is still preparing gets it (and the error line); failDrainImport decides for itself.
-  const record = await getDrainImport(deps.db, drainImportId);
-  if (record?.status !== "preparing") {
-    logger.info("A dead drain import job found its import closed");
-    return;
-  }
-  logger.error("A drain import job died; the drain import failed");
+  const bindings = { job: { name: job.name, id: job.id }, drainImportId };
+  // There is no run to quote: the stored log is the line that the job died. It is made quietly,
+  // so the error line reaches the worker's log (and Sentry) only when the import really failed.
+  const stored = collectLines(deps.logger, bindings, { quiet: true });
+  stored.error("A drain import job died; the drain import failed");
   const outcome = await failDrainImport(deps.db, drainImportId, {
     queueMail: deps.queueMail,
-    errorLog: logger.lines(),
+    errorLog: stored.lines(),
   });
-  if (outcome === "skipped") logger.info("A dead drain import job found its import closed");
+  const logger = jobLogger(deps, job, drainImportId);
+  if (outcome === "failed") logger.error("A drain import job died; the drain import failed");
+  else logger.info("A dead drain import job found its import closed");
 }
 
 /**

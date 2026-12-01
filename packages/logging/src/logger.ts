@@ -87,7 +87,9 @@ export type CollectingLogger = Logger & {
  * A child-like logger of a logger made by `createLogger`: the same service, level, serializers
  * and `scrub`, with `bindings` on every line, which writes each finished line to the parent's
  * output and also keeps it for `lines()`. With `quiet` it only keeps them. Make one per job and
- * pass it down; do not make children of it.
+ * pass it down; do not make children of it. The 1 MB cap (`MAX_COLLECTED_LOG_BYTES`) is
+ * approximate: oldest lines go first, one oversized line is kept whole, and the header line
+ * "earlier lines dropped" comes on top of the cap.
  */
 export function collectLines(
   parent: Logger,

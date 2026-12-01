@@ -324,3 +324,19 @@ test("a dead-lettered job stores the line that it died, with its job ID", async 
     job: { id: "job-9" },
   });
 });
+
+test("a dead-lettered job whose import is no longer preparing writes no error line", async () => {
+  const id = await upload();
+  await runImport(fakeOverpass(), id);
+  const before = logger.entries().length;
+  await handleDeadDrainImport(deps(fakeOverpass()), {
+    name: "drain-import-dead",
+    id: "job-10",
+    data: { drainImportId: id },
+  });
+  const added = logger.entries().slice(before);
+  expect(added.map((e) => [e.level, e.msg])).toEqual([
+    ["info", "A dead drain import job found its import closed"],
+  ]);
+  expect(await getDrainImportErrorLog(t!.db, id)).toBeNull();
+});

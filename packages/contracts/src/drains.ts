@@ -36,7 +36,9 @@ export const drainListResponseSchema = z
   .object({
     drains: z.array(drainSchema),
     nextCursor: z.string().nullable(),
+    /** How many drains match the search and the filter, over all pages: the list's "n gevonden". */
     matchingCount: z.number().int(),
+    /** How many drains the organization has, whatever the search and the filter: the page's subtitle. */
     organizationCount: z.number().int(),
   })
   .meta({ id: "DrainListResponse" });
