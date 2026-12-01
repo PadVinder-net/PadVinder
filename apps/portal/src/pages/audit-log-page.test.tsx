@@ -157,6 +157,7 @@ test("an admin of one organization sees no organization filter, no Organisatie c
     "Rollen",
     "Leden en aanmeldingen",
     "Accounts",
+    "Putten",
   ]);
   // Its organizations come from me, not from the platform admins' list.
   expect(requestsTo(requests, "GET", "/api/organizations")).toEqual([]);
@@ -192,6 +193,7 @@ test("a platform admin chooses an organization and an action, and the request ho
     "Leden en aanmeldingen",
     "Accounts",
     "Soorten",
+    "Putten",
   ]);
   // More than one organization and none chosen: the column shows.
   expect(headings()).toEqual(["Wanneer", "Wie", "Wat", "Organisatie"]);

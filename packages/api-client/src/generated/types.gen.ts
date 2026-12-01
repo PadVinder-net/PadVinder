@@ -50,6 +50,7 @@ export type ApiErrorInput = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
 };
 
@@ -68,11 +69,12 @@ export type AccountDeletionBlockedInput = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
     blockers?: Array<AccountDeletionBlockerInput>;
 };
 
-export type AuditActionGroupInput = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species';
+export type AuditActionGroupInput = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains';
 
 export type AuditLogPersonInput = {
     kind: 'named' | 'former_member' | 'deleted_account' | 'platform_admin' | 'system';
@@ -106,6 +108,114 @@ export type AuditLogEntryInput = {
 export type AuditLogPageInput = {
     entries: Array<AuditLogEntryInput>;
     nextCursor: string | null;
+};
+
+export type DrainImportStatusInput = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
+
+export type DrainImportStageInput = 'fetching_streets' | 'building_overview';
+
+export type DrainImportChangeInput = 'new' | 'changed' | 'unchanged' | 'missing';
+
+export type DrainImportCountsInput = {
+    all: number;
+    new: number;
+    changed: number;
+    unchanged: number;
+    missing: number;
+    farFromStreet: number;
+};
+
+export type DrainImportInput = {
+    id: string;
+    organizationId: string;
+    fileName: string;
+    rowCount: number;
+    srid: 28992 | 4326 | 4258;
+    sridSource: 'file' | 'form';
+    status: DrainImportStatusInput;
+    stage: DrainImportStageInput | null;
+    createdAt: string;
+    readyAt: string | null;
+    appliedAt: string | null;
+    counts: DrainImportCountsInput | null;
+};
+
+export type DrainImportRowFilterInput = 'all' | 'new' | 'changed' | 'unchanged' | 'missing' | 'farFromStreet';
+
+export type DrainImportRowInput = {
+    id: string;
+    municipalId: string;
+    change: DrainImportChangeInput;
+    typeFrom: string | null;
+    typeTo: string | null;
+    typeChanged: boolean;
+    movedM: number | null;
+    street: string | null;
+    houseNumber: string | null;
+    farFromStreet: boolean;
+};
+
+export type DrainImportRowsResponseInput = {
+    rows: Array<DrainImportRowInput>;
+    nextCursor: string | null;
+};
+
+export type DrainImportMapChangeInput = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    change: DrainImportChangeInput;
+    previous: {
+        longitude: number;
+        latitude: number;
+    } | null;
+};
+
+export type DrainImportMapResponseInput = {
+    changes: Array<DrainImportMapChangeInput>;
+};
+
+export type DrainInput = {
+    id: string;
+    organizationId: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    location: {
+        longitude: number;
+        latitude: number;
+    };
+    distanceToStreetM: number | null;
+    farFromStreet: boolean;
+    transects: Array<{
+        id: string;
+        name: string;
+        color: string;
+    }>;
+};
+
+export type DrainListFilterInput = 'all' | 'farFromStreet';
+
+export type DrainListResponseInput = {
+    drains: Array<DrainInput>;
+    nextCursor: string | null;
+    matchingCount: number;
+    organizationCount: number;
+};
+
+export type DrainMapPointInput = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    farFromStreet: boolean;
+    transectColor: string | null;
+};
+
+export type DrainMapResponseInput = {
+    drains: Array<DrainMapPointInput>;
 };
 
 export type HealthResponseInput = {
@@ -403,6 +513,7 @@ export type ApiError = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
 };
 
@@ -421,11 +532,12 @@ export type AccountDeletionBlocked = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
     blockers?: Array<AccountDeletionBlocker>;
 };
 
-export type AuditActionGroup = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species';
+export type AuditActionGroup = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains';
 
 export type AuditLogPerson = {
     kind: 'named' | 'former_member' | 'deleted_account' | 'platform_admin' | 'system';
@@ -459,6 +571,114 @@ export type AuditLogEntry = {
 export type AuditLogPage = {
     entries: Array<AuditLogEntry>;
     nextCursor: string | null;
+};
+
+export type DrainImportStatus = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
+
+export type DrainImportStage = 'fetching_streets' | 'building_overview';
+
+export type DrainImportChange = 'new' | 'changed' | 'unchanged' | 'missing';
+
+export type DrainImportCounts = {
+    all: number;
+    new: number;
+    changed: number;
+    unchanged: number;
+    missing: number;
+    farFromStreet: number;
+};
+
+export type DrainImport = {
+    id: string;
+    organizationId: string;
+    fileName: string;
+    rowCount: number;
+    srid: 28992 | 4326 | 4258;
+    sridSource: 'file' | 'form';
+    status: DrainImportStatus;
+    stage: DrainImportStage | null;
+    createdAt: string;
+    readyAt: string | null;
+    appliedAt: string | null;
+    counts: DrainImportCounts | null;
+};
+
+export type DrainImportRowFilter = 'all' | 'new' | 'changed' | 'unchanged' | 'missing' | 'farFromStreet';
+
+export type DrainImportRow = {
+    id: string;
+    municipalId: string;
+    change: DrainImportChange;
+    typeFrom: string | null;
+    typeTo: string | null;
+    typeChanged: boolean;
+    movedM: number | null;
+    street: string | null;
+    houseNumber: string | null;
+    farFromStreet: boolean;
+};
+
+export type DrainImportRowsResponse = {
+    rows: Array<DrainImportRow>;
+    nextCursor: string | null;
+};
+
+export type DrainImportMapChange = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    change: DrainImportChange;
+    previous: {
+        longitude: number;
+        latitude: number;
+    } | null;
+};
+
+export type DrainImportMapResponse = {
+    changes: Array<DrainImportMapChange>;
+};
+
+export type Drain = {
+    id: string;
+    organizationId: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    location: {
+        longitude: number;
+        latitude: number;
+    };
+    distanceToStreetM: number | null;
+    farFromStreet: boolean;
+    transects: Array<{
+        id: string;
+        name: string;
+        color: string;
+    }>;
+};
+
+export type DrainListFilter = 'all' | 'farFromStreet';
+
+export type DrainListResponse = {
+    drains: Array<Drain>;
+    nextCursor: string | null;
+    matchingCount: number;
+    organizationCount: number;
+};
+
+export type DrainMapPoint = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    farFromStreet: boolean;
+    transectColor: string | null;
+};
+
+export type DrainMapResponse = {
+    drains: Array<DrainMapPoint>;
 };
 
 export type HealthResponse = {

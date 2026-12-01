@@ -156,6 +156,13 @@ const entries: Entry[] = [
   },
   { action: "species.deactivated", actor: admin, person: null, species, details: {} },
   { action: "species.activated", actor: admin, person: null, species, details: {} },
+  {
+    action: "drain_import.applied",
+    actor: admin,
+    person: null,
+    organization,
+    details: { newCount: 18, changedCount: 3 },
+  },
   // An action a newer API writes, which this portal does not know.
   { action: "safety_test.published", actor: admin, person: null, details: { version: 2 } },
 ];

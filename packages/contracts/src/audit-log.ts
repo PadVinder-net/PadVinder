@@ -32,6 +32,7 @@ export const auditActions = [
   "species.updated",
   "species.deactivated",
   "species.activated",
+  "drain_import.applied",
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
@@ -43,6 +44,7 @@ export const auditActionGroups = [
   "membership",
   "account",
   "species",
+  "drains",
 ] as const;
 export type AuditActionGroup = (typeof auditActionGroups)[number];
 export const auditActionGroupSchema = z.enum(auditActionGroups).meta({ id: "AuditActionGroup" });
@@ -55,6 +57,7 @@ export const auditActionPrefixes: Record<AuditActionGroup, readonly string[]> = 
   membership: ["membership.", "membership_request."],
   account: ["account.", "passkey."],
   species: ["species."],
+  drains: ["drain_import.", "drain."],
 };
 
 export const AUDIT_LOG_PAGE_SIZE = 50;

@@ -283,6 +283,7 @@ describe("auditLogSentence", () => {
       "Soort gewijzigd: gewone pad, betrouwbaarheidscheck aan",
       "Soort uitgezet: gewone pad",
       "Soort aangezet: gewone pad",
+      "Putten geïmporteerd: 18 nieuw, 3 gewijzigd",
       "safety_test.published",
     ]);
   });
@@ -320,5 +321,19 @@ test("every action group has its label", () => {
     "Leden en aanmeldingen",
     "Accounts",
     "Soorten",
+    "Putten",
   ]);
+});
+
+test("an applied import reads with its counts", () => {
+  expect(
+    auditLogSentence({
+      ...entry,
+      action: "drain_import.applied",
+      details: { newCount: 18, changedCount: 3 },
+    }),
+  ).toBe("Putten geïmporteerd: 18 nieuw, 3 gewijzigd");
+  expect(auditLogSentence({ ...entry, action: "drain_import.applied", details: {} })).toBe(
+    "Putten geïmporteerd: 0 nieuw, 0 gewijzigd",
+  );
 });

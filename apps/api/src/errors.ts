@@ -22,7 +22,7 @@ const REASONS: Record<number, string> = {
 
 const reasonFor = (statusCode: number): string => REASONS[statusCode] ?? "Error";
 
-export type ApiErrorIssue = { path: string; message: string };
+export type ApiErrorIssue = { path: string; message: string; code?: string };
 
 /** An error a route throws on purpose. It becomes the response body as is. */
 export class ApiError extends Error {

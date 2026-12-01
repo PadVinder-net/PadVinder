@@ -184,6 +184,9 @@
                 },
                 "message": {
                   "type": "string"
+                },
+                "code": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -256,6 +259,9 @@
                 },
                 "message": {
                   "type": "string"
+                },
+                "code": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -286,7 +292,8 @@
           "role",
           "membership",
           "account",
-          "species"
+          "species",
+          "drains"
         ]
       },
       "AuditLogPersonInput": {
@@ -433,6 +440,480 @@
         "required": [
           "entries",
           "nextCursor"
+        ]
+      },
+      "DrainImportStatusInput": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "ready",
+          "failed",
+          "applied",
+          "discarded",
+          "expired"
+        ]
+      },
+      "DrainImportStageInput": {
+        "type": "string",
+        "enum": [
+          "fetching_streets",
+          "building_overview"
+        ]
+      },
+      "DrainImportChangeInput": {
+        "type": "string",
+        "enum": [
+          "new",
+          "changed",
+          "unchanged",
+          "missing"
+        ]
+      },
+      "DrainImportCountsInput": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "new": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unchanged": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "missing": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "farFromStreet": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "all",
+          "new",
+          "changed",
+          "unchanged",
+          "missing",
+          "farFromStreet"
+        ]
+      },
+      "DrainImportInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "srid": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  28992
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4326
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4258
+                ]
+              }
+            ]
+          },
+          "sridSource": {
+            "type": "string",
+            "enum": [
+              "file",
+              "form"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/DrainImportStatusInput"
+          },
+          "stage": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DrainImportStageInput"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "readyAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "appliedAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "counts": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DrainImportCountsInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "fileName",
+          "rowCount",
+          "srid",
+          "sridSource",
+          "status",
+          "stage",
+          "createdAt",
+          "readyAt",
+          "appliedAt",
+          "counts"
+        ]
+      },
+      "DrainImportRowFilterInput": {
+        "type": "string",
+        "enum": [
+          "all",
+          "new",
+          "changed",
+          "unchanged",
+          "missing",
+          "farFromStreet"
+        ]
+      },
+      "DrainImportRowInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "change": {
+            "$ref": "#/components/schemas/DrainImportChangeInput"
+          },
+          "typeFrom": {
+            "nullable": true,
+            "type": "string"
+          },
+          "typeTo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "typeChanged": {
+            "type": "boolean"
+          },
+          "movedM": {
+            "nullable": true,
+            "type": "number"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farFromStreet": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "change",
+          "typeFrom",
+          "typeTo",
+          "typeChanged",
+          "movedM",
+          "street",
+          "houseNumber",
+          "farFromStreet"
+        ]
+      },
+      "DrainImportRowsResponseInput": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainImportRowInput"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "nextCursor"
+        ]
+      },
+      "DrainImportMapChangeInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "change": {
+            "$ref": "#/components/schemas/DrainImportChangeInput"
+          },
+          "previous": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "longitude": {
+                "type": "number"
+              },
+              "latitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "longitude",
+              "latitude"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "longitude",
+          "latitude",
+          "change",
+          "previous"
+        ]
+      },
+      "DrainImportMapResponseInput": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainImportMapChangeInput"
+            }
+          }
+        },
+        "required": [
+          "changes"
+        ]
+      },
+      "DrainInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "longitude": {
+                "type": "number"
+              },
+              "latitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "longitude",
+              "latitude"
+            ]
+          },
+          "distanceToStreetM": {
+            "nullable": true,
+            "type": "number"
+          },
+          "farFromStreet": {
+            "type": "boolean"
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "color"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "municipalId",
+          "type",
+          "street",
+          "houseNumber",
+          "location",
+          "distanceToStreetM",
+          "farFromStreet",
+          "transects"
+        ]
+      },
+      "DrainListFilterInput": {
+        "type": "string",
+        "enum": [
+          "all",
+          "farFromStreet"
+        ]
+      },
+      "DrainListResponseInput": {
+        "type": "object",
+        "properties": {
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainInput"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          },
+          "matchingCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "organizationCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "drains",
+          "nextCursor",
+          "matchingCount",
+          "organizationCount"
+        ]
+      },
+      "DrainMapPointInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "farFromStreet": {
+            "type": "boolean"
+          },
+          "transectColor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "longitude",
+          "latitude",
+          "farFromStreet",
+          "transectColor"
+        ]
+      },
+      "DrainMapResponseInput": {
+        "type": "object",
+        "properties": {
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainMapPointInput"
+            }
+          }
+        },
+        "required": [
+          "drains"
         ]
       },
       "HealthResponseInput": {
@@ -1564,6 +2045,9 @@
                 },
                 "message": {
                   "type": "string"
+                },
+                "code": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1639,6 +2123,9 @@
                 },
                 "message": {
                   "type": "string"
+                },
+                "code": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -1671,7 +2158,8 @@
           "role",
           "membership",
           "account",
-          "species"
+          "species",
+          "drains"
         ]
       },
       "AuditLogPerson": {
@@ -1823,6 +2311,493 @@
         "required": [
           "entries",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "DrainImportStatus": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "ready",
+          "failed",
+          "applied",
+          "discarded",
+          "expired"
+        ]
+      },
+      "DrainImportStage": {
+        "type": "string",
+        "enum": [
+          "fetching_streets",
+          "building_overview"
+        ]
+      },
+      "DrainImportChange": {
+        "type": "string",
+        "enum": [
+          "new",
+          "changed",
+          "unchanged",
+          "missing"
+        ]
+      },
+      "DrainImportCounts": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "new": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unchanged": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "missing": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "farFromStreet": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "all",
+          "new",
+          "changed",
+          "unchanged",
+          "missing",
+          "farFromStreet"
+        ],
+        "additionalProperties": false
+      },
+      "DrainImport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "srid": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  28992
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4326
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4258
+                ]
+              }
+            ]
+          },
+          "sridSource": {
+            "type": "string",
+            "enum": [
+              "file",
+              "form"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/DrainImportStatus"
+          },
+          "stage": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DrainImportStage"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "readyAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "appliedAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "counts": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DrainImportCounts"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "fileName",
+          "rowCount",
+          "srid",
+          "sridSource",
+          "status",
+          "stage",
+          "createdAt",
+          "readyAt",
+          "appliedAt",
+          "counts"
+        ],
+        "additionalProperties": false
+      },
+      "DrainImportRowFilter": {
+        "type": "string",
+        "enum": [
+          "all",
+          "new",
+          "changed",
+          "unchanged",
+          "missing",
+          "farFromStreet"
+        ]
+      },
+      "DrainImportRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "change": {
+            "$ref": "#/components/schemas/DrainImportChange"
+          },
+          "typeFrom": {
+            "nullable": true,
+            "type": "string"
+          },
+          "typeTo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "typeChanged": {
+            "type": "boolean"
+          },
+          "movedM": {
+            "nullable": true,
+            "type": "number"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farFromStreet": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "change",
+          "typeFrom",
+          "typeTo",
+          "typeChanged",
+          "movedM",
+          "street",
+          "houseNumber",
+          "farFromStreet"
+        ],
+        "additionalProperties": false
+      },
+      "DrainImportRowsResponse": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainImportRow"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "DrainImportMapChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "change": {
+            "$ref": "#/components/schemas/DrainImportChange"
+          },
+          "previous": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "longitude": {
+                "type": "number"
+              },
+              "latitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "longitude",
+              "latitude"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "longitude",
+          "latitude",
+          "change",
+          "previous"
+        ],
+        "additionalProperties": false
+      },
+      "DrainImportMapResponse": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainImportMapChange"
+            }
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "Drain": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "longitude": {
+                "type": "number"
+              },
+              "latitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "longitude",
+              "latitude"
+            ],
+            "additionalProperties": false
+          },
+          "distanceToStreetM": {
+            "nullable": true,
+            "type": "number"
+          },
+          "farFromStreet": {
+            "type": "boolean"
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "color"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "municipalId",
+          "type",
+          "street",
+          "houseNumber",
+          "location",
+          "distanceToStreetM",
+          "farFromStreet",
+          "transects"
+        ],
+        "additionalProperties": false
+      },
+      "DrainListFilter": {
+        "type": "string",
+        "enum": [
+          "all",
+          "farFromStreet"
+        ]
+      },
+      "DrainListResponse": {
+        "type": "object",
+        "properties": {
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Drain"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          },
+          "matchingCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "organizationCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "drains",
+          "nextCursor",
+          "matchingCount",
+          "organizationCount"
+        ],
+        "additionalProperties": false
+      },
+      "DrainMapPoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "farFromStreet": {
+            "type": "boolean"
+          },
+          "transectColor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "longitude",
+          "latitude",
+          "farFromStreet",
+          "transectColor"
+        ],
+        "additionalProperties": false
+      },
+      "DrainMapResponse": {
+        "type": "object",
+        "properties": {
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrainMapPoint"
+            }
+          }
+        },
+        "required": [
+          "drains"
         ],
         "additionalProperties": false
       },
