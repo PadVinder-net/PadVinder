@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
-import { createOrganization } from "./admin";
+import { createOrganization, createWorkingGroup } from "./admin";
 import {
   buildDrainImportOverview,
   failDrainImport,
@@ -12,6 +12,9 @@ import { drainsStamp } from "./drains-lock";
 import type { MailJob } from "./mail-jobs";
 import { drainImportRows, drainImports, drains } from "./schema";
 import { importTestDrains } from "./drains-testing";
+import { createTransect } from "./transects";
+import { buildTestLine } from "./transects-testing";
+import { listDrainImportRows } from "./drain-import-rows";
 import { cellOf } from "./street-network/cells";
 import { storeStreetNetwork } from "./street-network/store";
 
@@ -372,4 +375,61 @@ test("with no street segment near, the distance is null and the drain is far fro
   const [row] = await rowsOf(id);
   expect(row).toMatchObject({ change: "new", street: null, farFromStreet: true });
   expect(row!.distanceToStreetM).toBeNull();
+});
+
+test("a moved drain that leaves a transect's line says which transect", async () => {
+  const org = await newOrganization();
+  const { drainIds } = await importTestDrains(t!.db, {
+    ...org,
+    drains: [
+      { municipalId: "VBS-1", longitude: LON, latitude: south(3) },
+      { municipalId: "VBS-2", longitude: LON + 0.0005, latitude: south(3) },
+    ],
+  });
+  const group = await createWorkingGroup(
+    t!.db,
+    {
+      organizationId: org.organizationId,
+      name: "Noord",
+      city: "Voorbeeldstad",
+      coordinatorEmail: `overview-c-${counter}@example.test`,
+    },
+    { kind: "system" },
+  );
+  const line = buildTestLine([
+    { longitude: 5.173, latitude: STREET_LAT },
+    { longitude: 5.1755, latitude: STREET_LAT },
+  ]);
+  const { transectId } = await createTransect(
+    t!.db,
+    {
+      organizationId: org.organizationId,
+      workingGroupId: group.id,
+      kind: "drain",
+      name: "Esdoornlaan",
+      active: false,
+      route: {
+        waypoints: {
+          type: "MultiPoint",
+          coordinates: [
+            [5.173, STREET_LAT],
+            [5.1755, STREET_LAT],
+          ],
+        },
+        line,
+        drainIds,
+      },
+    },
+    { kind: "user", userId: org.createdBy },
+  );
+  const id = await upload(org, [
+    { id: "VBS-1", lon: LON, lat: south(3) + 25 * M },
+    { id: "VBS-2", lon: LON + 0.0005, lat: south(3) + 4 * M },
+  ]);
+  await buildDrainImportOverview(t!.db, id, { queueMail });
+  const { rows } = await listDrainImportRows(t!.db, { drainImportId: id, filter: "all" });
+  expect(rows.map((r) => [r.municipalId, r.noLongerAlong])).toEqual([
+    ["VBS-1", [{ transectId, name: "Esdoornlaan" }]],
+    ["VBS-2", []],
+  ]);
 });

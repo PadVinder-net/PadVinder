@@ -27,6 +27,7 @@ export * from "./species";
 export * from "./street-network/cells";
 export * from "./street-network/cut-ways";
 export * from "./street-network/fixture-area";
+export * from "./street-network/near";
 export * from "./street-network/overpass";
 export * from "./street-network/overpass-query";
 export * from "./street-network/store";

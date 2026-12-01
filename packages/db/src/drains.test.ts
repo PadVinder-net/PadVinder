@@ -1,13 +1,15 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
-import { createOrganization } from "./admin";
+import { createOrganization, createWorkingGroup } from "./admin";
 import { createDrainImport } from "./drain-imports";
 import { listDrainImportMap, listDrainImportRows } from "./drain-import-rows";
-import { getDrain, listDrainMapPoints, listDrains } from "./drains";
+import { getDrain, listDrainMapPoints, listDrains, listDrainsForDownload } from "./drains";
 import { importTestDrains } from "./drains-testing";
 import { InvalidCursorError, decodeOrderCursor, encodeOrderCursor } from "./order-cursor";
-import { drainImportRows, drains } from "./schema";
+import { drainImportRows, drains, transects } from "./schema";
+import { createTransect } from "./transects";
+import { buildTestLine } from "./transects-testing";
 
 let t: TestDatabase | undefined;
 let org: { id: string; adminUserId: string };
@@ -209,4 +211,113 @@ test("a cursor that does not decode is refused", async () => {
   await expect(
     listDrainImportRows(t!.db, { drainImportId: uuid, filter: "all", cursor: "%%%" }),
   ).rejects.toBeInstanceOf(InvalidCursorError);
+});
+
+// Drains along a made-up line, for the transect pieces: a1 and a2 on it, a3 on no transect.
+async function organizationWithTransects() {
+  const created = await createOrganization(
+    t!.db,
+    { name: `Met trajecten ${Math.random()}`, adminEmail: `tr-${Math.random()}@example.test` },
+    { kind: "system" },
+  );
+  const group = await createWorkingGroup(
+    t!.db,
+    {
+      organizationId: created.id,
+      name: "Noord",
+      city: "Voorbeeldstad",
+      coordinatorEmail: `tr-c-${Math.random()}@example.test`,
+    },
+    { kind: "system" },
+  );
+  const { drainIds } = await importTestDrains(t!.db, {
+    organizationId: created.id,
+    createdBy: created.adminUserId,
+    drains: [
+      { municipalId: "a1", longitude: 5.1725, latitude: 52.0365 },
+      { municipalId: "a2", longitude: 5.1735, latitude: 52.0365 },
+      { municipalId: "a3", longitude: 5.1745, latitude: 52.0465 },
+    ],
+  });
+  const line = buildTestLine([
+    { longitude: 5.172, latitude: 52.0365 },
+    { longitude: 5.176, latitude: 52.0365 },
+  ]);
+  const make = (name: string, drainIds: string[]) =>
+    createTransect(
+      t!.db,
+      {
+        organizationId: created.id,
+        workingGroupId: group.id,
+        kind: "drain",
+        name,
+        active: true,
+        route: {
+          waypoints: {
+            type: "MultiPoint",
+            coordinates: [
+              [5.172, 52.0365],
+              [5.176, 52.0365],
+            ],
+          },
+          line,
+          drainIds,
+        },
+      },
+      { kind: "user", userId: created.adminUserId },
+    );
+  return { organizationId: created.id, drainIds, make };
+}
+
+test("a drain lists its active transects by name; a switched-off transect does not count", async () => {
+  const o = await organizationWithTransects();
+  const [a1, a2] = o.drainIds as [string, string, string];
+  const beta = await o.make("Beta", [a1, a2]);
+  await o.make("Alfa", [a1]);
+  const off = await o.make("Gamma", [a1]);
+  await t!.db.update(transects).set({ active: false }).where(eq(transects.id, off.transectId));
+  const drain = await getDrain(t!.db, a1);
+  expect(drain!.transects.map((x) => x.name)).toEqual(["Alfa", "Beta"]);
+  expect(drain!.transects[1]).toMatchObject({ id: beta.transectId, color: expect.any(String) });
+  const listed = await listDrains(t!.db, { organizationId: o.organizationId, filter: "all" });
+  expect(listed.drains.map((d) => d.transects.length)).toEqual([2, 1, 0]);
+});
+
+test("not in a transect keeps the drains on no active transect, also on the map", async () => {
+  const o = await organizationWithTransects();
+  const [a1, a2] = o.drainIds as [string, string, string];
+  const first = await o.make("Eerste", [a1]);
+  await o.make("Tweede", [a2]);
+  await t!.db.update(transects).set({ active: false }).where(eq(transects.id, first.transectId));
+  const input = { organizationId: o.organizationId, filter: "notInTransect" as const };
+  const listed = await listDrains(t!.db, input);
+  expect(listed.drains.map((d) => d.municipalId)).toEqual(["a1", "a3"]);
+  expect(listed.matchingCount).toBe(2);
+  expect((await listDrainMapPoints(t!.db, input)).map((p) => p.municipalId)).toEqual(["a1", "a3"]);
+});
+
+test("a map point has the colour of its first transect, and its street", async () => {
+  const o = await organizationWithTransects();
+  const [a1] = o.drainIds as [string, string, string];
+  const zulu = await o.make("Zulu", [a1]);
+  const alfa = await o.make("Alfa", [a1]);
+  const colors = await t!.db.select().from(transects).where(eq(transects.id, alfa.transectId));
+  expect(zulu.transectId).not.toBe(alfa.transectId);
+  const points = await listDrainMapPoints(t!.db, {
+    organizationId: o.organizationId,
+    filter: "all",
+  });
+  expect(points[0]).toMatchObject({ municipalId: "a1", transectColor: colors[0]!.color });
+  expect(points[0]).toHaveProperty("street");
+  expect(points[0]).toHaveProperty("houseNumber");
+  expect(points[2]!.transectColor).toBeNull();
+});
+
+test("the download names the active transects of each drain", async () => {
+  const o = await organizationWithTransects();
+  const [a1, a2] = o.drainIds as [string, string, string];
+  await o.make("Beta", [a1, a2]);
+  await o.make("Alfa", [a1]);
+  const rows = await listDrainsForDownload(t!.db, o.organizationId);
+  expect(rows.map((r) => r.transectNames)).toEqual([["Alfa", "Beta"], ["Beta"], []]);
 });

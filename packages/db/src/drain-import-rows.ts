@@ -48,6 +48,7 @@ export async function listDrainImportRows(
       street: drainImportRows.street,
       houseNumber: drainImportRows.houseNumber,
       farFromStreet: drainImportRows.farFromStreet,
+      noLongerAlong: drainImportRows.noLongerAlong,
     })
     .from(drainImportRows)
     .where(page)
@@ -56,8 +57,7 @@ export async function listDrainImportRows(
   const shown = found.slice(0, pageSize);
   const last = shown.at(-1);
   return {
-    // `noLongerAlong` is a placeholder until the transects exist (Task 6 fills it).
-    rows: shown.map((r) => ({ ...r, change: r.change as DrainImportChange, noLongerAlong: [] })),
+    rows: shown.map((r) => ({ ...r, change: r.change as DrainImportChange })),
     nextCursor:
       found.length > pageSize && last ? encodeOrderCursor(last.municipalId, last.id) : null,
   };

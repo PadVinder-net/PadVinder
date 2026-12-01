@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { sql } from "drizzle-orm";
-import { MOVE_THRESHOLD_M } from "@padvinder/contracts";
+import { ALONG_TRANSECT_M, MOVE_THRESHOLD_M } from "@padvinder/contracts";
 import type { Db, DbTransaction } from "./client";
 import { drainsStamp, lockOrganizationDrains } from "./drains-lock";
 import type { QueueMail } from "./mail-jobs";
@@ -71,6 +71,7 @@ export async function buildDrainImportOverview(
     await compareWithStoredDrains(tx, drainImportId, organizationId);
     await findStreetsForNewAndMoved(tx, drainImportId);
     await copyStreetsOfOtherRows(tx, drainImportId);
+    await findTransectsLeft(tx, drainImportId);
     await insertMissingRows(tx, drainImportId, organizationId);
 
     const stamp = await drainsStamp(tx, organizationId);
@@ -104,7 +105,8 @@ async function resetRows(tx: DbTransaction, drainImportId: string) {
   await tx.execute(sql`
     update drain_import_rows set
       drain_id = null, change = null, type_from = null, previous_location = null,
-      street = null, house_number = null, distance_to_street_m = null
+      street = null, house_number = null, distance_to_street_m = null,
+      no_longer_along = '[]'::jsonb
     where drain_import_id = ${drainImportId}
   `);
 }
@@ -199,6 +201,28 @@ async function copyStreetsOfOtherRows(tx: DbTransaction, drainImportId: string) 
     from drains d
     where r.drain_id = d.id and r.drain_import_id = ${drainImportId}
       and r.change in ('changed', 'unchanged') and r.moved_m is null
+  `);
+}
+
+/** For a moved drain, the transects (active or not) whose line is now beyond the along distance. */
+async function findTransectsLeft(tx: DbTransaction, drainImportId: string) {
+  await tx.execute(sql`
+    update drain_import_rows r set no_longer_along = left_of.transects
+    from (
+      select r2.id as row_id,
+        jsonb_agg(
+          jsonb_build_object('transectId', t.id, 'name', t.name)
+          order by t.name collate "nl-NL-x-icu", t.id
+        ) as transects
+      from drain_import_rows r2
+      join transect_drains td on td.drain_id = r2.drain_id
+      join transects t on t.id = td.transect_id
+      where r2.drain_import_id = ${drainImportId} and r2.change = 'changed'
+        and r2.moved_m is not null
+        and st_distance(t.line::geography, r2.location::geography) > ${ALONG_TRANSECT_M}::float8
+      group by r2.id
+    ) left_of
+    where r.id = left_of.row_id
   `);
 }
 
