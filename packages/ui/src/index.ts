@@ -184,3 +184,12 @@ export {
   SelectTrigger,
   SelectValue,
 } from "./components/ui/select";
+export {
+  ALONG_BROWSER_MARGIN_M,
+  distanceM,
+  distanceToLineM,
+  isAlongLine,
+  lineLengthM,
+  locateOnLine,
+} from "./lib/along-line";
+export { followLine, transectDrainLists, type LineDrain } from "./lib/transect-drains";
