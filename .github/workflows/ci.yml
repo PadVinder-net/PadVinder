@@ -143,12 +143,15 @@ jobs:
       MAILPIT_URL: http://mail:8025
       # The dev servers draw the map from the committed fixture; CI never calls OpenFreeMap.
       MAP_STYLE: fixture
+      # The worker never calls Overpass in CI; the seed brings the recorded street network.
+      OVERPASS_ENDPOINTS: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm db:migrate
+      - run: pnpm db:seed
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

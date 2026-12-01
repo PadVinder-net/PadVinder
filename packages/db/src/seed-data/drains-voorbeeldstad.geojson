@@ -1,0 +1,275 @@
+{
+  "type": "FeatureCollection",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::28992"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-001",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140649.02, 449311.01]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-002",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140386.78, 449310.88]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-003",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140441.95, 449324.47]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-004",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140254.69, 449544.93]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-005",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140300.11, 449471.28]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-006",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140442.61, 449550.32]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-007",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140531.92, 449452.91]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-008",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140587.95, 449527.47]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-009",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140463.54, 449549.13]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-010",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140379.38, 449533.48]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-011",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140642.05, 449584.37]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-012",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140279.34, 449454.73]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-013",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140364.4, 449520.47]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-014",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140608.75, 449269.93]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-015",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140320.53, 449153.27]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-016",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140280.15, 449244.08]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-017",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140637.22, 449449.85]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-018",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140344.81, 449542.6]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-019",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140474.11, 449373.9]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-020",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140297.74, 449352.03]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-021",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140539.68, 449160.78]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-022",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140412.77, 449245.26]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-023",
+        "type": "kolk 300x500"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140265.49, 449152.3]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VBS-024",
+        "type": "kolk rond"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [140431.63, 449190.94]
+      }
+    }
+  ]
+}
