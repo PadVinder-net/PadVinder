@@ -28,10 +28,15 @@ export function TransectDrainList({
         {heading}
       </h3>
       <List aria-labelledby={headingId} className="flex flex-col divide-y rounded-md border">
-        {drains.map((drain) => (
+        {drains.map((drain, index) => (
           <li key={drain.id} className="flex items-center justify-between gap-2 px-3 py-2">
             <div className="flex min-w-0 flex-col">
               <span>
+                {mode === "along" ? null : (
+                  <span data-testid="position" className="mr-2 tabular-nums">
+                    {index + 1}.
+                  </span>
+                )}
                 <strong>{drain.municipalId}</strong> {streetText(drain.street, drain.houseNumber)}
               </span>
               {drain.alongLine === false ? (

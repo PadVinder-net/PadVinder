@@ -50,3 +50,18 @@ test("view mode is an ordered list without buttons", () => {
   expect(screen.getByRole("list", { name: "Putten" }).tagName).toBe("OL");
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+test("ordered modes show the position from 1 before the putnummer; along stays unnumbered", () => {
+  const { unmount } = render(
+    <TransectDrainList heading="Putten" drains={lineDrainsFixture.slice(0, 3)} mode="view" />,
+  );
+  const items = screen.getAllByRole("listitem");
+  expect(items.map((item) => item.textContent)).toEqual([
+    expect.stringMatching(/^1\.VBS-001/),
+    expect.stringMatching(/^2\.VBS-002/),
+    expect.stringMatching(/^3\.VBS-003/),
+  ]);
+  unmount();
+  render(<TransectDrainList heading="Langs" drains={lineDrainsFixture.slice(4, 6)} mode="along" />);
+  expect(screen.queryByTestId("position")).toBeNull();
+});
