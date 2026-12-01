@@ -4,7 +4,9 @@ import { useRef, useState, type ReactNode, type Ref } from "react";
 import { AttributionControl, Map, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import { cn } from "../../lib/utils";
 import { MAP_LOCALE, defaultMapStyleUrl } from "./base-map";
-import type { MapInitialView } from "./map-types";
+import { MapControlPortal } from "./map-control-portal";
+import { MapLegend } from "./map-legend";
+import type { MapInitialView, MapLegendItem } from "./map-types";
 import { resolveStyleUrls } from "./resolve-style-urls";
 
 /** The closest a map zooms in when it fits bounds. */
@@ -18,6 +20,10 @@ export type MapViewProps = {
   /** The label of the map region, for example "Kaart van de putten". */
   ariaLabel?: string;
   className?: string;
+  /** The key, in the bottom right corner above the attribution. */
+  legend?: readonly MapLegendItem[];
+  /** A box in the top left corner, for example how to draw. */
+  instructions?: ReactNode;
   /** Extra react-map-gl children: a Popup, a Source, a control. */
   children?: ReactNode;
   ref?: Ref<MapRef>;
@@ -41,6 +47,8 @@ export function MapView({
   view,
   ariaLabel,
   className,
+  legend,
+  instructions,
   children,
   ref,
 }: MapViewProps) {
@@ -81,6 +89,18 @@ export function MapView({
       >
         <AttributionControl position="bottom-right" compact={false} />
         <NavigationControl position="top-right" showCompass={false} />
+        {legend && legend.length > 0 && (
+          <MapControlPortal position="bottom-right">
+            <MapLegend items={legend} />
+          </MapControlPortal>
+        )}
+        {instructions && (
+          <MapControlPortal position="top-left">
+            <div className="max-w-80 rounded-md bg-white/95 px-3 py-2 text-sm shadow">
+              {instructions}
+            </div>
+          </MapControlPortal>
+        )}
         {children}
       </Map>
       {styleFailed && (
