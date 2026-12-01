@@ -64,4 +64,8 @@ test("ordered modes show the position from 1 before the putnummer; along stays u
   unmount();
   render(<TransectDrainList heading="Langs" drains={lineDrainsFixture.slice(4, 6)} mode="along" />);
   expect(screen.queryByTestId("position")).toBeNull();
+  expect(screen.getByRole("list", { name: "Langs" }).tagName).toBe("UL");
+  for (const item of screen.getAllByRole("listitem")) {
+    expect(item.textContent).not.toMatch(/^\d+\./);
+  }
 });

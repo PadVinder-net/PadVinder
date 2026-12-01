@@ -33,7 +33,7 @@ export function TransectDrainList({
             <div className="flex min-w-0 flex-col">
               <span>
                 {mode === "along" ? null : (
-                  <span data-testid="position" className="mr-2 tabular-nums">
+                  <span aria-hidden="true" data-testid="position" className="mr-2 tabular-nums">
                     {index + 1}.
                   </span>
                 )}
