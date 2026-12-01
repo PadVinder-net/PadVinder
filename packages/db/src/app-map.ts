@@ -130,7 +130,12 @@ export async function getAppMap(
           workingGroup: { id: t.working_group_id, name: t.working_group_name },
           drainCount: t.drain_count,
           lengthM: t.length_m,
-          line: parseEwkbLineString(t.line),
+          line: {
+            type: "LineString" as const,
+            coordinates: parseEwkbLineString(t.line).coordinates.map(
+              ([x, y]) => [x!, y!] as [number, number],
+            ),
+          },
         })),
     })),
   };
