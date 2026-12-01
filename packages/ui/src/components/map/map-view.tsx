@@ -21,6 +21,7 @@ import type {
   MapImportChange,
   MapInitialView,
   MapLegendItem,
+  MapPosition,
   MapTarget,
   MapTransect,
 } from "./map-types";
@@ -28,6 +29,28 @@ import { resolveStyleUrls } from "./resolve-style-urls";
 
 /** The closest a map zooms in when it fits bounds. */
 export const MAP_MAX_FIT_ZOOM = 17;
+
+/** Meters per CSS pixel at `latitude`, for tiles of 512 pixels at `zoom`. */
+export function metersPerPixelAt(latitude: number, zoom: number): number {
+  return (40075016.686 * Math.cos((latitude * Math.PI) / 180)) / (512 * 2 ** zoom);
+}
+
+declare global {
+  interface Window {
+    padvinderMaps?: Record<string, MapLibreMap>;
+  }
+}
+
+/** Under the Vite dev server only: lets an end-to-end test reach the map by its label.
+ *  Returns what to call on unmount. */
+function registerDevMap(label: string, map: MapLibreMap): () => void {
+  if (!import.meta.env.DEV) return () => {};
+  const maps = (window.padvinderMaps ??= {});
+  maps[label] = map;
+  return () => {
+    if (maps[label] === map) delete maps[label];
+  };
+}
 
 export type MapViewProps = {
   /** Defaults to defaultMapStyleUrl(). */
@@ -52,6 +75,12 @@ export type MapViewProps = {
   onHover?: (target: MapTarget | null) => void;
   /** A click on a drain, transect or import change. Not called for empty map. */
   onSelect?: (target: MapTarget) => void;
+  /** Every click on the map, with its position and the meters one CSS pixel covers there,
+   *  whether or not it hit a feature. While set, the cursor is a crosshair (a pointer over a
+   *  target when `onSelect` is set too). */
+  onMapClick?: (position: MapPosition, metersPerPixel: number) => void;
+  /** Small markers, for example the points of a transect being drawn. */
+  waypoints?: readonly MapPosition[];
   /** Extra react-map-gl children: a Popup, a Source, a control. */
   children?: ReactNode;
   ref?: Ref<MapRef>;
@@ -90,6 +119,8 @@ export function MapView({
   selected,
   onHover,
   onSelect,
+  onMapClick,
+  waypoints,
   children,
   ref,
 }: MapViewProps) {
@@ -106,6 +137,7 @@ export function MapView({
     // A frame after the layers were added, so `idle` follows even when there are none.
     map.triggerRepaint();
   }, [map]);
+  useEffect(() => (map ? registerDevMap(ariaLabel ?? "map", map) : undefined), [map, ariaLabel]);
 
   const lastHover = useRef<MapTarget | null>(null);
   const [overTarget, setOverTarget] = useState(false);
@@ -115,6 +147,8 @@ export function MapView({
     setOverTarget(target !== null);
     onHover?.(target);
   };
+  const cursor =
+    overTarget && (onSelect || !onMapClick) ? "pointer" : onMapClick ? "crosshair" : undefined;
   // The map reads its start once; later changes of `view` are ignored.
   const [start] = useState(() => initialViewState(view));
 
@@ -142,12 +176,17 @@ export function MapView({
         maxPitch={0}
         style={{ width: "100%", height: "100%" }}
         interactiveLayerIds={interactiveLayerIds}
-        cursor={overTarget ? "pointer" : undefined}
+        cursor={cursor}
         onMouseMove={(event: MapLayerMouseEvent) => reportHover(targetFromFeatures(event.features))}
         onMouseOut={() => reportHover(null)}
         onClick={(event: MapLayerMouseEvent) => {
           const target = targetFromFeatures(event.features);
           if (target) onSelect?.(target);
+          const { lng, lat } = event.lngLat;
+          onMapClick?.(
+            { longitude: lng, latitude: lat },
+            metersPerPixelAt(lat, event.target.getZoom()),
+          );
         }}
         onLoad={(event) => {
           // No compass to turn the map back, so no rotation by pinch or Shift+arrow either.
@@ -171,6 +210,7 @@ export function MapView({
             drains={drains}
             transects={transects}
             importChanges={importChanges}
+            waypoints={waypoints}
             hovered={hovered}
             selected={selected}
           />

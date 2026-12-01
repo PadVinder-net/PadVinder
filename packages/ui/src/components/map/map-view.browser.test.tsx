@@ -7,7 +7,7 @@ import { render } from "vitest-browser-react";
 import { MAP_FIXTURE_CENTER, defaultMapStyleUrl } from "./base-map";
 import { MAP_LAYER_IDS, MAP_SOURCE_IDS } from "./layers";
 import type { MapDrain, MapPosition, MapTarget, MapTransect } from "./map-types";
-import { MapView, type MapViewProps } from "./map-view";
+import { MapView, metersPerPixelAt, type MapViewProps } from "./map-view";
 import { resolveStyleUrls } from "./resolve-style-urls";
 
 // Runs in a real browser with WebGL (pnpm test:visual), never in jsdom.
@@ -293,4 +293,62 @@ test("a moved import change is accented with its old place", async () => {
   expect(map.getFeatureState({ source: MAP_SOURCE_IDS.importMoves, id: "i1" })).toEqual({
     selected: true,
   });
+});
+
+test("a click on empty map reports its position and the meters per pixel; a click on a drain too", async () => {
+  const onMapClick = vi.fn();
+  const onSelect = vi.fn();
+  const { map, canvas, pixel } = await renderLayerMap({ onMapClick, onSelect });
+  // Bottom left: no drain and no transect line is near.
+  const corner = map.unproject([40, 360]);
+  const empty = { longitude: corner.lng, latitude: corner.lat };
+  await userEvent.click(canvas, { position: { x: 40, y: 360 } });
+  await expect.poll(() => onMapClick.mock.calls.length).toBe(1);
+  const [position, metersPerPixel] = onMapClick.mock.calls[0] as [MapPosition, number];
+  expect(Math.abs(position.longitude - empty.longitude)).toBeLessThan(1e-5);
+  expect(Math.abs(position.latitude - empty.latitude)).toBeLessThan(1e-5);
+  expect(metersPerPixel).toBeCloseTo(metersPerPixelAt(position.latitude, map.getZoom()), 9);
+  expect(metersPerPixel).toBeCloseTo(
+    (40075016.686 * Math.cos((position.latitude * Math.PI) / 180)) / (512 * 2 ** map.getZoom()),
+    9,
+  );
+  expect(onSelect).not.toHaveBeenCalled();
+
+  await userEvent.click(canvas, { position: pixel(testDrains[1]!.position) });
+  await expect.poll(() => onMapClick.mock.calls.length).toBe(2);
+  expect(onSelect).toHaveBeenCalledWith(drain("d2"));
+});
+
+test("the cursor is a crosshair with onMapClick, and a pointer over a target when onSelect is set", async () => {
+  const { canvas, pixel } = await renderLayerMap({ onMapClick: vi.fn(), onSelect: vi.fn() });
+  await userEvent.hover(canvas, { position: { x: 40, y: 360 } });
+  await expect.poll(() => canvas.style.cursor).toBe("crosshair");
+  await userEvent.hover(canvas, { position: pixel(testDrains[1]!.position) });
+  await expect.poll(() => canvas.style.cursor).toBe("pointer");
+});
+
+test("waypoints are drawn above the transect lines and below the drains", async () => {
+  const { map } = await renderLayerMap({
+    waypoints: [{ longitude, latitude: latitude + 0.0002 }],
+  });
+  const ours = map
+    .getStyle()
+    .layers.map((layer) => layer.id)
+    .filter((id) => id.startsWith("padvinder-"));
+  expect(ours.indexOf(MAP_LAYER_IDS.waypoints)).toBeGreaterThan(
+    ours.indexOf(MAP_LAYER_IDS.transectsLine),
+  );
+  expect(ours.indexOf(MAP_LAYER_IDS.waypoints)).toBeLessThan(
+    ours.indexOf(MAP_LAYER_IDS.drainsCircle),
+  );
+  expect(map.getSource(MAP_SOURCE_IDS.waypoints)).toBeDefined();
+});
+
+test("the dev handle names the map by its label and is gone after unmount", async () => {
+  const screen = await renderIdleMap("Kaart van het traject");
+  const handle = window.padvinderMaps?.["Kaart van het traject"];
+  expect(handle).toBeDefined();
+  expect(typeof handle?.project).toBe("function");
+  await screen.unmount();
+  expect(window.padvinderMaps?.["Kaart van het traject"]).toBeUndefined();
 });

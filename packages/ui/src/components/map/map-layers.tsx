@@ -7,9 +7,17 @@ import {
   importChangeFeatures,
   importMoveFeatures,
   transectFeatures,
+  waypointFeatures,
 } from "./features";
-import { MAP_SOURCE_IDS, drainLayers, importLayers, sortMapLayers, transectLayers } from "./layers";
-import type { MapDrain, MapImportChange, MapTarget, MapTransect } from "./map-types";
+import {
+  MAP_SOURCE_IDS,
+  drainLayers,
+  importLayers,
+  sortMapLayers,
+  transectLayers,
+  waypointLayers,
+} from "./layers";
+import type { MapDrain, MapImportChange, MapPosition, MapTarget, MapTransect } from "./map-types";
 
 type ImageId = (typeof MAP_IMAGE_IDS)[keyof typeof MAP_IMAGE_IDS];
 const imageIds: readonly string[] = Object.values(MAP_IMAGE_IDS);
@@ -38,6 +46,7 @@ export type MapLayersProps = {
   drains?: readonly MapDrain[];
   transects?: readonly MapTransect[];
   importChanges?: readonly MapImportChange[];
+  waypoints?: readonly MapPosition[];
   hovered?: MapTarget | null;
   selected?: MapTarget | null;
 };
@@ -80,15 +89,24 @@ function useFeatureStateFlag(
 
 /** The drains, transects and import changes as GeoJSON sources with their layers. Mount it only
  *  after the map's `load`, so the sources exist before the layers that use them. */
-export function MapLayers({ drains, transects, importChanges, hovered, selected }: MapLayersProps) {
+export function MapLayers({
+  drains,
+  transects,
+  importChanges,
+  waypoints,
+  hovered,
+  selected,
+}: MapLayersProps) {
   const map = useMap().current?.getMap();
   const hasDrains = (drains?.length ?? 0) > 0;
   const hasTransects = (transects?.length ?? 0) > 0;
   const hasImport = (importChanges?.length ?? 0) > 0;
+  const hasWaypoints = (waypoints?.length ?? 0) > 0;
 
   const drainData = useMemo(() => drainFeatures(drains ?? []), [drains]);
   const transectData = useMemo(() => transectFeatures(transects ?? []), [transects]);
   const importData = useMemo(() => importChangeFeatures(importChanges ?? []), [importChanges]);
+  const waypointData = useMemo(() => waypointFeatures(waypoints ?? []), [waypoints]);
   const moveData = useMemo(() => importMoveFeatures(importChanges ?? []), [importChanges]);
 
   // Top to bottom: each layer goes below the one rendered before it, so the order on the map
@@ -97,13 +115,14 @@ export function MapLayers({ drains, transects, importChanges, hovered, selected 
     () =>
       sortMapLayers([
         ...(hasTransects ? transectLayers() : []),
+        ...(hasWaypoints ? waypointLayers() : []),
         ...(hasDrains ? drainLayers() : []),
         ...(hasImport ? importLayers() : []),
       ]).reverse(),
-    [hasTransects, hasDrains, hasImport],
+    [hasTransects, hasWaypoints, hasDrains, hasImport],
   );
 
-  const sourcesKey = `${hasTransects}-${hasDrains}-${hasImport}`;
+  const sourcesKey = `${hasTransects}-${hasDrains}-${hasImport}-${hasWaypoints}`;
   useFeatureStateFlag(map, hovered, "hover", sourcesKey);
   useFeatureStateFlag(map, selected, "selected", sourcesKey);
 
@@ -111,6 +130,9 @@ export function MapLayers({ drains, transects, importChanges, hovered, selected 
     <>
       {hasTransects && (
         <Source id={MAP_SOURCE_IDS.transects} type="geojson" data={transectData} promoteId="id" />
+      )}
+      {hasWaypoints && (
+        <Source id={MAP_SOURCE_IDS.waypoints} type="geojson" data={waypointData} promoteId="id" />
       )}
       {hasDrains && (
         <Source id={MAP_SOURCE_IDS.drains} type="geojson" data={drainData} promoteId="id" />

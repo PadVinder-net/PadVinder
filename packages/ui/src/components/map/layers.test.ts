@@ -9,9 +9,10 @@ import {
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
+  waypointLayers,
 } from "./layers";
 
-const all = () => [...transectLayers(), ...importLayers(), ...drainLayers()];
+const all = () => [...transectLayers(), ...waypointLayers(), ...importLayers(), ...drainLayers()];
 
 describe("layers", () => {
   test("every layer validates against the MapLibre style spec", () => {
@@ -38,16 +39,22 @@ describe("layers", () => {
     expect(ids.slice(-3)).toEqual([...MAP_HIT_LAYER_IDS]);
     expect(sortMapLayers(all()).map((l) => l.id)).toEqual(ids);
     expect(
-      sortMapLayers([...drainLayers(), ...importLayers(), ...transectLayers()]).map((l) => l.id),
+      sortMapLayers([
+        ...drainLayers(),
+        ...waypointLayers(),
+        ...importLayers(),
+        ...transectLayers(),
+      ]).map((l) => l.id),
     ).toEqual(ids);
-    for (const layers of [transectLayers(), drainLayers(), importLayers()]) {
+    for (const layers of [transectLayers(), waypointLayers(), drainLayers(), importLayers()]) {
       const order = layers.map((l) => ids.indexOf(l.id));
       expect(order).toEqual([...order].sort((a, b) => a - b));
       expect(order).not.toContain(-1);
     }
-    expect(ids.slice(0, 9)).toEqual([
+    expect(ids.slice(0, 10)).toEqual([
       "padvinder-transects-casing",
       "padvinder-transects-line",
+      "padvinder-waypoints",
       "padvinder-import-moves-connector",
       "padvinder-import-moves-previous",
       "padvinder-drains-circle",

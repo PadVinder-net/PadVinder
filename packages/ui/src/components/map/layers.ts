@@ -4,6 +4,7 @@ import type { MapTarget } from "./map-types";
 
 export const MAP_SOURCE_IDS = {
   transects: "padvinder-transects",
+  waypoints: "padvinder-waypoints",
   drains: "padvinder-drains",
   importChanges: "padvinder-import-changes",
   importMoves: "padvinder-import-moves",
@@ -13,6 +14,7 @@ export const MAP_SOURCE_IDS = {
 export const MAP_LAYER_IDS = {
   transectsCasing: "padvinder-transects-casing",
   transectsLine: "padvinder-transects-line",
+  waypoints: "padvinder-waypoints",
   importMovesConnector: "padvinder-import-moves-connector",
   importMovesPrevious: "padvinder-import-moves-previous",
   drainsCircle: "padvinder-drains-circle",
@@ -102,6 +104,22 @@ export function transectLayers(): LayerSpecification[] {
       source,
       layout,
       paint: { "line-width": 14, "line-opacity": 0 },
+    },
+  ];
+}
+
+export function waypointLayers(): LayerSpecification[] {
+  return [
+    {
+      id: MAP_LAYER_IDS.waypoints,
+      type: "circle",
+      source: MAP_SOURCE_IDS.waypoints,
+      paint: {
+        "circle-radius": 4,
+        "circle-color": MAP_COLORS.waypointFill,
+        "circle-stroke-color": MAP_COLORS.accent,
+        "circle-stroke-width": 2,
+      },
     },
   ];
 }

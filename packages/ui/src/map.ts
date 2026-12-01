@@ -35,11 +35,13 @@ export {
   importMoveFeatures,
   mapBounds,
   transectFeatures,
+  waypointFeatures,
 } from "./components/map/features";
 export type {
   DrainFeatureProperties,
   ImportMoveFeatureProperties,
   TransectFeatureProperties,
+  WaypointFeatureProperties,
 } from "./components/map/features";
 export { MAP_IMAGE_COLORS, MAP_IMAGE_IDS, dashedRingImage } from "./components/map/dashed-ring";
 export type { DashedRingOptions } from "./components/map/dashed-ring";
@@ -53,6 +55,7 @@ export {
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
+  waypointLayers,
 } from "./components/map/layers";
 export {
   mapFixtureDrains,

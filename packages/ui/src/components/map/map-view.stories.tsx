@@ -88,8 +88,16 @@ export const HoveredTransect: Story = {
   args: { ...drainsArgs, hovered: { kind: "transect", id: "transect-station" } },
 };
 
+const editorWaypoints = [
+  { longitude: 5.17388, latitude: 52.03091 },
+  { longitude: 5.17527, latitude: 52.0316 },
+  { longitude: 5.17717, latitude: 52.03231 },
+];
+
 export const TransectEditor: Story = {
   args: {
+    waypoints: editorWaypoints,
+    onMapClick: (position, metersPerPixel) => console.log("map click", position, metersPerPixel),
     view: fit(mapBounds({ drains: mapFixtureEditorDrains, transects: mapFixtureEditorTransects })),
     drains: mapFixtureEditorDrains,
     transects: mapFixtureEditorTransects,

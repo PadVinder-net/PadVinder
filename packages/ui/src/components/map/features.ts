@@ -23,6 +23,7 @@ export type DrainFeatureProperties = {
   ringImage: string | null;
 };
 export type TransectFeatureProperties = { id: string; color: string };
+export type WaypointFeatureProperties = { id: string };
 export type ImportMoveFeatureProperties =
   | { id: string; kind: "connector" }
   | { id: string; kind: "previous"; ringImage: string };
@@ -155,7 +156,14 @@ export function importMoveFeatures(
   return { type: "FeatureCollection", features };
 }
 
+export function waypointFeatures(
+  waypoints: readonly MapPosition[],
+): FeatureCollection<Point, WaypointFeatureProperties> {
+  return collection(waypoints.map((waypoint, index) => point(waypoint, { id: `w${index}` })));
+}
+
 export function mapBounds(input: {
+  waypoints?: readonly MapPosition[];
   drains?: readonly MapDrain[];
   transects?: readonly MapTransect[];
   importChanges?: readonly MapImportChange[];
@@ -163,6 +171,7 @@ export function mapBounds(input: {
   const positions: Position[] = [];
   for (const drain of input.drains ?? []) positions.push(toPosition(drain.position));
   for (const transect of input.transects ?? []) positions.push(...transect.line);
+  for (const waypoint of input.waypoints ?? []) positions.push(toPosition(waypoint));
   for (const change of input.importChanges ?? []) {
     positions.push(toPosition(change.position));
     if (change.previousPosition) positions.push(toPosition(change.previousPosition));

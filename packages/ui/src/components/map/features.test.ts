@@ -5,6 +5,7 @@ import {
   importMoveFeatures,
   mapBounds,
   transectFeatures,
+  waypointFeatures,
 } from "./features";
 import { MAP_COLORS } from "./map-colors";
 
@@ -168,6 +169,29 @@ describe("importMoveFeatures", () => {
       geometry: { type: "Point", coordinates: [5.16, 52.02] },
       properties: { id: "c1", kind: "previous", ringImage: "padvinder-ring-orange" },
     });
+  });
+});
+
+describe("waypointFeatures", () => {
+  test("waypoints are points in order, and mapBounds spans them", () => {
+    const waypoints = [
+      { longitude: 5.1, latitude: 52.0 },
+      { longitude: 5.3, latitude: 52.2 },
+    ];
+    expect(waypointFeatures(waypoints).features).toEqual([
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [5.1, 52.0] },
+        properties: { id: "w0" },
+      },
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [5.3, 52.2] },
+        properties: { id: "w1" },
+      },
+    ]);
+    expect(waypointFeatures([]).features).toEqual([]);
+    expect(mapBounds({ waypoints })).toEqual([5.1, 52.0, 5.3, 52.2]);
   });
 });
 
