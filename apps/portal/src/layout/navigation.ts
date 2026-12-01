@@ -13,6 +13,7 @@ export function navigationFor(me: MeResponse): NavItem[] {
   if (managesSomething(me)) {
     items.push({ label: "Werkgroepen", to: "/working-groups" });
     items.push({ label: "Aanmeldingen", to: "/membership-requests" });
+    items.push({ label: "Putten", to: "/drains" });
   }
   const [onlyOrganization, ...otherOrganizations] = me.organizationAdminOf;
   if (me.user.isPlatformAdmin || otherOrganizations.length > 0) {
