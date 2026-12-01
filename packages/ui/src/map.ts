@@ -53,3 +53,12 @@ export {
   targetFromFeatures,
   transectLayers,
 } from "./components/map/layers";
+export {
+  mapFixtureDrains,
+  mapFixtureEditorDrains,
+  mapFixtureEditorTransects,
+  mapFixtureImportChanges,
+  mapFixtureImportLegend,
+  mapFixtureLegend,
+  mapFixtureTransects,
+} from "./components/map/fixtures";

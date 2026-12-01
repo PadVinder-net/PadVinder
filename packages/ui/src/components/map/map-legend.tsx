@@ -3,7 +3,7 @@ import type { MapLegendItem, MapSymbol } from "./map-types";
 
 export type MapLegendProps = { items: readonly MapLegendItem[] };
 
-function Symbol({ symbol }: { symbol: MapSymbol }) {
+function LegendSymbol({ symbol }: { symbol: MapSymbol }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="shrink-0">
       {symbol.kind === "line" && (
@@ -19,10 +19,10 @@ function Symbol({ symbol }: { symbol: MapSymbol }) {
           r="5.5"
           fill={symbol.color ?? MAP_COLORS.noTransectFill}
           stroke={
-            symbol.color === null
-              ? MAP_COLORS.noTransectRing
-              : symbol.farFromStreet
-                ? MAP_COLORS.farFromStreetRing
+            symbol.farFromStreet
+              ? MAP_COLORS.farFromStreetRing
+              : symbol.color === null
+                ? MAP_COLORS.noTransectRing
                 : MAP_COLORS.drainRing
           }
           strokeWidth={symbol.farFromStreet ? 3 : 2}
@@ -51,7 +51,7 @@ export function MapLegend({ items }: MapLegendProps) {
       <ul aria-label="Legenda" className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map((item) => (
           <li key={item.label} className="flex items-center gap-2">
-            <Symbol symbol={item.symbol} />
+            <LegendSymbol symbol={item.symbol} />
             {item.label}
           </li>
         ))}

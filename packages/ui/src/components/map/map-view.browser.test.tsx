@@ -1,7 +1,12 @@
-import { expect, test } from "vitest";
+import { createRef } from "react";
+import type { MapRef } from "react-map-gl/maplibre";
+import { expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { MAP_FIXTURE_CENTER, defaultMapStyleUrl } from "./base-map";
-import { MapView } from "./map-view";
+import { MAP_LAYER_IDS, MAP_SOURCE_IDS } from "./layers";
+import type { MapDrain, MapPosition, MapTarget, MapTransect } from "./map-types";
+import { MapView, type MapViewProps } from "./map-view";
 
 // Runs in a real browser with WebGL (pnpm test:visual), never in jsdom.
 
@@ -56,4 +61,185 @@ test("the map region and the canvas are labelled in Dutch", async () => {
   const screen = await renderIdleMap("Kaart van de putten");
   await expect.element(screen.getByRole("region", { name: "Kaart van de putten" })).toBeVisible();
   expect(screen.container.querySelector("canvas")?.getAttribute("aria-label")).toBe("Kaart");
+});
+
+// One transect through the centre, a drain on it (d1) and one below it (d2).
+const { longitude, latitude } = MAP_FIXTURE_CENTER;
+const testTransects: MapTransect[] = [
+  {
+    id: "t1",
+    color: "#1e88e5",
+    line: [
+      [longitude - 0.002, latitude],
+      [longitude + 0.002, latitude],
+    ],
+  },
+];
+const testDrains: MapDrain[] = [
+  { id: "d1", position: { longitude, latitude }, variant: "plain", color: "#1e88e5" },
+  {
+    id: "d2",
+    position: { longitude, latitude: latitude - 0.0004 },
+    variant: "plain",
+    color: null,
+  },
+];
+
+async function renderLayerMap(props: Partial<MapViewProps> = {}) {
+  const ref = createRef<MapRef>();
+  const view = { center: MAP_FIXTURE_CENTER, zoom: 16 };
+  const content = (extra: Partial<MapViewProps>) => (
+    <div style={{ width: 600, height: 400 }}>
+      <MapView
+        ref={ref}
+        view={view}
+        drains={testDrains}
+        transects={testTransects}
+        {...props}
+        {...extra}
+      />
+    </div>
+  );
+  const screen = await render(content({}));
+  await expect
+    .poll(
+      () => screen.container.querySelector("[data-map-state]")?.getAttribute("data-map-state"),
+      {
+        timeout: 90_000,
+      },
+    )
+    .toBe("idle");
+  const map = ref.current!.getMap();
+  const canvas = screen.container.querySelector("canvas")!;
+  const pixel = (p: MapPosition) => {
+    const point = map.project([p.longitude, p.latitude]);
+    return { x: Math.round(point.x), y: Math.round(point.y) };
+  };
+  const rerender = (extra: Partial<MapViewProps>) => screen.rerender(content(extra));
+  return { screen, map, canvas, pixel, rerender };
+}
+
+const drain = (id: string): MapTarget => ({ kind: "drain", id });
+
+test("the layers are on the map in the order of MAP_LAYER_IDS, also when a kind comes later", async () => {
+  const { map, rerender } = await renderLayerMap({ drains: undefined });
+  const ours = () =>
+    map
+      .getStyle()
+      .layers.map((layer) => layer.id)
+      .filter((id) => id.startsWith("padvinder-"));
+  expect(ours()).toEqual([
+    MAP_LAYER_IDS.transectsCasing,
+    MAP_LAYER_IDS.transectsLine,
+    MAP_LAYER_IDS.transectsHit,
+  ]);
+  await rerender({ drains: testDrains });
+  await expect
+    .poll(ours)
+    .toEqual([
+      MAP_LAYER_IDS.transectsCasing,
+      MAP_LAYER_IDS.transectsLine,
+      MAP_LAYER_IDS.drainsCircle,
+      MAP_LAYER_IDS.drainsRing,
+      MAP_LAYER_IDS.drainsLabel,
+      MAP_LAYER_IDS.transectsHit,
+      MAP_LAYER_IDS.drainsHit,
+    ]);
+  await rerender({ drains: testDrains, transects: undefined });
+  await expect
+    .poll(ours)
+    .toEqual([
+      MAP_LAYER_IDS.drainsCircle,
+      MAP_LAYER_IDS.drainsRing,
+      MAP_LAYER_IDS.drainsLabel,
+      MAP_LAYER_IDS.drainsHit,
+    ]);
+});
+
+test("hovering a drain reports it once, and leaving it reports null once", async () => {
+  const onHover = vi.fn();
+  const { canvas, pixel } = await renderLayerMap({ onHover });
+  const d2 = pixel(testDrains[1]!.position);
+  await userEvent.hover(canvas, { position: d2 });
+  await expect.poll(() => onHover.mock.calls.length).toBe(1);
+  await userEvent.hover(canvas, { position: { x: d2.x + 1, y: d2.y } });
+  await userEvent.hover(canvas, { position: { x: d2.x + 1, y: d2.y + 1 } });
+  expect(onHover.mock.calls).toEqual([[drain("d2")]]);
+  expect(canvas.style.cursor).toBe("pointer");
+  await userEvent.hover(canvas, { position: { x: 40, y: 360 } });
+  await userEvent.hover(canvas, { position: { x: 41, y: 360 } });
+  await expect.poll(() => onHover.mock.calls.length).toBe(2);
+  expect(onHover.mock.calls).toEqual([[drain("d2")], [null]]);
+  expect(canvas.style.cursor).toBe("");
+});
+
+test("a drain on the line wins over the transect", async () => {
+  const onHover = vi.fn();
+  const { canvas, pixel } = await renderLayerMap({ onHover });
+  const d1 = pixel(testDrains[0]!.position);
+  await userEvent.hover(canvas, { position: d1 });
+  await expect.poll(() => onHover.mock.calls.length).toBe(1);
+  expect(onHover).toHaveBeenLastCalledWith(drain("d1"));
+  // Along the line, away from the drain: the transect.
+  await userEvent.hover(canvas, { position: { x: d1.x + 60, y: d1.y } });
+  await expect.poll(() => onHover.mock.calls.length).toBe(2);
+  expect(onHover).toHaveBeenLastCalledWith({ kind: "transect", id: "t1" });
+});
+
+test("clicking a drain or a transect selects it; clicking empty map does not", async () => {
+  const onSelect = vi.fn();
+  const { canvas, pixel } = await renderLayerMap({ onSelect });
+  const d2 = pixel(testDrains[1]!.position);
+  await userEvent.click(canvas, { position: d2 });
+  await expect.poll(() => onSelect.mock.calls.length).toBe(1);
+  const d1 = pixel(testDrains[0]!.position);
+  await userEvent.click(canvas, { position: { x: d1.x - 80, y: d1.y } });
+  await expect.poll(() => onSelect.mock.calls.length).toBe(2);
+  await userEvent.click(canvas, { position: { x: 40, y: 360 } });
+  // A click on a target in between would have arrived by now.
+  await userEvent.click(canvas, { position: d2 });
+  await expect.poll(() => onSelect.mock.calls.length).toBe(3);
+  expect(onSelect.mock.calls).toEqual([
+    [drain("d2")],
+    [{ kind: "transect", id: "t1" }],
+    [drain("d2")],
+  ]);
+});
+
+test("the hovered and selected props accent without a pointer", async () => {
+  const { map, rerender } = await renderLayerMap({
+    hovered: drain("d1"),
+    selected: { kind: "transect", id: "t1" },
+  });
+  const state = (source: string, id: string) => map.getFeatureState({ source, id });
+  expect(state(MAP_SOURCE_IDS.drains, "d1")).toEqual({ hover: true });
+  expect(state(MAP_SOURCE_IDS.drains, "d2")).toEqual({});
+  expect(state(MAP_SOURCE_IDS.transects, "t1")).toEqual({ selected: true });
+
+  await rerender({ hovered: drain("d2"), selected: null });
+  await expect.poll(() => state(MAP_SOURCE_IDS.drains, "d2")).toEqual({ hover: true });
+  expect(state(MAP_SOURCE_IDS.drains, "d1")).toEqual({});
+  expect(state(MAP_SOURCE_IDS.transects, "t1")).toEqual({});
+});
+
+test("a moved import change is accented with its old place", async () => {
+  const { map } = await renderLayerMap({
+    drains: undefined,
+    transects: undefined,
+    importChanges: [
+      {
+        id: "i1",
+        change: "changed",
+        position: { longitude, latitude },
+        previousPosition: { longitude: longitude + 0.0002, latitude },
+      },
+    ],
+    selected: { kind: "importChange", id: "i1" },
+  });
+  expect(map.getFeatureState({ source: MAP_SOURCE_IDS.importChanges, id: "i1" })).toEqual({
+    selected: true,
+  });
+  expect(map.getFeatureState({ source: MAP_SOURCE_IDS.importMoves, id: "i1" })).toEqual({
+    selected: true,
+  });
 });

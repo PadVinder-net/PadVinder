@@ -1,12 +1,28 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useRef, useState, type ReactNode, type Ref } from "react";
-import { AttributionControl, Map, NavigationControl, type MapRef } from "react-map-gl/maplibre";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  AttributionControl,
+  Map,
+  NavigationControl,
+  type MapLayerMouseEvent,
+  type MapRef,
+} from "react-map-gl/maplibre";
 import { cn } from "../../lib/utils";
 import { MAP_LOCALE, defaultMapStyleUrl } from "./base-map";
 import { MapControlPortal } from "./map-control-portal";
+import { MAP_HIT_LAYER_IDS, targetFromFeatures } from "./layers";
+import { MapLayers, installMapImages } from "./map-layers";
 import { MapLegend } from "./map-legend";
-import type { MapInitialView, MapLegendItem } from "./map-types";
+import type {
+  MapDrain,
+  MapImportChange,
+  MapInitialView,
+  MapLegendItem,
+  MapTarget,
+  MapTransect,
+} from "./map-types";
 import { resolveStyleUrls } from "./resolve-style-urls";
 
 /** The closest a map zooms in when it fits bounds. */
@@ -24,12 +40,28 @@ export type MapViewProps = {
   legend?: readonly MapLegendItem[];
   /** A box in the top left corner, for example how to draw. */
   instructions?: ReactNode;
+  drains?: readonly MapDrain[];
+  transects?: readonly MapTransect[];
+  importChanges?: readonly MapImportChange[];
+  /** Accented, for example while the pointer is on its row in the table. */
+  hovered?: MapTarget | null;
+  /** Marked, for example the drain of /drains/{id}. */
+  selected?: MapTarget | null;
+  /** The pointer moved onto another target, or off all of them (null). Once per change. */
+  onHover?: (target: MapTarget | null) => void;
+  /** A click on a drain, transect or import change. Not called for empty map. */
+  onSelect?: (target: MapTarget) => void;
   /** Extra react-map-gl children: a Popup, a Source, a control. */
   children?: ReactNode;
   ref?: Ref<MapRef>;
 };
 
 type MapState = "loading" | "idle" | "error";
+
+const interactiveLayerIds: string[] = [...MAP_HIT_LAYER_IDS];
+
+const sameTarget = (a: MapTarget | null, b: MapTarget | null) =>
+  a === b || (a !== null && b !== null && a.kind === b.kind && a.id === b.id);
 
 function initialViewState(view: MapInitialView) {
   if ("bounds" in view) {
@@ -41,7 +73,8 @@ function initialViewState(view: MapInitialView) {
   return { longitude: view.center.longitude, latitude: view.center.latitude, zoom: view.zoom };
 }
 
-/** The base map, with Dutch controls and the attribution. `data-map-state` tells tests when it is drawn. */
+/** The base map with the drains, transects and import changes, Dutch controls and the
+ *  attribution. `data-map-state` tells tests when it is drawn, layers included. */
 export function MapView({
   styleUrl = defaultMapStyleUrl(),
   view,
@@ -49,12 +82,37 @@ export function MapView({
   className,
   legend,
   instructions,
+  drains,
+  transects,
+  importChanges,
+  hovered,
+  selected,
+  onHover,
+  onSelect,
   children,
   ref,
 }: MapViewProps) {
   const [state, setState] = useState<MapState>("loading");
   const [styleFailed, setStyleFailed] = useState(false);
   const loaded = useRef(false);
+  // The layers mount after `load`; until then an `idle` would announce a map without them.
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const layersMounted = useRef(false);
+  useEffect(() => {
+    if (!map) return;
+    layersMounted.current = true;
+    // A frame after the layers were added, so `idle` follows even when there are none.
+    map.triggerRepaint();
+  }, [map]);
+
+  const lastHover = useRef<MapTarget | null>(null);
+  const [overTarget, setOverTarget] = useState(false);
+  const reportHover = (target: MapTarget | null) => {
+    if (sameTarget(lastHover.current, target)) return;
+    lastHover.current = target;
+    setOverTarget(target !== null);
+    onHover?.(target);
+  };
   // The map reads its start once; later changes of `view` are ignored.
   const [start] = useState(() => initialViewState(view));
 
@@ -78,15 +136,37 @@ export function MapView({
         touchPitch={false}
         maxPitch={0}
         style={{ width: "100%", height: "100%" }}
-        onLoad={() => {
-          loaded.current = true;
+        interactiveLayerIds={interactiveLayerIds}
+        cursor={overTarget ? "pointer" : undefined}
+        onMouseMove={(event: MapLayerMouseEvent) => reportHover(targetFromFeatures(event.features))}
+        onMouseOut={() => reportHover(null)}
+        onClick={(event: MapLayerMouseEvent) => {
+          const target = targetFromFeatures(event.features);
+          if (target) onSelect?.(target);
         }}
-        onIdle={() => setState((current) => (current === "error" ? current : "idle"))}
+        onLoad={(event) => {
+          loaded.current = true;
+          installMapImages(event.target);
+          setMap(event.target);
+        }}
+        onIdle={() => {
+          if (!layersMounted.current) return;
+          setState((current) => (current === "error" ? current : "idle"));
+        }}
         onError={() => {
           setState("error");
           if (!loaded.current) setStyleFailed(true);
         }}
       >
+        {map && (
+          <MapLayers
+            drains={drains}
+            transects={transects}
+            importChanges={importChanges}
+            hovered={hovered}
+            selected={selected}
+          />
+        )}
         <AttributionControl position="bottom-right" compact={false} />
         <NavigationControl position="top-right" showCompass={false} />
         {legend && legend.length > 0 && (
