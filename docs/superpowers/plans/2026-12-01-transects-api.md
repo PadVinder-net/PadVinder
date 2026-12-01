@@ -534,3 +534,14 @@ Author's calls, in the spirit of the design:
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+### 1 December 2026, while building
+
+- Task 1 ran `pnpm api:generate` (fields added to existing schemas). `transectNameSchema` trims but does not collapse inner spaces (the shape of `workingGroupNameSchema`); `normalizeName` in `createTransect` and `updateTransect` collapses them.
+- Task 4: the test's Esdoornlaan length is 274.5 m, not 273.9 m (PostGIS on the spheroid; the plan's number was a sphere estimate). `computeStreetRuns` skips zero-length edges, takes 4 nearest candidates, keeps those within 1 m on `geography` and prefers the segment along the whole edge (review hardening; an editor that joins legs doubles coordinates at waypoints).
+- Task 5: `listTransects`'s `pageSize` is optional (default `TRANSECTS_PAGE_SIZE`), like `listDrains`; `isUniqueViolation` is exported from `packages/db/src/admin.ts`; the lock order is the transect row, `lockOrganizationTransects`, `lockOrganizationDrains`.
+- Task 6: the import row reads are in `packages/db/src/drain-import-rows.ts` (3a's deviation), so `noLongerAlong` is read there.
+- Task 8: the taken-name test sends the other group's name in capitals to that same group, because `transects_name_key` is unique per working group, not per organization. The raw-JSON test checks each cast person's name and "@" instead of "Cast ", because a transect's JSON holds its working group's name ("Cast Werkgroep"); the drain CSV test still checks "Cast ". `createCastTransects` finds the cast drains by municipal ID (T-1, T-2, T-10, F-1) and makes them when missing, because other tests apply other drains to `cast.organization` first; the foreign transect is "Dorpsroute". `mayEdit` is also true for an unconfirmed admin (`confirm`).
+- The Review Focus says "Task 7" for the route tests; they are in Task 8.
+- Task 9: the push and the pull request were done by the controller. The seed-transects test makes its own organization and runs `seedDrains`, so it checks the file against PostGIS's `drainsAlongLine`, not a JavaScript distance; `seed-transects.ts` exports `readSeedTransectFile` for that test. The seeded routes have six drains (Rondje Noord) and four (Stationsroute). "### Transects" in AGENTS.md sits after "### Drains in the portal", not directly after 3a's "### Drains", so the two drain sections stay together.
+- Names the transects pages plan builds on: none changed. `seedTransects` lives in `packages/db/src/seed-transects.ts` and, like `seedDrains`, is not exported from `@padvinder/db`.
