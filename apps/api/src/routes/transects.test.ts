@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { TransectRoute } from "@padvinder/contracts";
-import { drains, getTransect, sessions } from "@padvinder/db";
+import { auditLogEntries, drains, getTransect, sessions } from "@padvinder/db";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -324,6 +324,39 @@ test("a stale updatedAt is 409 transect_changed", async () => {
   expect(second.statusCode).toBe(409);
   expect(second.json().code).toBe("transect_changed");
   expect((await getTransect(ctx.t.db, transectId))!.name).toBe(name);
+});
+
+test("a save with the route as read, sent twice, renames once and writes one audit entry", async () => {
+  // Pins the round trip of the stored line: read as JSON, sent back unchanged, it is no change.
+  const headers = headersOf("coordinator");
+  const created = await post(
+    `/organizations/${cast.organization.id}/transects`,
+    headers,
+    newTransect(),
+  );
+  expect(created.statusCode).toBe(201);
+  const id = created.json().id;
+  const read = (await get(`/transects/${id}`, headers)).json();
+  const name = `Hernoemd ${randomUUID()}`;
+  const body = {
+    updatedAt: read.updatedAt,
+    name,
+    route: {
+      line: read.line,
+      waypoints: read.waypoints,
+      drainIds: read.drains.map((d: { id: string }) => d.id),
+    },
+  };
+  const first = await patch(id, headers, body);
+  const second = await patch(id, headers, body);
+  expect([first.statusCode, second.statusCode]).toEqual([200, 200]);
+  expect(second.json().name).toBe(name);
+  const entries = await ctx.t.db
+    .select({ details: auditLogEntries.details })
+    .from(auditLogEntries)
+    .where(and(eq(auditLogEntries.subjectId, id), eq(auditLogEntries.action, "transect.updated")));
+  expect(entries).toHaveLength(1);
+  expect(entries[0]!.details).not.toHaveProperty("routeChanged");
 });
 
 test("a malformed updatedAt is 400", async () => {

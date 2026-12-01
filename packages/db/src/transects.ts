@@ -81,7 +81,6 @@ export type TransectDrainRecord = TransectDrain;
 
 export type TransectRecord = Omit<Transect, "mayEdit"> & { workingGroupId: string };
 
-/** `updated_at` as text with six decimals in UTC, made by PostgreSQL, never by a JavaScript Date. */
 /** The schema's GeoJSON types allow any number of values per position; ours are pairs. */
 function asLineString(line: { coordinates: number[][] }): LineString {
   return { type: "LineString", coordinates: line.coordinates.map(([x, y]) => [x!, y!]) };
@@ -90,6 +89,7 @@ function asMultiPoint(points: { coordinates: number[][] }): MultiPoint {
   return { type: "MultiPoint", coordinates: points.coordinates.map(([x, y]) => [x!, y!]) };
 }
 
+/** `updated_at` as text with six decimals in UTC, made by PostgreSQL, never by a JavaScript Date. */
 const updatedAtText = sql<string>`to_char(${transects.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 async function requireWorkingGroupOf(
@@ -501,6 +501,7 @@ export async function listTransects(
   const pageSize = input.pageSize ?? TRANSECTS_PAGE_SIZE;
   const after = requireOrderCursor(input.cursor);
   const where = matching(input);
+  // The shared order cursor's `municipalId` field carries the transect's name here.
   const page = after
     ? and(
         where,

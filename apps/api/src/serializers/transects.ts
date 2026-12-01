@@ -41,7 +41,7 @@ export function transectErrorToApiError(error: TransectError): ApiError {
       ]);
     case "name_taken":
       return apiError(409, apiErrorCodes.nameTaken, "Another transect has this name", [
-        { path: "name", message: "Another transect of the organization has this name" },
+        { path: "name", message: "Another transect of the working group has this name" },
       ]);
     case "transect_changed":
       return apiError(

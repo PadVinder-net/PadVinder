@@ -51,7 +51,7 @@ export async function failDrainImport(
 /**
  * Compares the file's rows with the organization's stored drains, finds streets and house numbers
  * for what the import brings, lists the missing drains, counts, and marks the import `ready` with
- * the drains' stamp. Writes only the import and its rows. One transaction under the drains lock.
+ * the stamp of the drains and transects. Writes only the import and its rows. One transaction under the drains lock.
  */
 export async function buildDrainImportOverview(
   db: Db,
@@ -66,6 +66,9 @@ export async function buildDrainImportOverview(
     if (!found || found.status !== "preparing") return "skipped";
     const organizationId = found.organization_id;
     await lockOrganizationDrains(tx, organizationId);
+    // Read before the comparison: a transect saved without a route (a rename) holds no drains
+    // lock, so one that commits while the overview is built gives another stamp at apply.
+    const stamp = await drainsStamp(tx, organizationId);
 
     await resetRows(tx, drainImportId);
     await compareWithStoredDrains(tx, drainImportId, organizationId);
@@ -74,7 +77,6 @@ export async function buildDrainImportOverview(
     await findTransectsLeft(tx, drainImportId);
     await insertMissingRows(tx, drainImportId, organizationId);
 
-    const stamp = await drainsStamp(tx, organizationId);
     await tx.execute(sql`
       update drain_imports di set
         new_count = c.new_count, changed_count = c.changed_count,

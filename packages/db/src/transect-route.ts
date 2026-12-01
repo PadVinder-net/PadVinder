@@ -108,8 +108,9 @@ export async function lineCheck(
 
 /**
  * The streets the line follows, as runs from 0 to its length without gaps. Each edge of the line
- * takes the nearest street segment when that lies within `STREET_MATCH_M` of the edge's midpoint;
- * an edge without one is a straight leg (or a part no stored street covers). Consecutive edges on
+ * takes, among the 8 nearest street segments (so the segment along the edge stays a candidate at a
+ * junction where many segments meet the midpoint), one within `STREET_MATCH_M` of the edge's
+ * midpoint, preferring the one that lies along the whole edge; an edge without one is a straight leg (or a part no stored street covers). Consecutive edges on
  * the same street form one run.
  */
 export async function computeStreetRuns(tx: DbTransaction, line: LineString): Promise<StreetRun[]> {
@@ -133,7 +134,7 @@ export async function computeStreetRuns(tx: DbTransaction, line: LineString): Pr
       select candidate.name, candidate.highway
       from (
         select name, highway, geom, osm_way_id, segment_index from street_segments
-        order by geom <-> m.midpoint limit 4
+        order by geom <-> m.midpoint limit 8
       ) candidate
       where st_dwithin(candidate.geom::geography, m.midpoint::geography, ${STREET_MATCH_M}::float8)
       order by

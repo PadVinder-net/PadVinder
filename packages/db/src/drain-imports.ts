@@ -242,8 +242,8 @@ async function lockImport(tx: DbTransaction, drainImportId: string) {
 
 /**
  * Applies a `ready` overview in one transaction: inserts the new drains and changes the changed
- * ones, each change with a revision. When the organization's drains changed since the overview
- * was made, nothing is applied: the import goes back to `preparing` and is queued again.
+ * ones, each change with a revision. When the organization's drains or transects changed since the
+ * overview was made (`drainsStamp`), nothing is applied: the import goes back to `preparing` and is queued again.
  */
 export async function applyDrainImport(
   db: Db,
