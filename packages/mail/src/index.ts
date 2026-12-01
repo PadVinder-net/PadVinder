@@ -4,6 +4,7 @@ export {
   buildInvitedMail,
   buildOrganizationAdminMail,
 } from "./appointment-mails";
+export { buildDrainImportFailedMail, buildDrainImportReadyMail } from "./drain-import-mails";
 export { greeting } from "./greeting";
 export { escapeHtml, paragraphsToHtml } from "./html";
 export { buildMailForJob } from "./job-mail";

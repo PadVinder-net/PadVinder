@@ -5,6 +5,7 @@ import {
   buildInvitedMail,
   buildOrganizationAdminMail,
 } from "./appointment-mails";
+import { buildDrainImportFailedMail, buildDrainImportReadyMail } from "./drain-import-mails";
 import type { Mail } from "./mailer";
 import { buildPasskeyAddedMail, buildPasskeysRemovedMail } from "./passkey-mails";
 
@@ -25,6 +26,16 @@ export function buildMailForJob(data: MailJobData, origins: { publicOrigin: stri
       return buildInvitedMail({ ...data, appUrl });
     case "organization-admin":
       return buildOrganizationAdminMail({ ...data, portalUrl });
+    case "drain-import-ready":
+      return buildDrainImportReadyMail({
+        ...data,
+        overviewUrl: `${portalUrl}drains/imports/${data.drainImportId}`,
+      });
+    case "drain-import-failed":
+      return buildDrainImportFailedMail({
+        ...data,
+        overviewUrl: `${portalUrl}drains/imports/${data.drainImportId}`,
+      });
     case "passkey-added":
       return buildPasskeyAddedMail(data);
     case "passkeys-removed":

@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { deleteAccount } from "./accounts";
+import { createDrainImport } from "./drain-imports";
 import { createOrganization, createWorkingGroup, grantOrganizationAdmin } from "./admin";
 import { loadMailJobData, mailJobSchema, type MailJob } from "./mail-jobs";
 import {
+  drainImports,
   organizationAdmins,
   passkeys,
   users,
@@ -106,6 +108,8 @@ test("a job of each kind parses; a job with a name, an address or an unknown key
       byUserId: randomUUID(),
     },
     { kind: "organization-admin", userId: randomUUID(), organizationId: randomUUID() },
+    { kind: "drain-import-ready", drainImportId: randomUUID() },
+    { kind: "drain-import-failed", drainImportId: randomUUID() },
   ];
   for (const job of jobs) expect(mailJobSchema.parse(job)).toEqual(job);
 
@@ -442,4 +446,76 @@ test("passkeys-removed counts the passkeys left when it is sent", async () => {
   expect(
     await loadMailJobData(t!.db, { kind: "passkeys-removed", userId: user.id, byUserId: by.id }),
   ).toBeNull();
+});
+
+async function addDrainImport(uploaderId: string): Promise<string> {
+  const file = Buffer.from(
+    JSON.stringify({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { id: "1" },
+          geometry: { type: "Point", coordinates: [5.1, 52.1] },
+        },
+      ],
+    }),
+  );
+  const result = await createDrainImport(
+    t!.db,
+    { organizationId, createdBy: uploaderId, fileName: "putten.geojson", file, srid: 4326 },
+    { queueDrainImport: async () => {} },
+  );
+  if (result.outcome !== "created") throw new Error("not created");
+  return result.drainImport.id;
+}
+
+async function setStatus(drainImportId: string, status: string): Promise<void> {
+  await t!.db.update(drainImports).set({ status }).where(eq(drainImports.id, drainImportId));
+}
+
+test("the ready mail goes to whoever uploaded, while the import is ready", async () => {
+  const user = await addUser("Bram");
+  const drainImportId = await addDrainImport(user.id);
+  await setStatus(drainImportId, "ready");
+  expect(await loadMailJobData(t!.db, { kind: "drain-import-ready", drainImportId })).toEqual({
+    kind: "drain-import-ready",
+    to: user.email,
+    recipientName: "Bram",
+    fileName: "putten.geojson",
+    drainImportId,
+  });
+  await setStatus(drainImportId, "failed");
+  expect(
+    await loadMailJobData(t!.db, { kind: "drain-import-failed", drainImportId }),
+  ).toMatchObject({ kind: "drain-import-failed", to: user.email });
+});
+
+test("the ready mail is dropped once the import was applied or discarded", async () => {
+  const user = await addUser("Bram");
+  const drainImportId = await addDrainImport(user.id);
+  for (const status of ["preparing", "streets_ready", "applied", "discarded", "failed"]) {
+    await setStatus(drainImportId, status);
+    expect(await loadMailJobData(t!.db, { kind: "drain-import-ready", drainImportId })).toBeNull();
+  }
+  expect(
+    await loadMailJobData(t!.db, { kind: "drain-import-ready", drainImportId: randomUUID() }),
+  ).toBeNull();
+});
+
+test("the failed mail is dropped once the import is tried again", async () => {
+  const user = await addUser("Bram");
+  const drainImportId = await addDrainImport(user.id);
+  await setStatus(drainImportId, "preparing");
+  expect(await loadMailJobData(t!.db, { kind: "drain-import-failed", drainImportId })).toBeNull();
+});
+
+test("both are dropped when the uploader's account was deleted", async () => {
+  const user = await addUser("Bram");
+  const drainImportId = await addDrainImport(user.id);
+  await setStatus(drainImportId, "ready");
+  await deleteUser(user.id);
+  expect(await loadMailJobData(t!.db, { kind: "drain-import-ready", drainImportId })).toBeNull();
+  await setStatus(drainImportId, "failed");
+  expect(await loadMailJobData(t!.db, { kind: "drain-import-failed", drainImportId })).toBeNull();
 });

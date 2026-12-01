@@ -2,6 +2,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbTransaction } from "./client";
 import {
+  drainImports,
   organizationAdmins,
   organizations,
   users,
@@ -27,6 +28,8 @@ export const mailJobSchema = z.discriminatedUnion("kind", [
     byUserId: id,
   }),
   z.strictObject({ kind: z.literal("organization-admin"), userId: id, organizationId: id }),
+  z.strictObject({ kind: z.literal("drain-import-ready"), drainImportId: id }),
+  z.strictObject({ kind: z.literal("drain-import-failed"), drainImportId: id }),
   z.strictObject({ kind: z.literal("passkey-added"), userId: id, passkeyId: id }),
   // `byUserId` equals `userId` when the person removed one of their own.
   z.strictObject({ kind: z.literal("passkeys-removed"), userId: id, byUserId: id }),
@@ -63,6 +66,13 @@ export type MailJobData =
       to: string;
       recipientName: string;
       organizationName: string;
+    }
+  | {
+      kind: "drain-import-ready" | "drain-import-failed";
+      to: string;
+      recipientName: string;
+      fileName: string;
+      drainImportId: string;
     }
   | { kind: "passkey-added"; to: string; recipientName: string; addedAt: Date }
   | {
@@ -152,6 +162,24 @@ export async function loadMailJobData(db: Db, job: MailJob): Promise<MailJobData
         );
       if (!row) return null;
       return { kind: job.kind, ...row };
+    }
+    case "drain-import-ready":
+    case "drain-import-failed": {
+      const [row] = await db
+        .select({
+          to: users.email,
+          recipientName: users.name,
+          fileName: drainImports.fileName,
+          status: drainImports.status,
+        })
+        .from(drainImports)
+        .innerJoin(users, eq(users.id, drainImports.createdBy))
+        .where(and(eq(drainImports.id, job.drainImportId), isNull(users.deletedAt)));
+      // The import may have been applied, discarded, retried or expired before the mail went out.
+      const wanted = job.kind === "drain-import-ready" ? "ready" : "failed";
+      if (!row || row.status !== wanted) return null;
+      const { status: _status, ...rest } = row;
+      return { kind: job.kind, ...rest, drainImportId: job.drainImportId };
     }
     case "passkey-added": {
       const [row] = await db
