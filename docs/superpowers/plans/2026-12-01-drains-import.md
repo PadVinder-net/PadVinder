@@ -790,4 +790,21 @@ Author's calls, in the spirit of the design:
 
 ## Deviations
 
-Recorded while building. One line each: what, and why.
+Recorded on 1 December 2026 while building.
+
+- The overview's nearest-street lookup ignores segments more than `STREET_MARGIN_M` (500 m) away; with none nearer, `distance_to_street_m` is null (far from a street). The network is only loaded 500 m around drains, so a larger distance would be an accident of what other drains loaded.
+- `drain_import_rows.type_from` stores the type the drain had when the overview was made; `typeFrom` reads it. A live join showed the new type after applying.
+- A dead-letter queue `drain-import-dead` fails an import whose job died without running its last-try handler (worker killed, deploy restart), so no import stays `preparing` without a mail.
+- `parseDrainFile` refuses an ID with a control character or longer than 100 characters with the new issue code `invalid_id`, and cleans control characters from `type`: PostgreSQL refuses NUL in text, and a long ID made a cursor longer than the query schema allows. Plan 3b needs a Dutch text for `invalid_id`.
+- `applyDrainImport` also clears `ready_at` and `far_from_street_count` when the overview is outdated.
+- The import row and map reads live in `packages/db/src/drain-import-rows.ts` and the cursor helpers (`encodeOrderCursor`, `decodeOrderCursor`, `InvalidCursorError`, `escapeLike`) in `packages/db/src/order-cursor.ts`, to keep `drain-imports.ts` readable; the exported names are unchanged.
+- `pageSize` of `listDrains` and `listDrainImportRows` is optional and defaults to the contract's page size.
+- Extra export `drainSridSchema` in `packages/contracts/src/drain-imports.ts`; the database's status check is built from `drainImportStatusSchema`.
+- 400 `coordinate_system_required` carries an issue at `srid`, so the form can point at the field.
+- `storeStreetNetwork` drops doubled addresses of one response before the upsert (PostgreSQL refuses to touch a row twice in one `ON CONFLICT`).
+- `scripts/record-overpass-fixture.ts` sends the query as a `POST` form body, like the worker's client. Recording the fixture took two calls: the first answered 502.
+- `compose` and `Block` are exported from `packages/mail/src/appointment-mails.ts` for the two new mails.
+- `seedDrainPositions(db)` is async and takes the database, because conversion only goes through PostGIS.
+- Task 1 also changed the audit log fixture and three tests that count actions or list filter options, and ran `pnpm api:generate` (`AuditActionGroup` gained `drains`).
+- Review Focus 1's test is in Task 10 (the Overpass client), not Task 9.
+- Task 13 did not push or open the pull request; the orchestrating session did, with base `martijnthe/map-component` (stacked on #62).

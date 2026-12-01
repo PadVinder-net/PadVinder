@@ -1,6 +1,8 @@
 import { drainImportJobSchema, type DrainImportJob, type QueueDrainImport } from "@padvinder/db";
 import { sql } from "drizzle-orm";
-import { fromDrizzle, type PgBoss, type QueueOptions } from "pg-boss";
+import { fromDrizzle, type PgBoss, type Queue } from "pg-boss";
+
+type QueueOptions = Omit<Queue, "name">;
 
 /** The pg-boss queue of the drain imports whose streets the worker fetches. */
 export const DRAIN_IMPORT_QUEUE = "drain-import";
