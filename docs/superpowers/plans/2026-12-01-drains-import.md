@@ -808,3 +808,5 @@ Recorded on 1 December 2026 while building.
 - Task 1 also changed the audit log fixture and three tests that count actions or list filter options, and ran `pnpm api:generate` (`AuditActionGroup` gained `drains`).
 - Review Focus 1's test is in Task 10 (the Overpass client), not Task 9.
 - Task 13 did not push or open the pull request; the orchestrating session did, with base `martijnthe/map-component` (stacked on #62).
+- The dead-letter queue retries its own handler twice (`retryLimit: 2`), so a database failure there does not lose the job.
+- `e2e/portal-audit-log-and-accounts.spec.ts` expects "Putten" in an organization admin's Actie filter, and the two audit log table screenshots were remade: the audit log fixture gained a `drain_import.applied` entry (Task 1, step 4 says the option is intended).
