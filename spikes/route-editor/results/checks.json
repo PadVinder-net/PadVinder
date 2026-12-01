@@ -1,0 +1,140 @@
+[
+  {
+    "editor": "snap",
+    "id": "sizes",
+    "result": "pass",
+    "note": "smooth with cheapRuler: S at 1x, S dense at 1x, M at 1x, M dense at 1x, L at 1x, L dense at 1x, XL at 1x, XL dense at 1x, S at 4x, S dense at 4x, M at 4x, M dense at 4x, L at 4x, L dense at 4x, XL at 4x; see timings.json"
+  },
+  {
+    "editor": "snap",
+    "id": "routes-along-street",
+    "result": "pass",
+    "note": "74 coordinates, 0 off the network, 559.4 m against 559.4 m by our own Dijkstra"
+  },
+  {
+    "editor": "snap",
+    "id": "straight-leg",
+    "result": "fail",
+    "note": "leg to the off-network click: 141 coordinates, ending 196.8 m from the click; back at the street: false; next leg along the network: 351 coordinates, 0 off the network; waypoints 4"
+  },
+  {
+    "editor": "snap",
+    "id": "disconnected-leg",
+    "result": "fail",
+    "note": "line of 1 coordinates, 1 waypoints, ending 289.4 m from the click"
+  },
+  {
+    "editor": "snap",
+    "id": "first-click-far",
+    "result": "fail",
+    "note": "the first point landed 196.8 m from the click"
+  },
+  {
+    "editor": "snap",
+    "id": "mid-segment-click",
+    "result": "pass",
+    "note": "plain: 24.4 m from the click, on a network coordinate; dense: 0 m from the click, on a network coordinate"
+  },
+  {
+    "editor": "snap",
+    "id": "keys-and-near-click",
+    "result": "fail",
+    "note": "keyEvents default, Escape: 0 waypoints, line of 0 (was 118), still drawing; keyEvents default, Enter: 0 waypoints, line of 118 (was 118), finished; keyEvents default, click 8 px from the last point: 0 waypoints, line of 118 (was 118), finished; keyEvents off, Escape: 3 waypoints, line of 118 (was 118), still drawing; keyEvents off, Enter: 3 waypoints, line of 118 (was 118), still drawing; keyEvents off, click 8 px from the last point: 0 waypoints, line of 118 (was 118), finished"
+  },
+  {
+    "editor": "snap",
+    "id": "there-and-back",
+    "result": "pass",
+    "note": "line of 115 coordinates, the dead end at index 57, 3 waypoints, still drawing"
+  },
+  {
+    "editor": "snap",
+    "id": "strict-mode",
+    "result": "pass",
+    "note": "0 console errors; Terra Draw layers: td-polygon, td-polygon-outline, td-linestring, td-point, td-point-marker"
+  },
+  {
+    "editor": "snap",
+    "id": "undo",
+    "result": "fail",
+    "note": "after two undos: 4 waypoints; after the new point: 5 waypoints, 1 line(s), equal to drawing the three points directly: false; undo: canUndo() false, undo() returned false; undo: canUndo() false, undo() returned false"
+  },
+  {
+    "editor": "snap",
+    "id": "restart",
+    "result": "pass",
+    "note": "after \"Opnieuw\": 0 waypoints; then 1 line(s) with 2 waypoints, from the first new point to the second"
+  },
+  {
+    "editor": "snap",
+    "id": "edit",
+    "result": "fail",
+    "note": "saved 3 waypoints; loaded with addFeatures: [{\"id\":\"369a06d6-563d-4748-a7f0-5afef40d6583\",\"valid\":true}]: line equal true, 0 waypoints back; after a new point: 2 line(s), 1 waypoints; after two undos: 1 waypoints"
+  },
+  {
+    "editor": "own",
+    "id": "routes-along-street",
+    "result": "pass",
+    "note": "74 coordinates, 0 off the network, 559.4 m against 559.4 m by our own Dijkstra"
+  },
+  {
+    "editor": "own",
+    "id": "straight-leg",
+    "result": "pass",
+    "note": "leg to the off-network click: 2 coordinates, ending 0 m from the click; back at the street: true; next leg along the network: 73 coordinates, 0 off the network; waypoints 4"
+  },
+  {
+    "editor": "own",
+    "id": "disconnected-leg",
+    "result": "pass",
+    "note": "line of 2 coordinates, 2 waypoints, ending 0 m from the click"
+  },
+  {
+    "editor": "own",
+    "id": "first-click-far",
+    "result": "pass",
+    "note": "the first point landed 0 m from the click"
+  },
+  {
+    "editor": "own",
+    "id": "mid-segment-click",
+    "result": "pass",
+    "note": "plain: 0 m from the click, not on a network coordinate; dense: 0 m from the click, on a network coordinate"
+  },
+  {
+    "editor": "own",
+    "id": "keys-and-near-click",
+    "result": "pass",
+    "note": "Escape: 3 waypoints, line of 118 (was 118), still drawing; Enter: 3 waypoints, line of 118 (was 118), still drawing; click 8 px from the last point: 4 waypoints, line of 139 (was 118), still drawing"
+  },
+  {
+    "editor": "own",
+    "id": "there-and-back",
+    "result": "pass",
+    "note": "line of 115 coordinates, the dead end at index 57, 3 waypoints, still drawing"
+  },
+  {
+    "editor": "own",
+    "id": "strict-mode",
+    "result": "pass",
+    "note": "0 console errors; Terra Draw layers: none"
+  },
+  {
+    "editor": "own",
+    "id": "undo",
+    "result": "pass",
+    "note": "after two undos: 2 waypoints; after the new point: 3 waypoints, 1 line(s), equal to drawing the three points directly: true; undo: own state; undo: own state"
+  },
+  {
+    "editor": "own",
+    "id": "restart",
+    "result": "pass",
+    "note": "after \"Opnieuw\": 0 waypoints; then 1 line(s) with 2 waypoints, from the first new point to the second"
+  },
+  {
+    "editor": "own",
+    "id": "edit",
+    "result": "pass",
+    "note": "saved 3 waypoints; loaded with fromWaypoints(saved.waypoints): line equal true, 3 waypoints back; after a new point: 1 line(s), 4 waypoints; after two undos: 2 waypoints"
+  }
+]
