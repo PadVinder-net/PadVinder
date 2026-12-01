@@ -1,0 +1,130 @@
+import { DRAINS_PAGE_SIZE, type DrainListFilter } from "@padvinder/contracts";
+import { and, count, eq, sql, type SQL } from "drizzle-orm";
+import type { Db } from "./client";
+import { encodeOrderCursor, escapeLike, requireOrderCursor } from "./order-cursor";
+import { drains } from "./schema";
+
+export type DrainRecord = {
+  id: string;
+  organizationId: string;
+  municipalId: string;
+  type: string | null;
+  street: string | null;
+  houseNumber: string | null;
+  location: { longitude: number; latitude: number };
+  distanceToStreetM: number | null;
+  farFromStreet: boolean;
+  createdAt: Date;
+};
+
+const columns = {
+  id: drains.id,
+  organizationId: drains.organizationId,
+  municipalId: drains.municipalId,
+  type: drains.type,
+  street: drains.street,
+  houseNumber: drains.houseNumber,
+  location: drains.location,
+  distanceToStreetM: drains.distanceToStreetM,
+  farFromStreet: drains.farFromStreet,
+  createdAt: drains.createdAt,
+};
+
+function toRecord(row: Pick<typeof drains.$inferSelect, keyof typeof columns>): DrainRecord {
+  const { location, ...rest } = row;
+  return { ...rest, location: { longitude: location.x, latitude: location.y } };
+}
+
+function matching(input: {
+  organizationId: string;
+  search?: string;
+  filter: DrainListFilter;
+}): SQL {
+  const conditions: (SQL | undefined)[] = [eq(drains.organizationId, input.organizationId)];
+  const q = input.search?.trim();
+  if (q) {
+    const pattern = `%${escapeLike(q)}%`;
+    conditions.push(
+      sql`(${drains.municipalId} ilike ${pattern} or ${drains.street} ilike ${pattern})`,
+    );
+  }
+  if (input.filter === "farFromStreet") conditions.push(eq(drains.farFromStreet, true));
+  return and(...conditions) as SQL;
+}
+
+/** One page of an organization's drains in natural order of the municipal number. */
+export async function listDrains(
+  db: Db,
+  input: {
+    organizationId: string;
+    search?: string;
+    filter: DrainListFilter;
+    cursor?: string;
+    pageSize?: number;
+  },
+): Promise<{
+  drains: DrainRecord[];
+  nextCursor: string | null;
+  matchingCount: number;
+  organizationCount: number;
+}> {
+  const pageSize = input.pageSize ?? DRAINS_PAGE_SIZE;
+  const after = requireOrderCursor(input.cursor);
+  const where = matching(input);
+  const page = after
+    ? and(
+        where,
+        sql`row(${drains.municipalId} collate natural_order, ${drains.id}) > row(${after.municipalId} collate natural_order, ${after.id}::uuid)`,
+      )
+    : where;
+  const [rows, [matchingRow], [organizationRow]] = await Promise.all([
+    db
+      .select(columns)
+      .from(drains)
+      .where(page)
+      .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id)
+      .limit(pageSize + 1),
+    db.select({ n: count() }).from(drains).where(where),
+    db.select({ n: count() }).from(drains).where(eq(drains.organizationId, input.organizationId)),
+  ]);
+  const shown = rows.slice(0, pageSize);
+  const last = shown.at(-1);
+  return {
+    drains: shown.map(toRecord),
+    nextCursor:
+      rows.length > pageSize && last ? encodeOrderCursor(last.municipalId, last.id) : null,
+    matchingCount: matchingRow?.n ?? 0,
+    organizationCount: organizationRow?.n ?? 0,
+  };
+}
+
+/** Every matching drain as a point for the map, in the same order as the list. */
+export async function listDrainMapPoints(
+  db: Db,
+  input: { organizationId: string; search?: string; filter: DrainListFilter },
+): Promise<
+  { id: string; municipalId: string; longitude: number; latitude: number; farFromStreet: boolean }[]
+> {
+  const rows = await db
+    .select({
+      id: drains.id,
+      municipalId: drains.municipalId,
+      location: drains.location,
+      farFromStreet: drains.farFromStreet,
+    })
+    .from(drains)
+    .where(matching(input))
+    .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
+  return rows.map((r) => ({
+    id: r.id,
+    municipalId: r.municipalId,
+    longitude: r.location.x,
+    latitude: r.location.y,
+    farFromStreet: r.farFromStreet,
+  }));
+}
+
+export async function getDrain(db: Db, drainId: string): Promise<DrainRecord | null> {
+  const [row] = await db.select(columns).from(drains).where(eq(drains.id, drainId));
+  return row ? toRecord(row) : null;
+}
