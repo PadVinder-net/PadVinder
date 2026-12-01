@@ -554,3 +554,11 @@ Recorded while building. One line each: what, and why.
 - 1 December 2026, review by the maintainer: the four limits are a tenth of the plan's: `MAX_TRANSECT_LENGTH_M` 5 000 (5 km), `MAX_TRANSECT_WAYPOINTS` 50, `MAX_TRANSECT_LINE_COORDINATES` 1 000, `MAX_TRANSECT_DRAINS` 200. Plan 4b's editor must stay under them (a densified line of 5 km at one coordinate per 10 m is about 500 coordinates plus the streets' own).
 - Known and left for later: a straight leg whose midpoint is within 1 m of a crossing street takes that street's name; `GET /api/street-network` has no cap on its answer (measure with a real drain set); a stale save with a route that is now invalid answers 400 before 409; `transects_line_idx` is not used by a query yet; no client handler for `transects-changed` yet (plan 4b); the import stamp reads `max(updated_at)`, which is the start of a transaction, so two transect saves at the same moment around an overview can leave the stamp unmoved (the drains half had the same gap).
 - `e2e/portal-audit-log-and-accounts.spec.ts` expects "Trajecten" in an organization admin's Actie filter, and the two audit log table screenshots were remade: the audit log fixture gained the four transect entries.
+
+### 1 December 2026, rebased on `main` after #62, #63 and #64 were merged
+
+- The branch's own commits were rebased onto `main` (#64 is 495f22c). The migration `transects` was made again with `pnpm db:generate`, so it comes after #63's `drains_and_street_network` (`20261201202418_transects`); its SQL is the same.
+- #63 made `drain_import_rows.type_changed`, `moved_m` and `far_from_street` generated columns. `resetRows` in `packages/db/src/drain-import-overview.ts` therefore clears only `no_longer_along` besides #63's own columns; `findTransectsLeft` still reads `moved_m`, now the generated one.
+- The transect part of `drainsStamp` sits on #63's final `packages/db/src/drains-lock.ts`, unchanged.
+- Nothing of this plan used the queue helpers that moved to `@padvinder/queues`, `startJobQueue`, `error_log_gzip` or the Overpass client's `fetchBox`, so nothing else changed. In `apps/api/src/routes/drain-imports.test.ts` #63's error log test and this plan's `noLongerAlong` test stand side by side.
+- Names the transects pages plan builds on: none changed by the rebase.
