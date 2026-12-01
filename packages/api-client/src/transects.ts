@@ -23,7 +23,7 @@ import {
 } from "./generated/@tanstack/react-query.gen";
 import { refetchDrains } from "./drains";
 import { apiErrorCode } from "./error-messages";
-import { waitsForPasskey } from "./passkey-confirmation";
+import { isPasskeyRequired, waitsForPasskey } from "./passkey-confirmation";
 
 type TransectFilters = { search?: string; workingGroupId?: string };
 type TransectMapFilters = TransectFilters & { status?: "all" | "active" };
@@ -33,9 +33,16 @@ function transectQuery<T extends Record<string, string | undefined>>(filters: T)
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) as Partial<T>;
 }
 
-const notFoundIsFinal = (failureCount: number, error: unknown) => {
+/**
+ * The retry of the transect and street queries: the query client's default of three, but none for
+ * an answer that retrying cannot change (not found, not allowed) or that only a passkey
+ * confirmation solves. A query's own `retry` replaces the client's, so it must say this itself.
+ */
+const retryTransectQuery = (failureCount: number, error: unknown) => {
   const code = apiErrorCode(error);
-  return code !== "not_found" && code !== "not_allowed" && failureCount < 3;
+  return (
+    code !== "not_found" && code !== "not_allowed" && !isPasskeyRequired(error) && failureCount < 3
+  );
 };
 
 /**
@@ -48,7 +55,7 @@ export function useTransects(organizationId: string, filters: TransectFilters) {
     ...listTransectsInfiniteOptions({ path: { organizationId }, query: transectQuery(filters) }),
     initialPageParam: { path: { organizationId } },
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    retry: notFoundIsFinal,
+    retry: retryTransectQuery,
   });
   const transects: TransectSummary[] = query.data?.pages.flatMap((page) => page.transects) ?? [];
   return {
@@ -84,7 +91,7 @@ export function useTransect(transectId: string | undefined) {
   return useQuery({
     ...getTransectOptions({ path: { transectId: transectId ?? "" } }),
     enabled: transectId !== undefined,
-    retry: notFoundIsFinal,
+    retry: retryTransectQuery,
   });
 }
 
@@ -94,10 +101,7 @@ export function useStreetNetwork(organizationId: string | undefined) {
     ...getStreetNetworkOptions({ query: { organizationId: organizationId ?? "" } }),
     enabled: organizationId !== undefined,
     staleTime: 5 * 60_000,
-    retry: (failureCount, error) => {
-      const code = apiErrorCode(error);
-      return code !== "not_found" && code !== "not_allowed" && failureCount < 3;
-    },
+    retry: retryTransectQuery,
   });
 }
 

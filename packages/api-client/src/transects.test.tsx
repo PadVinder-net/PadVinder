@@ -10,7 +10,13 @@ import {
 } from "./generated/@tanstack/react-query.gen";
 import { usePasskeyConfirmation } from "./passkey-confirmation";
 import { createQueryClient } from "./query-client";
-import { useTransectMap, useTransects, useUpdateTransect } from "./index";
+import {
+  useStreetNetwork,
+  useTransect,
+  useTransectMap,
+  useTransects,
+  useUpdateTransect,
+} from "./index";
 
 vi.mock("./passkey-client", () => ({
   authenticateWithPasskey: vi.fn(async () => ({ ok: true })),
@@ -174,3 +180,21 @@ test("an update that fails with passkey_required is sent again after the confirm
   expect(patches).toBe(2);
   expect(saved).toHaveBeenCalledOnce();
 });
+
+test.each([
+  ["useTransect", () => useTransect(transectId)],
+  ["useStreetNetwork", () => useStreetNetwork(organizationId)],
+])(
+  "%s does not retry a passkey_required answer",
+  async (_name, hook: () => { isError: boolean }) => {
+    const { requests } = mock(() =>
+      Response.json(
+        { statusCode: 403, error: "Forbidden", message: "x", code: "passkey_required" },
+        { status: 403 },
+      ),
+    );
+    const { result } = setup(hook);
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(requests).toHaveLength(1);
+  },
+);
