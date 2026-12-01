@@ -35,9 +35,13 @@ function setup(answers: (number | string | Error)[], endpoints: string[] = [firs
     endpoints,
     fetch: fetchFake,
     sleep: async (ms) => void pauses.push(ms),
-    logger: logger.logger,
   });
-  return { client, calls, pauses, logger };
+  return {
+    client: { fetchBox: (box: typeof BOX) => client.fetchBox(box, logger.logger) },
+    calls,
+    pauses,
+    logger,
+  };
 }
 
 test("sends the query with PadVinder's User-Agent and nothing about a person", async () => {
@@ -124,8 +128,7 @@ test("an answer that is not used is cancelled before the next try", async () => 
     endpoints: [first],
     fetch: fetchFake,
     sleep: async () => {},
-    logger: createTestLogger().logger,
   });
-  await client.fetchBox(BOX);
+  await client.fetchBox(BOX, createTestLogger().logger);
   expect(cancelled).toEqual([true]);
 });

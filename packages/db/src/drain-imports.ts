@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { eq, sql } from "drizzle-orm";
 import {
   DRAIN_IMPORT_EXPIRY_DAYS,
@@ -110,6 +110,22 @@ const invalid = (issues: DrainFileIssue[]): CreateDrainImportResult => ({
   outcome: "invalid_file",
   issues,
 });
+
+/**
+ * The log of the run that failed an import, gunzipped: a string, null when the import has none
+ * (only a failed import holds one), undefined for an unknown ID. Never in an API answer.
+ */
+export async function getDrainImportErrorLog(
+  db: Db,
+  drainImportId: string,
+): Promise<string | null | undefined> {
+  const [row] = await db
+    .select({ errorLogGzip: drainImports.errorLogGzip })
+    .from(drainImports)
+    .where(eq(drainImports.id, drainImportId));
+  if (!row) return undefined;
+  return row.errorLogGzip ? gunzipSync(row.errorLogGzip).toString("utf8") : null;
+}
 
 /**
  * Reads, converts and checks an uploaded drain file, and stores it with one row per feature in a
@@ -345,7 +361,9 @@ async function dropContents(tx: DbTransaction, ids: string[]): Promise<void> {
     sql`, `,
   );
   await tx.execute(sql`delete from drain_import_rows where drain_import_id in (${list})`);
-  await tx.execute(sql`update drain_imports set file_gzip = null where id in (${list})`);
+  await tx.execute(
+    sql`update drain_imports set file_gzip = null, error_log_gzip = null where id in (${list})`,
+  );
 }
 
 /** Discards an import that is not applied yet: its rows and file go. Safe to repeat. */
@@ -394,7 +412,7 @@ export async function retryDrainImport(
     }
     await tx.execute(sql`
       update drain_imports set status = 'preparing', failed_at = null, streets_ready_at = null,
-        updated_at = now()
+        error_log_gzip = null, updated_at = now()
       where id = ${drainImportId}
     `);
     await options.queueDrainImport(tx, { drainImportId });

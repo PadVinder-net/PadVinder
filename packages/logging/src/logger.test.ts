@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { collectLines, MAX_COLLECTED_LOG_BYTES } from "./logger";
 import { createTestLogger } from "./testing";
 
 test("JSON lines with service, level as a label, and scrubbed content", () => {
@@ -52,4 +53,55 @@ test("an address in quotes or before a newline leaves a parseable line", () => {
   const [entry] = entries();
   expect(entry!.detail).toBe('rejected "[email]" now');
   expect(entry!.msg).toBe("Mail to [email]\nsecond line");
+});
+
+test("collectLines writes a line to the parent's output and keeps it, scrubbed and bound", () => {
+  const parent = createTestLogger();
+  const job = collectLines(parent.logger, { job: { id: "7" }, drainImportId: "abc" });
+  job.warn({ to: "a@b.test", attempt: 2 }, "Overpass did not give streets");
+  job.error({ err: new Error("boom") }, "failed");
+  parent.logger.info("outside the job");
+
+  const kept = job
+    .lines()
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(kept).toHaveLength(2);
+  expect(kept[0]).toMatchObject({
+    level: "warn",
+    service: "test",
+    job: { id: "7" },
+    drainImportId: "abc",
+    attempt: 2,
+  });
+  expect(job.lines()).not.toContain("a@b.test");
+  expect(kept[1].err).toMatchObject({ type: "Error", message: "boom" });
+  // The parent's output has the same two lines, and its own.
+  expect(parent.entries().map((entry) => entry.msg)).toEqual([
+    "Overpass did not give streets",
+    "failed",
+    "outside the job",
+  ]);
+});
+
+test("a quiet collector keeps lines without writing them to the parent", () => {
+  const parent = createTestLogger();
+  const job = collectLines(parent.logger, {}, { quiet: true });
+  job.info("kept only");
+  expect(job.lines()).toContain("kept only");
+  expect(parent.entries()).toEqual([]);
+});
+
+test("collectLines keeps at most 1 MB, drops the oldest lines and says so first", () => {
+  const parent = createTestLogger();
+  const job = collectLines(parent.logger, {});
+  const filler = "x".repeat(10_000);
+  for (let i = 0; i < 150; i++) job.info({ i, filler }, "line");
+  const kept = job.lines().trim().split("\n");
+  expect(JSON.parse(kept[0]!)).toEqual({ msg: "earlier lines dropped" });
+  expect(Buffer.byteLength(job.lines())).toBeLessThanOrEqual(MAX_COLLECTED_LOG_BYTES + 100);
+  // The newest line survives, the oldest does not.
+  expect(JSON.parse(kept.at(-1)!).i).toBe(149);
+  expect(JSON.parse(kept[1]!).i).toBeGreaterThan(0);
 });

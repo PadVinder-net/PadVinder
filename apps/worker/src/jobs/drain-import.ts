@@ -14,7 +14,7 @@ import {
   type Db,
   type QueueMail,
 } from "@padvinder/db";
-import type { Logger } from "@padvinder/logging";
+import { collectLines, type CollectingLogger, type Logger } from "@padvinder/logging";
 import {
   DRAIN_IMPORT_DEAD_QUEUE,
   DRAIN_IMPORT_QUEUE,
@@ -29,6 +29,7 @@ import { OverpassUnavailableError, type OverpassClient } from "./overpass-client
 export const DRAIN_IMPORT_EXPIRY_QUEUE = "drain-import-expiry";
 const DRAIN_IMPORT_EXPIRY_OPTIONS = { deleteAfterSeconds: 86_400 };
 
+/** What lives as long as the worker; the `logger` is for lines outside a job. */
 export type DrainImportDeps = {
   db: Db;
   overpass: OverpassClient;
@@ -36,21 +37,26 @@ export type DrainImportDeps = {
   logger: Logger;
 };
 
+/** The one logger of a job: every line carries `job` and `drainImportId`, and `lines()` is the log. */
+const jobLogger = (deps: DrainImportDeps, job: { name: string; id: string }, id?: string) =>
+  collectLines(deps.logger, { job: { name: job.name, id: job.id }, drainImportId: id });
+
 /**
  * Fetches the streets around an import's drains that the street network lacks, one box at a time,
  * then builds the overview. When Overpass stays unavailable the import fails (and the failed mail
- * is queued). An import that is no longer `preparing` is left alone. Logs hold the import ID and
- * counts, never a box or a coordinate.
+ * is queued, and the lines the job's logger wrote are kept as the import's error log). An import
+ * that is no longer `preparing` is left alone. Logs hold counts, never a box or a coordinate; the
+ * logger is the job's, so every line already carries the import ID.
  */
 export async function runDrainImport(
   deps: DrainImportDeps,
   drainImportId: string,
+  logger: CollectingLogger,
 ): Promise<"ready" | "failed" | "skipped"> {
-  const { db, overpass, queueMail, logger } = deps;
-  const importLogger = logger.child({ drainImportId });
+  const { db, overpass, queueMail } = deps;
   const record = await getDrainImport(db, drainImportId);
   if (!record || record.status !== "preparing") {
-    importLogger.info("Drain import is not preparing; skipped");
+    logger.info("Drain import is not preparing; skipped");
     return "skipped";
   }
 
@@ -64,23 +70,27 @@ export async function runDrainImport(
   );
   const missing = await missingStreetCells(db, cells);
   const boxes = requestBoxes(missing);
-  importLogger.info({ missingCells: missing.length, boxes: boxes.length }, "Fetching streets");
+  logger.info({ missingCells: missing.length, boxes: boxes.length }, "Fetching streets");
 
   try {
     for (const box of boxes) {
-      const { response, source } = await overpass.fetchBox(box.bounds);
+      const { response, source } = await overpass.fetchBox(box.bounds, logger);
       await storeStreetNetwork(db, { response, cells: box.cells, source });
     }
   } catch (error) {
     if (!(error instanceof OverpassUnavailableError)) throw error;
-    const outcome = await failDrainImport(db, drainImportId, { queueMail });
-    importLogger.warn({ outcome }, "Overpass stayed unavailable; the drain import failed");
+    // Logged first, so the stored log ends with why the import failed.
+    logger.warn("Overpass stayed unavailable; the drain import failed");
+    const outcome = await failDrainImport(db, drainImportId, {
+      queueMail,
+      errorLog: logger.lines(),
+    });
     return outcome === "failed" ? "failed" : "skipped";
   }
 
   await markDrainImportStreetsReady(db, drainImportId);
   const outcome = await buildDrainImportOverview(db, drainImportId, { queueMail });
-  importLogger.info({ outcome }, "Drain import overview built");
+  logger.info({ outcome }, "Drain import overview built");
   return outcome;
 }
 
@@ -91,27 +101,28 @@ export async function handleDrainImportJob(
   deps: DrainImportDeps,
   job: Pick<JobWithMetadata<unknown>, "name" | "id" | "data" | "retryCount" | "retryLimit">,
 ): Promise<void> {
-  const { db, logger } = deps;
-  const jobLogger = logger.child({ job: { name: job.name, id: job.id } });
   const parsed = drainImportJobSchema.safeParse(job.data);
   if (!parsed.success) {
     // Trying again would not make it valid.
-    jobLogger.error("A job in the drain import queue is not valid; dropped");
+    jobLogger(deps, job).error("A job in the drain import queue is not valid; dropped");
     return;
   }
   const { drainImportId } = parsed.data;
+  const logger = jobLogger(deps, job, drainImportId);
   try {
-    await runDrainImport({ ...deps, logger: jobLogger }, drainImportId);
+    await runDrainImport(deps, drainImportId, logger);
   } catch (error) {
     if (job.retryCount >= job.retryLimit) {
-      // The last try: tell the user instead of leaving the import preparing for ever.
-      await failDrainImport(db, drainImportId, { queueMail: deps.queueMail }).catch((failError) =>
-        jobLogger.error({ err: failError, drainImportId }, "Could not fail the drain import"),
-      );
-      jobLogger.error({ err: error, drainImportId }, "Drain import dropped after the last try");
+      // The last try: tell the user instead of leaving the import preparing for ever. The error
+      // is logged first, so it is the last line of the stored log.
+      logger.error({ err: error }, "Drain import dropped after the last try");
+      await failDrainImport(deps.db, drainImportId, {
+        queueMail: deps.queueMail,
+        errorLog: logger.lines(),
+      }).catch((failError) => logger.error({ err: failError }, "Could not fail the drain import"));
     } else {
-      jobLogger.warn(
-        { err: error, drainImportId, tryNumber: job.retryCount + 1 },
+      logger.warn(
+        { err: error, tryNumber: job.retryCount + 1 },
         "Drain import failed; it will be tried again",
       );
     }
@@ -124,19 +135,26 @@ export async function handleDrainImportJob(
  * the 30 minute limit). Fails its import unless that is no longer `preparing`; idempotent.
  */
 export async function handleDeadDrainImport(deps: DrainImportDeps, job: QueueJob): Promise<void> {
-  const jobLogger = deps.logger.child({ job: { name: job.name, id: job.id } });
   const parsed = drainImportJobSchema.safeParse(job.data);
   if (!parsed.success) {
-    jobLogger.error("A dead job of the drain import queue is not valid; dropped");
+    jobLogger(deps, job).error("A dead job of the drain import queue is not valid; dropped");
     return;
   }
   const { drainImportId } = parsed.data;
-  const outcome = await failDrainImport(deps.db, drainImportId, { queueMail: deps.queueMail });
-  if (outcome === "failed") {
-    jobLogger.error({ drainImportId }, "A drain import job died; the drain import failed");
-  } else {
-    jobLogger.info({ drainImportId }, "A dead drain import job found its import closed");
+  const logger = jobLogger(deps, job, drainImportId);
+  // There is no run to quote: the stored log is the line that the job died. Only an import that
+  // is still preparing gets it (and the error line); failDrainImport decides for itself.
+  const record = await getDrainImport(deps.db, drainImportId);
+  if (record?.status !== "preparing") {
+    logger.info("A dead drain import job found its import closed");
+    return;
   }
+  logger.error("A drain import job died; the drain import failed");
+  const outcome = await failDrainImport(deps.db, drainImportId, {
+    queueMail: deps.queueMail,
+    errorLog: logger.lines(),
+  });
+  if (outcome === "skipped") logger.info("A dead drain import job found its import closed");
 }
 
 /**
@@ -169,12 +187,12 @@ export async function registerDrainImportJobs(
   await boss.schedule(DRAIN_IMPORT_EXPIRY_QUEUE, "30 3 * * *", null, { tz: "Europe/Amsterdam" });
   await boss.work(DRAIN_IMPORT_EXPIRY_QUEUE, async (jobs) => {
     for (const job of jobs) {
-      const jobLogger = logger.child({ job: { name: job.name, id: job.id } });
+      const expiryLogger = logger.child({ job: { name: job.name, id: job.id } });
       try {
         const expired = await expireDrainImports(db, new Date());
-        jobLogger.info({ expired }, "Old drain import overviews expired");
+        expiryLogger.info({ expired }, "Old drain import overviews expired");
       } catch (error) {
-        jobLogger.error({ err: error }, "Expiring drain imports failed");
+        expiryLogger.error({ err: error }, "Expiring drain imports failed");
         throw error;
       }
     }

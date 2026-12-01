@@ -814,3 +814,6 @@ Recorded on 1 December 2026 while building.
 After the maintainer's review of the pull request (1 December 2026):
 
 - `@padvinder/queues` (`packages/queues`) holds both pg-boss queues, the mail queue and the drain import queue; the plan's "What later plans use" lists them under `packages/mail`. The names are unchanged. The API's `startMailQueue` is now `startJobQueue` in `apps/api/src/queues/job-queue.ts`, and its type `JobQueue`.
+- `drain_import_rows.type_changed`, `moved_m` and `far_from_street` are generated columns (`previous_location` stays written, set only for a move); the overview no longer writes them, and a new row with no street within 500 m is far from a street also in tests that insert rows by hand.
+- `drain_imports.error_log_gzip` holds the gzipped log lines of the run that failed an import, only while it is `failed`, read with `pnpm admin drain-import-error-log --id <id>`; never in an API answer.
+- One logger per job: `DrainImportDeps` holds what lives as long as the worker, each handler makes one job logger with `collectLines` (`@padvinder/logging`) and passes it down (`runDrainImport(deps, id, logger)`); the Overpass client takes the logger per call, `fetchBox(bounds, logger)`, and has no `logger` option.

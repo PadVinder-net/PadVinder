@@ -40,7 +40,7 @@ export async function startWorker(env: WorkerEnv, logger: Logger): Promise<Runni
     await registerMailJob(boss, { db, mailer, publicOrigin: env.PUBLIC_ORIGIN, logger });
     await registerDrainImportJobs(boss, {
       db,
-      overpass: createOverpassClient({ endpoints: env.OVERPASS_ENDPOINTS, logger }),
+      overpass: createOverpassClient({ endpoints: env.OVERPASS_ENDPOINTS }),
       queueMail: createQueueMail(boss),
       logger,
     });

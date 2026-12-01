@@ -1,5 +1,6 @@
+import { gzipSync } from "node:zlib";
 import { sql } from "drizzle-orm";
-import { FAR_FROM_STREET_M, MOVE_THRESHOLD_M } from "@padvinder/contracts";
+import { MOVE_THRESHOLD_M } from "@padvinder/contracts";
 import type { Db, DbTransaction } from "./client";
 import { drainsStamp, lockOrganizationDrains } from "./drains-lock";
 import type { QueueMail } from "./mail-jobs";
@@ -23,15 +24,21 @@ export async function markDrainImportStreetsReady(db: Db, drainImportId: string)
   `);
 }
 
-/** Fails a `preparing` import and queues the failed mail; any other import is `skipped`. */
+/**
+ * Fails a `preparing` import and queues the failed mail; any other import is `skipped`. The
+ * `errorLog` (the JSON lines the job's logger wrote, already scrubbed) is stored gzipped in the
+ * same update, so only a failed import holds one.
+ */
 export async function failDrainImport(
   db: Db,
   drainImportId: string,
-  options: { queueMail: QueueMail },
+  options: { queueMail: QueueMail; errorLog?: string },
 ): Promise<"failed" | "skipped"> {
+  const errorLogGzip = options.errorLog ? gzipSync(options.errorLog) : null;
   return db.transaction(async (tx) => {
     const result = await tx.execute<{ id: string }>(sql`
-      update drain_imports set status = 'failed', failed_at = now(), updated_at = now()
+      update drain_imports set status = 'failed', failed_at = now(), updated_at = now(),
+        error_log_gzip = ${errorLogGzip}
       where id = ${drainImportId} and status = 'preparing'
       returning id
     `);
@@ -96,9 +103,8 @@ async function resetRows(tx: DbTransaction, drainImportId: string) {
   `);
   await tx.execute(sql`
     update drain_import_rows set
-      drain_id = null, change = null, type_from = null, type_changed = false, moved_m = null,
-      previous_location = null, street = null, house_number = null,
-      distance_to_street_m = null, far_from_street = false
+      drain_id = null, change = null, type_from = null, previous_location = null,
+      street = null, house_number = null, distance_to_street_m = null
     where drain_import_id = ${drainImportId}
   `);
 }
@@ -129,8 +135,6 @@ async function compareWithStoredDrains(
     update drain_import_rows r set
       drain_id = c.drain_id,
       type_from = c.type_from,
-      type_changed = c.type_changed,
-      moved_m = case when c.distance_m >= ${MOVE_THRESHOLD_M}::float8 then c.distance_m end,
       previous_location =
         case when c.distance_m >= ${MOVE_THRESHOLD_M}::float8 then c.drain_location end,
       change = case
@@ -151,8 +155,7 @@ async function findStreetsForNewAndMoved(tx: DbTransaction, drainImportId: strin
     update drain_import_rows r set
       distance_to_street_m = s.distance_m,
       street = s.street,
-      house_number = s.house_number,
-      far_from_street = s.distance_m is null or s.distance_m > ${FAR_FROM_STREET_M}::float8
+      house_number = s.house_number
     from (
       select r2.id as row_id, nearest.distance_m,
         coalesce(nearest.name, named.name) as street, address.house_number

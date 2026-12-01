@@ -1,4 +1,4 @@
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { count, eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -11,6 +11,7 @@ import {
   createDrainImport,
   discardDrainImport,
   expireDrainImports,
+  getDrainImportErrorLog,
   getDrainImport,
   retryDrainImport,
   transformToWgs84,
@@ -546,13 +547,20 @@ test("retrying a failed import queues it again", async () => {
   expect(await retry()).toMatchObject({ outcome: "unchanged" });
   await t!.db
     .update(drainImports)
-    .set({ status: "failed", failedAt: new Date(), streetsReadyAt: new Date() })
+    .set({
+      status: "failed",
+      failedAt: new Date(),
+      streetsReadyAt: new Date(),
+      errorLogGzip: gzipSync("log"),
+    })
     .where(eq(drainImports.id, id));
+  expect(await getDrainImportErrorLog(t!.db, id)).toBe("log");
   expect(await retry()).toMatchObject({
     outcome: "queued",
     drainImport: { status: "preparing", failedAt: null, streetsReadyAt: null },
   });
   expect(jobs).toEqual([{ drainImportId: id }]);
+  expect(await getDrainImportErrorLog(t!.db, id)).toBeNull();
   expect(await retry()).toMatchObject({ outcome: "unchanged" });
   await discardDrainImport(t!.db, id);
   expect(await retry()).toMatchObject({ outcome: "closed" });
@@ -605,13 +613,15 @@ test("expiry boundary: exactly 7 days waits, older failed and preparing imports 
     .set({ readyAt: days(7) })
     .where(eq(drainImports.id, exact));
   const failed = await create([spot("2", 10)]);
-  await failDrainImport(t!.db, failed, { queueMail: noMail });
+  await failDrainImport(t!.db, failed, { queueMail: noMail, errorLog: '{"msg":"x"}\n' });
+  expect(await getDrainImportErrorLog(t!.db, failed)).toBe('{"msg":"x"}\n');
   await setAge(failed, days(8));
   const preparing = await create([spot("3", 20)]);
   await setAge(preparing, days(8));
   await expireDrainImports(t!.db, now);
   expect((await getDrainImport(t!.db, exact))!.status).toBe("ready");
   expect((await getDrainImport(t!.db, failed))!.status).toBe("expired");
+  expect(await getDrainImportErrorLog(t!.db, failed)).toBeNull();
   expect((await getDrainImport(t!.db, preparing))!.status).toBe("expired");
 });
 

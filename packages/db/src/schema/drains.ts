@@ -55,6 +55,9 @@ export const drainImports = pgTable(
     fileName: text("file_name").notNull(),
     // Null once the import is discarded or expired; an applied import keeps its file.
     fileGzip: bytea("file_gzip"),
+    // The log lines of the run that failed the import (gzipped JSON lines), only while it is
+    // `failed`: retrying, discarding and expiring clear it. Never in an API answer.
+    errorLogGzip: bytea("error_log_gzip"),
     fileSizeBytes: integer("file_size_bytes").notNull(),
     srid: integer("srid").notNull(),
     sridSource: text("srid_source").notNull(),
@@ -136,13 +139,27 @@ export const drainImportRows = pgTable(
     location: point("location").notNull(),
     drainId: uuid("drain_id").references(() => drains.id),
     change: text("change"),
-    typeChanged: boolean("type_changed").notNull().default(false),
-    movedM: doublePrecision("moved_m"),
+    // Generated: the overview writes `type`, `type_from`, `drain_id` and `previous_location`.
+    typeChanged: boolean("type_changed")
+      .notNull()
+      .generatedAlwaysAs(sql`drain_id is not null and type is distinct from type_from`),
+    // The distance of a move, in meters; null when the point did not move.
+    movedM: doublePrecision("moved_m").generatedAlwaysAs(
+      sql`st_distance(previous_location::geography, location::geography)`,
+    ),
+    // The stored drain's point, set only for a move (identical originals are not measured, and a
+    // distance under `MOVE_THRESHOLD_M` is not a move).
     previousLocation: point("previous_location"),
     street: text("street"),
     houseNumber: text("house_number"),
     distanceToStreetM: doublePrecision("distance_to_street_m"),
-    farFromStreet: boolean("far_from_street").notNull().default(false),
+    // The warning is only for what the import brings, new and moved rows. A generated column
+    // cannot read another one, so it reads `previous_location`, not `moved_m`.
+    farFromStreet: boolean("far_from_street")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`(coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > 15)`,
+      ),
   },
   (table) => [
     check(

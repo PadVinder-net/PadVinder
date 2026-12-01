@@ -149,12 +149,16 @@ test("an import's rows filter by change and by far from a street; the map holds 
   );
   if (created.outcome !== "created") throw new Error("not created");
   const drainImportId = created.drainImport.id;
-  await t!.db.execute(sql`update drain_import_rows set change = 'new' where municipal_id = 'A-1'`);
+  await t!.db.execute(
+    sql`update drain_import_rows set change = 'new', distance_to_street_m = 3 where municipal_id = 'A-1'`,
+  );
   await t!.db.execute(sql`
-    update drain_import_rows set change = 'changed', far_from_street = true,
+    update drain_import_rows set change = 'changed',
       previous_location = st_setsrid(st_makepoint(6.5, 52.0), 4326)
     where municipal_id = 'A-2' and drain_import_id = ${drainImportId}`);
-  await t!.db.execute(sql`update drain_import_rows set change = 'new' where municipal_id = 'A-10'`);
+  await t!.db.execute(
+    sql`update drain_import_rows set change = 'new', distance_to_street_m = 3 where municipal_id = 'A-10'`,
+  );
 
   const all = await listDrainImportRows(t!.db, { drainImportId, filter: "all" });
   expect(all.rows.map((r) => r.municipalId)).toEqual(["A-1", "A-2", "A-10"]);

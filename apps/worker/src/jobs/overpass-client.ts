@@ -25,7 +25,10 @@ export class OverpassUnavailableError extends Error {
 }
 
 export type OverpassClient = {
-  fetchBox(bounds: Bounds): Promise<{
+  fetchBox(
+    bounds: Bounds,
+    logger: Logger,
+  ): Promise<{
     response: { ways: OsmWay[]; addresses: OsmAddress[] };
     source: string;
   }>;
@@ -35,7 +38,6 @@ export type OverpassClientOptions = {
   endpoints: readonly string[];
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<unknown>;
-  logger: Logger;
   retryPauseMs?: number;
   attemptsPerEndpoint?: number;
   timeoutMs?: number;
@@ -46,7 +48,7 @@ export type OverpassClientOptions = {
  * (429, 5xx, a network error, a timeout, an answer that is not a result) is tried again after a
  * pause, up to `attemptsPerEndpoint` times; another 4xx moves on to the next instance at once.
  * Only the box leaves the server, with our User-Agent. Logs hold the host, the attempt and the
- * status, never a box.
+ * status, never a box, through the job's logger that the caller passes.
  */
 export function createOverpassClient(options: OverpassClientOptions): OverpassClient {
   const doFetch = options.fetch ?? fetch;
@@ -54,10 +56,9 @@ export function createOverpassClient(options: OverpassClientOptions): OverpassCl
   const retryPauseMs = options.retryPauseMs ?? 30_000;
   const attempts = options.attemptsPerEndpoint ?? 5;
   const timeoutMs = options.timeoutMs ?? 120_000;
-  const { logger } = options;
 
   return {
-    async fetchBox(bounds) {
+    async fetchBox(bounds, logger) {
       const body = `data=${encodeURIComponent(overpassQuery(bounds))}`;
       for (const endpoint of options.endpoints) {
         const host = new URL(endpoint).host;

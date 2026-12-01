@@ -1,4 +1,4 @@
-import { drains } from "@padvinder/db";
+import { drains, failDrainImport, getDrainImportErrorLog } from "@padvinder/db";
 import { eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -272,4 +272,27 @@ test("the raw JSON of an import holds no address, no name and no coordinates", a
   expect(raw).not.toContain("createdBy");
   expect(raw).not.toContain("original_x");
   expect(raw).not.toContain("longitude");
+});
+
+test("a failed import's error log is stored but never in an answer", async () => {
+  const created = await upload(adminHeaders(), {
+    file: { name: "putten.geojson", content: file([{ id: "E-1", x: 5.1, y: 52.1 }]) },
+    srid: "4326",
+  });
+  const { id } = created.json() as { id: string };
+  const outcome = await failDrainImport(ctx.t.db, id, {
+    queueMail: async () => {},
+    errorLog: '{"msg":"Overpass did not give streets","host":"overpass.test","status":503}\n',
+  });
+  expect(outcome).toBe("failed");
+  expect(await getDrainImportErrorLog(ctx.t.db, id)).toContain("overpass.test");
+
+  const raw = (await get(`/drain-imports/${id}`, adminHeaders())).body;
+  expect(JSON.parse(raw).status).toBe("failed");
+  expect(raw).not.toMatch(/error_?log/i);
+  expect(raw).not.toContain("overpass.test");
+
+  // Discarding clears it, like retrying and expiring do.
+  expect((await post(`/drain-imports/${id}/discard`, adminHeaders())).statusCode).toBe(200);
+  expect(await getDrainImportErrorLog(ctx.t.db, id)).toBeNull();
 });

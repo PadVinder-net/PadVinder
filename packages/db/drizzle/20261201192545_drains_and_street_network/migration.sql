@@ -10,13 +10,13 @@ CREATE TABLE "drain_import_rows" (
 	"location" geometry(point,4326) NOT NULL,
 	"drain_id" uuid,
 	"change" text,
-	"type_changed" boolean DEFAULT false NOT NULL,
-	"moved_m" double precision,
+	"type_changed" boolean GENERATED ALWAYS AS (drain_id is not null and type is distinct from type_from) STORED NOT NULL,
+	"moved_m" double precision GENERATED ALWAYS AS (st_distance(previous_location::geography, location::geography)) STORED,
 	"previous_location" geometry(point,4326),
 	"street" text,
 	"house_number" text,
 	"distance_to_street_m" double precision,
-	"far_from_street" boolean DEFAULT false NOT NULL,
+	"far_from_street" boolean GENERATED ALWAYS AS ((coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > 15)) STORED NOT NULL,
 	CONSTRAINT "drain_import_rows_change_check" CHECK ("change" is null or "change" in ('new', 'changed', 'unchanged', 'missing'))
 );
 --> statement-breakpoint
@@ -28,6 +28,7 @@ CREATE TABLE "drain_imports" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"file_name" text NOT NULL,
 	"file_gzip" bytea,
+	"error_log_gzip" bytea,
 	"file_size_bytes" integer NOT NULL,
 	"srid" integer NOT NULL,
 	"srid_source" text NOT NULL,

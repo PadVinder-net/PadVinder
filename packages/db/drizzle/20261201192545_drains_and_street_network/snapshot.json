@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "0e97b3f0-a6fc-4124-8c34-59c9d6bfb52a",
+  "id": "4d0bb2c7-afbc-4c45-b440-025553c42136",
   "prevIds": [
     "a59c28b6-cfa1-4ba3-8b61-bd32af87e5b4"
   ],
@@ -905,8 +905,11 @@
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
-        "default": "false",
-        "generated": null,
+        "default": null,
+        "generated": {
+          "as": "drain_id is not null and type is distinct from type_from",
+          "type": "stored"
+        },
         "identity": null,
         "entityType": "columns"
       }
@@ -922,7 +925,10 @@
         "notNull": false,
         "dimensions": 0,
         "default": null,
-        "generated": null,
+        "generated": {
+          "as": "st_distance(previous_location::geography, location::geography)",
+          "type": "stored"
+        },
         "identity": null,
         "entityType": "columns"
       }
@@ -1001,8 +1007,11 @@
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
-        "default": "false",
-        "generated": null,
+        "default": null,
+        "generated": {
+          "as": "(coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > 15)",
+          "type": "stored"
+        },
         "identity": null,
         "entityType": "columns"
       }
@@ -1109,6 +1118,22 @@
         "schema": "public",
         "table": "drain_imports",
         "name": "file_gzip",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_imports",
+        "name": "error_log_gzip",
         "type": "bytea",
         "typeSchema": null,
         "notNull": false,

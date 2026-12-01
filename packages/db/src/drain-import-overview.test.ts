@@ -210,6 +210,39 @@ test("a move of 4 m is a change with its old place; 0.3 m is unchanged", async (
   expect(still).toMatchObject({ change: "unchanged", movedM: null, previousLocation: null });
 });
 
+test("type_changed, moved_m and far_from_street are generated: SQL cannot write them", async () => {
+  const org = await newOrganization();
+  await storeDrains(org, [{ id: "1", lon: LON, lat: south(3) }]);
+  const id = await upload(org, [{ id: "1", lon: LON, lat: south(3) + 4 * M, type: "kolk 2" }]);
+  await buildDrainImportOverview(t!.db, id, { queueMail });
+  for (const column of ["type_changed", "moved_m", "far_from_street"]) {
+    const value = column === "moved_m" ? "1" : "true";
+    const refused = await t!.db
+      .execute(
+        sql.raw(
+          `update drain_import_rows set ${column} = ${value} where drain_import_id = '${id}'`,
+        ),
+      )
+      .then(
+        () => undefined,
+        (error: Error) => error,
+      );
+    // Drizzle's message holds the query; PostgreSQL's own is the cause.
+    expect((refused?.cause as Error | undefined)?.message).toMatch(
+      new RegExp(`column "${column}" can only be updated to DEFAULT`),
+    );
+  }
+  const [row] = await rowsOf(id);
+  expect(row).toMatchObject({ typeChanged: true });
+  // The generated distance is the measured one, on geography.
+  const measured = await t!.db.execute<{ d: number }>(sql`
+    select st_distance(previous_location::geography, location::geography) as d
+    from drain_import_rows where drain_import_id = ${id}
+  `);
+  expect(row!.movedM).toBe(measured.rows[0]!.d);
+  expect(row!.movedM).toBeCloseTo(4, 0);
+});
+
 test("identical original coordinates are unchanged even when the stored location differs", async () => {
   const org = await newOrganization();
   await storeDrains(org, [{ id: "1", lon: LON, lat: south(3) }]);
