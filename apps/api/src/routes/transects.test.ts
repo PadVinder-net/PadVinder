@@ -69,7 +69,7 @@ const newTransect = (overrides: Record<string, unknown> = {}) => ({
 
 const viewers: ExpectedStatuses = {
   platformAdmin: 200,
-  platformAdminUnconfirmed: "passkey_required",
+  platformAdminUnconfirmed: 200,
   organizationAdmin: 200,
   organizationAdminUnconfirmed: 200,
   coordinator: 200,

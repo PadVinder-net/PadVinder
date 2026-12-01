@@ -93,9 +93,11 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
     case "drain.import":
       return permission.apply ? "recent" : "confirmed";
     case "drain.view":
+    case "transect.view":
+      // The maintainer decided on 1 December 2026: a passkey is unnecessary for viewing routes and drains.
+      return "none";
     case "drain.download":
     case "streetNetwork.view":
-    case "transect.view":
     case "transect.create":
     case "transect.update":
       return "confirmed";
