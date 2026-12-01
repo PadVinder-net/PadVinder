@@ -10,7 +10,12 @@ import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { DRAIN_IMPORT_QUEUE, DRAIN_IMPORT_QUEUE_OPTIONS } from "@padvinder/mail";
+import {
+  DRAIN_IMPORT_DEAD_QUEUE,
+  DRAIN_IMPORT_QUEUE,
+  DRAIN_IMPORT_QUEUE_OPTIONS,
+  ensureDrainImportQueue,
+} from "@padvinder/mail";
 import { PgBoss } from "pg-boss";
 import {
   handleDeadDrainImport,
@@ -196,25 +201,29 @@ test("a dead-lettered job for an import that is no longer preparing does nothing
   expect(jobs).toEqual([]);
 });
 
-test("pg-boss moves a job that failed its last try to the dead queue, and the import fails", async () => {
+test("the queue names the dead queue, and a failed job there fails its import without the main handler", async () => {
   const id = await upload();
-  await t!.db.execute(sql`delete from street_network_cells`);
   const boss = new PgBoss(t!.url);
   boss.on("error", (error) => console.error(error));
   await boss.start();
   try {
-    // The handler's own last-try path would fail the import too; a killed worker cannot, so the
-    // dead queue alone must: retryCount stays below the limit the handler sees.
-    await registerDrainImportJobs(boss, {
-      ...deps(crashing()),
-      queueOptions: { ...DRAIN_IMPORT_QUEUE_OPTIONS, retryLimit: 0 },
-    });
-    await boss.send(DRAIN_IMPORT_QUEUE, { drainImportId: id });
+    const options = { ...DRAIN_IMPORT_QUEUE_OPTIONS, retryLimit: 0 };
+    await ensureDrainImportQueue(boss, options);
+    expect((await boss.getQueue(DRAIN_IMPORT_QUEUE))?.deadLetter).toBe(DRAIN_IMPORT_DEAD_QUEUE);
+    // Fail the job by hand, before any main worker exists: only pg-boss's dead-lettering can
+    // then reach the import.
+    const jobId = await boss.send(DRAIN_IMPORT_QUEUE, { drainImportId: id });
+    const [fetched] = await boss.fetch(DRAIN_IMPORT_QUEUE);
+    expect(fetched?.id).toBe(jobId);
+    await boss.fail(DRAIN_IMPORT_QUEUE, jobId!);
+    await registerDrainImportJobs(boss, { ...deps(crashing()), queueOptions: options });
     await expect
       .poll(async () => (await getDrainImport(t!.db, id))?.status, { timeout: 15_000 })
       .toBe("failed");
-    await expect.poll(() => jobs.length, { timeout: 5_000 }).toBe(1);
     expect(jobs).toEqual([{ kind: "drain-import-failed", drainImportId: id }]);
+    expect(
+      logger.entries().some((e) => e.msg === "A drain import job died; the drain import failed"),
+    ).toBe(true);
   } finally {
     await boss.stop({ graceful: true, timeout: 5_000 });
   }

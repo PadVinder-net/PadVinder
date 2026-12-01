@@ -28,7 +28,9 @@ export const DRAIN_IMPORT_QUEUE_OPTIONS = {
 
 /** A dead job is kept for a week, so a person can look at it. */
 export const DRAIN_IMPORT_DEAD_QUEUE_OPTIONS = {
-  retryLimit: 0,
+  // A database blip in the dead handler must not lose the job.
+  retryLimit: 2,
+  retryDelay: 5,
   deleteAfterSeconds: 7 * 86_400,
 } satisfies QueueOptions;
 
