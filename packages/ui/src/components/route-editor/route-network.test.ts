@@ -26,6 +26,7 @@ test("routes along a hand-made network of five segments and snaps within the met
   const snapped = finder.snap(halfway, 10);
   expect(snapped).not.toBeNull();
   expect(distanceM(halfway, snapped!)).toBeLessThan(6);
+  expect(finder.route(snapped!, C)).not.toBeNull();
 
   // A to F goes A–B–C–F, every coordinate on the (densified) network.
   const route = finder.route(A, F)!;
@@ -46,6 +47,22 @@ test("routes along a hand-made network of five segments and snaps within the met
   const offNetwork: Position = [A[0], A[1] + 0.001];
   expect(finder.route(A, offNetwork)).toBeNull();
   expect(finder.route(offNetwork, A)).toBeNull();
+});
+
+test("routes from a saved waypoint a centimeter from a network coordinate", () => {
+  const finder = createRouteFinder(routeEditorTestNetwork);
+  // A densified coordinate halfway along A–B, as a wider network might now place it.
+  const dense = densifyNetwork(routeEditorTestNetwork, ROUTE_EDITOR_SETTINGS.densifySpacingM);
+  const coordinate = dense.features[0]!.geometry.coordinates[7]!;
+  const saved: Position = [coordinate[0], coordinate[1] + 0.01 / 111_250];
+  expect(finder.snap(saved, 0.001)).toBeNull(); // not a coordinate of this network
+  const route = finder.route(saved, C);
+  expect(route).not.toBeNull();
+  expect(route![0]).toEqual(coordinate);
+  expect(route!.at(-1)).toEqual(C);
+  expect(finder.route(C, saved)!.at(-1)).toEqual(coordinate);
+  // Half a meter away is not the same coordinate.
+  expect(finder.route([coordinate[0], coordinate[1] + 0.5 / 111_250], C)).toBeNull();
 });
 
 test("densifying keeps every original coordinate and leaves no gap above the spacing", () => {

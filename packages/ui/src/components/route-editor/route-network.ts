@@ -11,7 +11,7 @@ import type { RouteFinder } from "./route-state";
  * A click snaps to the network within `snapPixels` on the screen, never less than
  * `densifySpacingM`; the network gets a coordinate at least every `densifySpacingM`.
  */
-export const ROUTE_EDITOR_SETTINGS = { snapPixels: 15, densifySpacingM: 10 };
+export const ROUTE_EDITOR_SETTINGS = Object.freeze({ snapPixels: 15, densifySpacingM: 10 });
 
 /** The snap distance in meters at a zoom of `metersPerPixel`. */
 export function snapMetersAt(metersPerPixel: number): number {
@@ -83,18 +83,30 @@ export function createRouteFinder(network: StreetNetwork): RouteFinder {
   const routing = new Routing({ network: dense, useCache: true, routeFinder });
   // terra-route adds a node for every position it does not know, and then searches the whole
   // network for it, so only network coordinates are routed; anything else gets a straight leg.
+  // A saved waypoint may have been a densified coordinate that a wider network puts a few
+  // millimeters elsewhere, so each end first takes the network coordinate within a few
+  // centimeters; route-state sets the leg's ends back to the exact waypoints.
   const coordinates = new Set(
     dense.features.flatMap((feature) => feature.geometry.coordinates.map(positionKey)),
   );
+  const onNetwork = (position: Position): Position | null => {
+    const nearest =
+      routing.getClosestNetworkCoordinates(position, 1, SAME_COORDINATE_M / 1000)[0] ?? null;
+    return nearest && coordinates.has(positionKey(nearest)) ? nearest : null;
+  };
   return {
     // geokdbush measures in kilometers.
     snap: (click, maxMeters) =>
       routing.getClosestNetworkCoordinates(click, 1, maxMeters / 1000)[0] ?? null,
-    route: (from, to) =>
-      coordinates.has(positionKey(from)) && coordinates.has(positionKey(to))
-        ? (routing.getRoute(from, to)?.geometry.coordinates ?? null)
-        : null,
+    route: (from, to) => {
+      const start = onNetwork(from);
+      const end = onNetwork(to);
+      return start && end ? (routing.getRoute(start, end)?.geometry.coordinates ?? null) : null;
+    },
   };
 }
+
+/** How far a position may lie from a network coordinate and still be routed from it. */
+const SAME_COORDINATE_M = 0.05;
 
 const positionKey = (position: Position) => `${position[0]},${position[1]}`;
