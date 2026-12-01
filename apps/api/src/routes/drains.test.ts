@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { createCast, expectStatuses, type Cast, type ExpectedStatuses } from "../testing/cast";
 import { createCastDrains } from "../testing/drains";
 import { createTestApp, type TestApp } from "../testing/login";
+import { createCastTransects } from "../testing/transects";
 
 let ctx: TestApp;
 let cast: Cast;
@@ -186,4 +187,48 @@ test("an unknown organization's download is 404", async () => {
     cast.members.platformAdmin.headers,
   );
   expect(res.statusCode).toBe(404);
+});
+
+test("a drain lists its transects, and the map point its colour and street", async () => {
+  const { transectId } = await createCastTransects(ctx, cast);
+  const headers = cast.members.volunteer.headers;
+  const transect = JSON.parse((await get(`/transects/${transectId}`, headers)).body);
+  const onIt = { id: transectId, name: transect.name, color: transect.color };
+
+  const one = await get(`/drains/${drainId}`, headers);
+  expect(JSON.parse(one.body).transects).toEqual([onIt]);
+
+  const list = JSON.parse(
+    (await get(`/organizations/${cast.organization.id}/drains`, headers)).body,
+  );
+  expect(list.drains.map((d: { transects: unknown }) => d.transects)).toEqual([
+    [onIt],
+    [onIt],
+    [onIt],
+  ]);
+
+  const map = await get(`/organizations/${cast.organization.id}/drains/map?filter=all`, headers);
+  const points = JSON.parse(map.body).drains;
+  expect(points.map((p: { transectColor: string }) => p.transectColor)).toEqual([
+    transect.color,
+    transect.color,
+    transect.color,
+  ]);
+  expect(Object.keys(points[0])).toEqual(expect.arrayContaining(["street", "houseNumber"]));
+  expect(map.body).not.toContain("@");
+});
+
+test("the download lists the transect names and still no person's name", async () => {
+  const res = await get(
+    `/organizations/${cast.organization.id}/drains/download`,
+    cast.members.organizationAdmin.headers,
+  );
+  const lines = res.body.replace(/^﻿/, "").split("\r\n");
+  expect(lines.slice(1, 4).map((l) => l.split(";").at(-1))).toEqual([
+    "Rondje Noord",
+    "Rondje Noord",
+    "Rondje Noord",
+  ]);
+  expect(res.body).not.toContain("Cast ");
+  expect(res.body).not.toContain("@");
 });

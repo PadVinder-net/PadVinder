@@ -1,7 +1,7 @@
 import type { Drain, DrainImport, DrainMapPoint } from "@padvinder/contracts";
 import type { DrainImportRecord, DrainRecord } from "@padvinder/db";
 
-/** The transects a drain is on come with the transects plan; until then there are none. */
+/** The active transects a drain is on, by name, from the record. */
 export const toDrain = (record: DrainRecord): Drain => ({
   id: record.id,
   organizationId: record.organizationId,
@@ -12,22 +12,27 @@ export const toDrain = (record: DrainRecord): Drain => ({
   location: record.location,
   distanceToStreetM: record.distanceToStreetM,
   farFromStreet: record.farFromStreet,
-  transects: [],
+  transects: record.transects,
 });
 
 export const toDrainMapPoint = (point: {
   id: string;
   municipalId: string;
+  street: string | null;
+  houseNumber: string | null;
   longitude: number;
   latitude: number;
   farFromStreet: boolean;
+  transectColor: string | null;
 }): DrainMapPoint => ({
   id: point.id,
   municipalId: point.municipalId,
+  street: point.street,
+  houseNumber: point.houseNumber,
   longitude: point.longitude,
   latitude: point.latitude,
   farFromStreet: point.farFromStreet,
-  transectColor: null,
+  transectColor: point.transectColor,
 });
 
 /** The import as the API shows it: no creator, no coordinates, no stored file. */

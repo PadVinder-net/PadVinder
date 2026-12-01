@@ -17,7 +17,7 @@ const groupsOf = (action: string) =>
   );
 
 test("every action falls in exactly one group", () => {
-  expect(auditActions).toHaveLength(26);
+  expect(auditActions).toHaveLength(30);
   for (const action of auditActions) expect(groupsOf(action)).toHaveLength(1);
 });
 

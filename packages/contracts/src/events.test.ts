@@ -25,6 +25,7 @@ test("lists the event types of the union", () => {
     "membership-requests-changed",
     "access-changed",
     "drains-changed",
+    "transects-changed",
   ]);
 });
 

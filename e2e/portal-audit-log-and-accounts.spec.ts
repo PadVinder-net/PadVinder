@@ -128,6 +128,7 @@ test("an organization admin reads the log of their own organization only", async
     "Leden en aanmeldingen",
     "Accounts",
     "Putten",
+    "Trajecten",
   ]);
   await expect(page.getByRole("option", { name: "Soorten" })).toHaveCount(0);
   await page.keyboard.press("Escape");

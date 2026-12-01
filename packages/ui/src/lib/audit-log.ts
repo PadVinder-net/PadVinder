@@ -28,6 +28,7 @@ export const auditActionGroupLabels: Record<AuditActionGroup, string> = {
   account: "Accounts",
   species: "Soorten",
   drains: "Putten",
+  transect: "Trajecten",
 };
 
 const person = (entry: AuditLogEntry) =>
@@ -35,6 +36,7 @@ const person = (entry: AuditLogEntry) =>
 const workingGroup = (entry: AuditLogEntry) => entry.workingGroup?.name ?? "een werkgroep";
 const organization = (entry: AuditLogEntry) => entry.organization?.name ?? "een organisatie";
 const species = (entry: AuditLogEntry) => entry.species?.dutchName ?? "een soort";
+const transect = (entry: AuditLogEntry) => entry.transect?.name ?? "een traject";
 
 /** A text value of `details`; anything else (absent, empty, another type) is no value. */
 function detailText(entry: AuditLogEntry, key: string): string | undefined {
@@ -120,6 +122,17 @@ const sentences: Record<AuditAction, (entry: AuditLogEntry) => string> = {
   "species.activated": (entry) => `Soort aangezet: ${species(entry)}`,
   "drain_import.applied": (entry) =>
     `Putten geïmporteerd: ${count(entry, "newCount")} nieuw, ${count(entry, "changedCount")} gewijzigd`,
+  "transect.created": (entry) =>
+    `Traject toegevoegd: ${transect(entry)} bij ${workingGroup(entry)}`,
+  "transect.updated": (entry) =>
+    `Traject gewijzigd: ${parts(
+      change(entry, "transectName") ?? transect(entry),
+      detailText(entry, "workingGroupFrom") !== undefined &&
+        `naar werkgroep ${workingGroup(entry)}`,
+      entry.details.routeChanged === true && "lijn of putten gewijzigd",
+    )}`,
+  "transect.deactivated": (entry) => `Traject uitgezet: ${transect(entry)}`,
+  "transect.activated": (entry) => `Traject aangezet: ${transect(entry)}`,
 };
 
 function isKnownAction(action: string): action is AuditAction {

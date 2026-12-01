@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddMembersData, AddMembersErrors, AddMembersResponses, AddOrganizationAdminData, AddOrganizationAdminErrors, AddOrganizationAdminResponses, AddPlatformAdminData, AddPlatformAdminErrors, AddPlatformAdminResponses, ApplyDrainImportData, ApplyDrainImportErrors, ApplyDrainImportResponses, ApproveMembershipRequestData, ApproveMembershipRequestErrors, ApproveMembershipRequestResponses, CreateDrainImportData, CreateDrainImportErrors, CreateDrainImportResponses, CreateMembershipRequestData, CreateMembershipRequestErrors, CreateMembershipRequestResponses, CreateOrganizationData, CreateOrganizationErrors, CreateOrganizationResponses, CreateSpeciesData, CreateSpeciesErrors, CreateSpeciesResponses, CreateWorkingGroupData, CreateWorkingGroupErrors, CreateWorkingGroupResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DiscardDrainImportData, DiscardDrainImportErrors, DiscardDrainImportResponses, DownloadDrainsData, DownloadDrainsErrors, DownloadDrainsResponses, FindAccountData, FindAccountErrors, FindAccountResponses, GetDrainData, GetDrainErrors, GetDrainImportData, GetDrainImportErrors, GetDrainImportResponses, GetDrainResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMembershipRequestData, GetMembershipRequestErrors, GetMembershipRequestResponses, GetMeResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetVersionData, GetVersionResponses, ListAuditLogEntriesData, ListAuditLogEntriesErrors, ListAuditLogEntriesResponses, ListDrainImportMapData, ListDrainImportMapErrors, ListDrainImportMapResponses, ListDrainImportRowsData, ListDrainImportRowsErrors, ListDrainImportRowsResponses, ListDrainMapPointsData, ListDrainMapPointsErrors, ListDrainMapPointsResponses, ListDrainsData, ListDrainsErrors, ListDrainsResponses, ListManagedWorkingGroupsData, ListManagedWorkingGroupsErrors, ListManagedWorkingGroupsResponses, ListMembersData, ListMembersErrors, ListMembershipRequestsData, ListMembershipRequestsErrors, ListMembershipRequestsResponses, ListMembersResponses, ListOrganizationsData, ListOrganizationsErrors, ListOrganizationsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPlatformAdminsData, ListPlatformAdminsErrors, ListPlatformAdminsResponses, ListReviewableMembershipRequestsData, ListReviewableMembershipRequestsErrors, ListReviewableMembershipRequestsResponses, ListSpeciesData, ListSpeciesErrors, ListSpeciesResponses, ListWorkingGroupsData, ListWorkingGroupsErrors, ListWorkingGroupsResponses, RejectMembershipRequestData, RejectMembershipRequestErrors, RejectMembershipRequestResponses, RemoveMembershipData, RemoveMembershipErrors, RemoveMembershipResponses, RemoveOrganizationAdminData, RemoveOrganizationAdminErrors, RemoveOrganizationAdminResponses, RemovePasskeyData, RemovePasskeyErrors, RemovePasskeyResponses, RemovePlatformAdminData, RemovePlatformAdminErrors, RemovePlatformAdminResponses, ReportProblemData, ReportProblemErrors, ReportProblemResponses, ResetOrganizationAdminPasskeysData, ResetOrganizationAdminPasskeysErrors, ResetOrganizationAdminPasskeysResponses, ResetPlatformAdminPasskeysData, ResetPlatformAdminPasskeysErrors, ResetPlatformAdminPasskeysResponses, RetryDrainImportData, RetryDrainImportErrors, RetryDrainImportResponses, TriggerTestErrorData, TriggerTestErrorErrors, UpdateMeData, UpdateMeErrors, UpdateMembershipData, UpdateMembershipErrors, UpdateMembershipResponses, UpdateMeResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateSpeciesData, UpdateSpeciesErrors, UpdateSpeciesResponses, UpdateWorkingGroupData, UpdateWorkingGroupErrors, UpdateWorkingGroupResponses, WithdrawMembershipRequestData, WithdrawMembershipRequestErrors, WithdrawMembershipRequestResponses } from './types.gen';
+import type { AddMembersData, AddMembersErrors, AddMembersResponses, AddOrganizationAdminData, AddOrganizationAdminErrors, AddOrganizationAdminResponses, AddPlatformAdminData, AddPlatformAdminErrors, AddPlatformAdminResponses, ApplyDrainImportData, ApplyDrainImportErrors, ApplyDrainImportResponses, ApproveMembershipRequestData, ApproveMembershipRequestErrors, ApproveMembershipRequestResponses, CreateDrainImportData, CreateDrainImportErrors, CreateDrainImportResponses, CreateMembershipRequestData, CreateMembershipRequestErrors, CreateMembershipRequestResponses, CreateOrganizationData, CreateOrganizationErrors, CreateOrganizationResponses, CreateSpeciesData, CreateSpeciesErrors, CreateSpeciesResponses, CreateTransectData, CreateTransectErrors, CreateTransectResponses, CreateWorkingGroupData, CreateWorkingGroupErrors, CreateWorkingGroupResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DiscardDrainImportData, DiscardDrainImportErrors, DiscardDrainImportResponses, DownloadDrainsData, DownloadDrainsErrors, DownloadDrainsResponses, FindAccountData, FindAccountErrors, FindAccountResponses, GetDrainData, GetDrainErrors, GetDrainImportData, GetDrainImportErrors, GetDrainImportResponses, GetDrainResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMembershipRequestData, GetMembershipRequestErrors, GetMembershipRequestResponses, GetMeResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetStreetNetworkData, GetStreetNetworkErrors, GetStreetNetworkResponses, GetTransectData, GetTransectErrors, GetTransectResponses, GetVersionData, GetVersionResponses, ListAuditLogEntriesData, ListAuditLogEntriesErrors, ListAuditLogEntriesResponses, ListDrainImportMapData, ListDrainImportMapErrors, ListDrainImportMapResponses, ListDrainImportRowsData, ListDrainImportRowsErrors, ListDrainImportRowsResponses, ListDrainMapPointsData, ListDrainMapPointsErrors, ListDrainMapPointsResponses, ListDrainsData, ListDrainsErrors, ListDrainsResponses, ListManagedWorkingGroupsData, ListManagedWorkingGroupsErrors, ListManagedWorkingGroupsResponses, ListMembersData, ListMembersErrors, ListMembershipRequestsData, ListMembershipRequestsErrors, ListMembershipRequestsResponses, ListMembersResponses, ListOrganizationsData, ListOrganizationsErrors, ListOrganizationsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPlatformAdminsData, ListPlatformAdminsErrors, ListPlatformAdminsResponses, ListReviewableMembershipRequestsData, ListReviewableMembershipRequestsErrors, ListReviewableMembershipRequestsResponses, ListSpeciesData, ListSpeciesErrors, ListSpeciesResponses, ListTransectMapData, ListTransectMapErrors, ListTransectMapResponses, ListTransectsData, ListTransectsErrors, ListTransectsResponses, ListWorkingGroupsData, ListWorkingGroupsErrors, ListWorkingGroupsResponses, RejectMembershipRequestData, RejectMembershipRequestErrors, RejectMembershipRequestResponses, RemoveMembershipData, RemoveMembershipErrors, RemoveMembershipResponses, RemoveOrganizationAdminData, RemoveOrganizationAdminErrors, RemoveOrganizationAdminResponses, RemovePasskeyData, RemovePasskeyErrors, RemovePasskeyResponses, RemovePlatformAdminData, RemovePlatformAdminErrors, RemovePlatformAdminResponses, ReportProblemData, ReportProblemErrors, ReportProblemResponses, ResetOrganizationAdminPasskeysData, ResetOrganizationAdminPasskeysErrors, ResetOrganizationAdminPasskeysResponses, ResetPlatformAdminPasskeysData, ResetPlatformAdminPasskeysErrors, ResetPlatformAdminPasskeysResponses, RetryDrainImportData, RetryDrainImportErrors, RetryDrainImportResponses, TriggerTestErrorData, TriggerTestErrorErrors, UpdateMeData, UpdateMeErrors, UpdateMembershipData, UpdateMembershipErrors, UpdateMembershipResponses, UpdateMeResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateSpeciesData, UpdateSpeciesErrors, UpdateSpeciesResponses, UpdateTransectData, UpdateTransectErrors, UpdateTransectResponses, UpdateWorkingGroupData, UpdateWorkingGroupErrors, UpdateWorkingGroupResponses, WithdrawMembershipRequestData, WithdrawMembershipRequestErrors, WithdrawMembershipRequestResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -318,6 +318,50 @@ export const discardDrainImport = <ThrowOnError extends boolean = false>(options
  * Apply a ready overview: add the new drains and change the changed ones
  */
 export const applyDrainImport = <ThrowOnError extends boolean = false>(options: Options<ApplyDrainImportData, ThrowOnError>): RequestResult<ApplyDrainImportResponses, ApplyDrainImportErrors, ThrowOnError> => (options.client ?? client).post<ApplyDrainImportResponses, ApplyDrainImportErrors, ThrowOnError>({ url: '/api/drain-imports/{drainImportId}/apply', ...options });
+
+/**
+ * One page of an organization's transects by name
+ */
+export const listTransects = <ThrowOnError extends boolean = false>(options: Options<ListTransectsData, ThrowOnError>): RequestResult<ListTransectsResponses, ListTransectsErrors, ThrowOnError> => (options.client ?? client).get<ListTransectsResponses, ListTransectsErrors, ThrowOnError>({ url: '/api/organizations/{organizationId}/transects', ...options });
+
+/**
+ * Make a transect with its drains in walking order
+ */
+export const createTransect = <ThrowOnError extends boolean = false>(options: Options<CreateTransectData, ThrowOnError>): RequestResult<CreateTransectResponses, CreateTransectErrors, ThrowOnError> => (options.client ?? client).post<CreateTransectResponses, CreateTransectErrors, ThrowOnError>({
+    url: '/api/organizations/{organizationId}/transects',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Every matching transect of an organization with its line, for the map
+ */
+export const listTransectMap = <ThrowOnError extends boolean = false>(options: Options<ListTransectMapData, ThrowOnError>): RequestResult<ListTransectMapResponses, ListTransectMapErrors, ThrowOnError> => (options.client ?? client).get<ListTransectMapResponses, ListTransectMapErrors, ThrowOnError>({ url: '/api/organizations/{organizationId}/transects/map', ...options });
+
+/**
+ * One transect with its line and its drains
+ */
+export const getTransect = <ThrowOnError extends boolean = false>(options: Options<GetTransectData, ThrowOnError>): RequestResult<GetTransectResponses, GetTransectErrors, ThrowOnError> => (options.client ?? client).get<GetTransectResponses, GetTransectErrors, ThrowOnError>({ url: '/api/transects/{transectId}', ...options });
+
+/**
+ * Change a transect; `updatedAt` must be the one it was opened with
+ */
+export const updateTransect = <ThrowOnError extends boolean = false>(options: Options<UpdateTransectData, ThrowOnError>): RequestResult<UpdateTransectResponses, UpdateTransectErrors, ThrowOnError> => (options.client ?? client).patch<UpdateTransectResponses, UpdateTransectErrors, ThrowOnError>({
+    url: '/api/transects/{transectId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The streets and paths around an organization's drains
+ */
+export const getStreetNetwork = <ThrowOnError extends boolean = false>(options: Options<GetStreetNetworkData, ThrowOnError>): RequestResult<GetStreetNetworkResponses, GetStreetNetworkErrors, ThrowOnError> => (options.client ?? client).get<GetStreetNetworkResponses, GetStreetNetworkErrors, ThrowOnError>({ url: '/api/street-network', ...options });
 
 /**
  * One page of the audit log, newest first: all for a platform admin, the entries of the organizations you administer for an organization admin, empty for others

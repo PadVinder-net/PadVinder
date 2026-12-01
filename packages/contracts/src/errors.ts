@@ -53,6 +53,10 @@ export const apiErrorCodes = {
   importNotReady: "import_not_ready",
   /** The import is applied, discarded or expired. */
   importClosed: "import_closed",
+  /** The transect changed since it was opened (`updatedAt`); nothing was saved. */
+  transectChanged: "transect_changed",
+  /** A drain of the route is more than 15 m from its line; `issues` name each one. */
+  drainNotAlongLine: "drain_not_along_line",
   internalError: "internal_error",
 } as const;
 export type ApiErrorCode = (typeof apiErrorCodes)[keyof typeof apiErrorCodes];

@@ -48,6 +48,7 @@ export async function listDrainImportRows(
       street: drainImportRows.street,
       houseNumber: drainImportRows.houseNumber,
       farFromStreet: drainImportRows.farFromStreet,
+      noLongerAlong: drainImportRows.noLongerAlong,
     })
     .from(drainImportRows)
     .where(page)

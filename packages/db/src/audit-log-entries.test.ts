@@ -15,6 +15,8 @@ import {
   workingGroups,
 } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
+import { createTransect, getTransect, updateTransect } from "./transects";
+import { buildTestLine } from "./transects-testing";
 
 let t: TestDatabase | undefined;
 beforeAll(async () => {
@@ -346,6 +348,7 @@ test("a platform admin gets every entry and every current name", async () => {
       organization: null,
       workingGroup: null,
       species: { id: kind!.id, dutchName: "hernoemde soort" },
+      transect: null,
       details: {},
     },
     {
@@ -357,6 +360,7 @@ test("a platform admin gets every entry and every current name", async () => {
       organization: { id: org.id, name: renamed!.name },
       workingGroup: { id: group.id, name: group.name },
       species: null,
+      transect: null,
       details: { workingGroupId: group.id, role: "volunteer" },
     },
   ]);
@@ -607,4 +611,111 @@ test("a page of 50 takes as many queries as a page of 5", async () => {
   const five = await queries(5);
   expect(five).toBe(4);
   expect(await queries(50)).toBe(five);
+});
+
+const testLine = buildTestLine([
+  { longitude: 5.172, latitude: 52.0365 },
+  { longitude: 5.176, latitude: 52.0365 },
+]);
+
+async function transect(organizationId: string, workingGroupId: string, actorId: string) {
+  const name = unique("Traject");
+  const { transectId } = await createTransect(
+    db(),
+    {
+      organizationId,
+      workingGroupId,
+      kind: "drain",
+      name,
+      active: true,
+      route: {
+        waypoints: {
+          type: "MultiPoint",
+          coordinates: [
+            [5.172, 52.0365],
+            [5.176, 52.0365],
+          ],
+        },
+        line: testLine,
+        drainIds: [],
+      },
+    },
+    byUser(actorId),
+  );
+  return { id: transectId, name };
+}
+
+test("a transect entry carries the transect's current name and its working group", async () => {
+  const org = await organization();
+  const group = await workingGroup(org.id);
+  const actor = await user();
+  const made = await transect(org.id, group.id, actor.id);
+  await db()
+    .update(workingGroups)
+    .set({ name: unique("Nieuwe werkgroep") })
+    .where(eq(workingGroups.id, group.id));
+  const newName = unique("Hernoemd traject");
+  await t!.pool.query("update transects set name = $2 where id = $1", [made.id, newName]);
+  const [renamedGroup] = await db()
+    .select()
+    .from(workingGroups)
+    .where(eq(workingGroups.id, group.id));
+
+  for (const access of [platform, adminOf(org.id)]) {
+    const entries = await only(access, org.id);
+    const entry = entries.find((e) => e.action === "transect.created");
+    expect(entry?.transect).toEqual({ id: made.id, name: newName });
+    expect(entry?.workingGroup).toEqual({ id: group.id, name: renamedGroup!.name });
+    expect(
+      entries.filter((e) => e.action !== "transect.created").every((e) => e.transect === null),
+    ).toBe(true);
+  }
+});
+
+test("an entry whose transect belongs to another organization carries no transect, except for a platform admin", async () => {
+  const org = await organization();
+  const otherOrg = await organization();
+  const otherGroup = await workingGroup(otherOrg.id);
+  const actor = await user();
+  const made = await transect(otherOrg.id, otherGroup.id, actor.id);
+  await audit({
+    actor: byUser(actor.id),
+    organizationId: org.id,
+    action: "transect.updated",
+    subject: { type: "transect", id: made.id },
+    details: {},
+  });
+  const entry = (access: Parameters<typeof only>[0]) =>
+    only(access, org.id).then((entries) => entries.find((e) => e.action === "transect.updated"));
+  expect((await entry(adminOf(org.id)))?.transect).toBeNull();
+  expect((await entry(platform))?.transect).toEqual({ id: made.id, name: made.name });
+});
+
+test("the Trajecten group filters the transect entries", async () => {
+  const org = await organization();
+  const group = await workingGroup(org.id);
+  const actor = await user();
+  const made = await transect(org.id, group.id, actor.id);
+  const stored = await getTransect(db(), made.id);
+  await updateTransect(
+    db(),
+    { transectId: made.id, updatedAt: stored!.updatedAt, patch: { active: false } },
+    byUser(actor.id),
+  );
+  await audit({
+    actor: byUser(actor.id),
+    organizationId: org.id,
+    action: "organization.updated",
+    subject: { type: "organization", id: org.id },
+    details: { contactChanged: true },
+  });
+  const page = await listAuditLogEntries(db(), adminOf(org.id), {
+    organizationId: org.id,
+    actionGroup: "transect",
+  });
+  expect(page.entries.map((e) => e.action).sort()).toEqual([
+    "transect.created",
+    "transect.deactivated",
+  ]);
+  expect((await only(adminOf(org.id), org.id)).length).toBe(3);
 });

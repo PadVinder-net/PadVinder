@@ -253,3 +253,5 @@ export async function holdLock(
   };
 }
 export * from "./drains-testing";
+
+export * from "./transects-testing";

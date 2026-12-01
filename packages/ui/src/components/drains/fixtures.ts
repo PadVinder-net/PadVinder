@@ -79,6 +79,7 @@ const importRow = (row: Partial<DrainImportRow> & Pick<DrainImportRow, "id" | "c
     street: "Esdoornlaan",
     houseNumber: null,
     farFromStreet: false,
+    noLongerAlong: [],
     ...row,
   }) satisfies DrainImportRow;
 

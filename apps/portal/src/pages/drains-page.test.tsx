@@ -91,6 +91,8 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
           drains: matching.map((candidate) => ({
             id: candidate.id,
             municipalId: candidate.municipalId,
+            street: candidate.street,
+            houseNumber: candidate.houseNumber,
             longitude: candidate.location.longitude,
             latitude: candidate.location.latitude,
             farFromStreet: candidate.farFromStreet,

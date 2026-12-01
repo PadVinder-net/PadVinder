@@ -86,7 +86,7 @@ function parseName(value: string, field: AdminErrorField): string {
  * Whether the error is a unique_violation (23505) of the named index or constraint, also when
  * Drizzle wrapped the PostgreSQL error in a cause.
  */
-function isUniqueViolation(error: unknown, constraintName: string): boolean {
+export function isUniqueViolation(error: unknown, constraintName: string): boolean {
   for (let e = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
     const { code, constraint } = e as { code?: unknown; constraint?: unknown };
     if (code === "23505" && constraint === constraintName) return true;

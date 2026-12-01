@@ -21,7 +21,7 @@ export const drainSchema = z
 export type Drain = z.infer<typeof drainSchema>;
 
 export const drainListFilterSchema = z
-  .enum(["all", "farFromStreet"])
+  .enum(["all", "notInTransect", "farFromStreet"])
   .meta({ id: "DrainListFilter" });
 export type DrainListFilter = z.infer<typeof drainListFilterSchema>;
 
@@ -48,6 +48,8 @@ export const drainMapPointSchema = z
   .object({
     id: z.string(),
     municipalId: z.string(),
+    street: z.string().nullable(),
+    houseNumber: z.string().nullable(),
     longitude: z.number(),
     latitude: z.number(),
     farFromStreet: z.boolean(),

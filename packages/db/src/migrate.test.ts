@@ -603,3 +603,56 @@ test("natural_order sorts drain numbers as people read them", async () => {
   );
   expect(rows.map((r: { v: string }) => r.v)).toEqual(["20", "100", "P-2", "p-3", "P-10"]);
 });
+
+test("the transects migration applies to a database that holds drains and an applied import", async () => {
+  const { old, cleanUp } = await migratedBefore("_transects");
+  try {
+    const { "Paddentrek Voorbeeldstad": organizationId } = await insertGroups(old.pool, {
+      "Paddentrek Voorbeeldstad": ["Noord"],
+    });
+    const group = await old.pool.query("select id from working_groups");
+    const user = await old.pool.query(
+      "insert into users (name, email, email_verified) values ('Beheerder', 'beheerder@example.test', true) returning id",
+    );
+    const imp = await old.pool.query(
+      "insert into drain_imports (organization_id, created_by, file_name, file_size_bytes, srid, srid_source, row_count, status) values ($1, $2, 'putten.geojson', 10, 4326, 'file', 1, 'applied') returning id",
+      [organizationId, user.rows[0].id],
+    );
+    await old.pool.query(
+      "insert into drains (organization_id, municipal_id, location, original_x, original_y, original_srid, distance_to_street_m, created_by_import_id) values ($1, 'P-1', ST_SetSRID(ST_MakePoint(5.1, 52.0), 4326), 5.1, 52.0, 4326, 5, $2)",
+      [organizationId, imp.rows[0].id],
+    );
+    await old.pool.query(
+      "insert into drain_import_rows (drain_import_id, municipal_id, location) values ($1, 'P-1', ST_SetSRID(ST_MakePoint(5.1, 52.0), 4326))",
+      [imp.rows[0].id],
+    );
+
+    await runMigrations(old.url);
+
+    const drains = await old.pool.query("select municipal_id from drains");
+    expect(drains.rows).toEqual([{ municipal_id: "P-1" }]);
+    const rows = await old.pool.query("select no_longer_along from drain_import_rows");
+    expect(rows.rows).toEqual([{ no_longer_along: [] }]);
+    const tables = await old.pool.query(
+      "select tablename from pg_tables where tablename in ('transects', 'transect_drains') order by tablename",
+    );
+    expect(tables.rows).toEqual([{ tablename: "transect_drains" }, { tablename: "transects" }]);
+
+    const insert = (name: string) =>
+      old.pool.query(
+        "insert into transects (organization_id, working_group_id, kind, name, line, waypoints, length_m, color) values ($1, $2, 'drain', $3, ST_SetSRID(ST_GeomFromText('LINESTRING(5.1 52.0, 5.2 52.1)'), 4326), ST_SetSRID(ST_GeomFromText('MULTIPOINT((5.1 52.0))'), 4326), 10, '#c8102e')",
+        [organizationId, group.rows[0].id, name],
+      );
+    await insert("Rondje");
+    await expect(insert("RONDJE")).rejects.toMatchObject({
+      code: "23505",
+      constraint: "transects_name_key",
+    });
+    await expect(old.pool.query("update transects set kind = 'other'")).rejects.toMatchObject({
+      code: "23514",
+      constraint: "transects_kind_check",
+    });
+  } finally {
+    await cleanUp();
+  }
+});

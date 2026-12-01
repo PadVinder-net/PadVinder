@@ -146,6 +146,9 @@ test("lists exactly the keys for names of things", () => {
       "organizationNameTo",
       "workingGroupNameFrom",
       "workingGroupNameTo",
+      "transectName",
+      "transectNameFrom",
+      "transectNameTo",
     ].sort(),
   );
 });
@@ -183,4 +186,25 @@ test("accepts needsVerification keys, which hold no name", async () => {
   await t!.db.transaction((tx) => recordAudit(tx, { ...entry, details }));
   const rows = await t!.db.select().from(auditLogEntries);
   expect(rows.map((row) => row.details)).toContainEqual(details);
+});
+
+test("transect names are allowed in the audit details; a person's name still is not", async () => {
+  await t!.db.transaction((tx) =>
+    recordAudit(tx, {
+      ...entry,
+      action: "transect.updated",
+      subject: { type: "transect", id },
+      details: { transectNameFrom: "A", transectNameTo: "B" },
+    }),
+  );
+  await expect(
+    t!.db.transaction((tx) =>
+      recordAudit(tx, {
+        ...entry,
+        action: "transect.updated",
+        subject: { type: "transect", id },
+        details: { fullName: "x" },
+      }),
+    ),
+  ).rejects.toThrow("must not hold personal data");
 });

@@ -6,11 +6,13 @@ import {
   membershipRequests,
   organizationAdmins,
   organizations,
+  transects as transectsTable,
   users,
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
 import { listDrains } from "./drains";
+import { listTransects } from "./transects";
 import { seedDrainPositions } from "./seed-drains";
 import { cellsAround, missingStreetCells, STREET_MARGIN_M } from "./street-network/cells";
 import { sql } from "drizzle-orm";
@@ -226,6 +228,46 @@ test("the seed gives Voorbeeldstad 24 drains with streets, and a second run chan
   expect(far.matchingCount).toBe(1);
   const positions = await seedDrainPositions(t!.db);
   expect(await missingStreetCells(t!.db, cellsAround(positions, STREET_MARGIN_M))).toEqual([]);
+});
+
+test("the seed gives Voorbeeldstad two drain routes with their drains, and a second run changes nothing", async () => {
+  await seed(t!.db);
+  const audit = await t!.db.select().from(auditLogEntries);
+  await seed(t!.db);
+  expect(await t!.db.select().from(auditLogEntries)).toHaveLength(audit.length);
+  const organizationId = await voorbeeldstadId();
+  const { transects } = await listTransects(t!.db, { organizationId, pageSize: 50 });
+  expect(transects.map((x) => [x.name, x.workingGroup.name, x.kind, x.active])).toEqual([
+    ["Rondje Noord", "Noord", "drain", true],
+    ["Stationsroute", "Zuid", "drain", true],
+  ]);
+  expect(transects.every((x) => x.drainCount >= 4)).toBe(true);
+  const notInTransect = await listDrains(t!.db, {
+    organizationId,
+    filter: "notInTransect",
+    pageSize: 50,
+  });
+  expect(notInTransect.matchingCount).toBeGreaterThanOrEqual(4);
+  expect(notInTransect.drains.map((d) => d.municipalId)).toContain("VBS-024");
+});
+
+test("seed street runs name streets", async () => {
+  await seed(t!.db);
+  const rows = await t!.db
+    .select({
+      name: transectsTable.name,
+      lengthM: transectsTable.lengthM,
+      runs: transectsTable.streetRuns,
+    })
+    .from(transectsTable);
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    const runs = row.runs as { name: string | null; fromM: number; toM: number }[];
+    const named = runs
+      .filter((run) => run.name !== null)
+      .reduce((sum, run) => sum + run.toM - run.fromM, 0);
+    expect(named / row.lengthM).toBeGreaterThan(0.9);
+  }
 });
 
 test("the seed queues no mail and no job", async () => {

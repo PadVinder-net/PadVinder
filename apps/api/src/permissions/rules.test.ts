@@ -283,6 +283,9 @@ const newActions = [
   "drain.import",
   "drain.download",
   "streetNetwork.view",
+  "transect.view",
+  "transect.create",
+  "transect.update",
 ] as const;
 
 // One permission per existing action; a new action outside `newActions` is a type error here.
@@ -629,5 +632,88 @@ describe("drain permissions", () => {
       "confirmed",
     );
     expect(requiredConfirmation({ action: "drain.view", target: org })).toBe("confirmed");
+  });
+});
+
+describe("transect permissions", () => {
+  const org = { organizationId: "o-a" };
+  const groupA = { workingGroupId: "g-a1", organizationId: "o-a" };
+  const groupB = { workingGroupId: "g-a2", organizationId: "o-a" };
+  const unconfirmed = (a: Actor): Actor => ({ ...a, passkeyVerifiedAt: null });
+  const coordinatorOfA = actors.coordinator;
+  const coordinatorOfB = actor({ memberships: [m("g-a2", "o-a", "coordinator")] });
+  const coordinatorOfBoth = actor({
+    memberships: [m("g-a1", "o-a", "coordinator"), m("g-a2", "o-a", "coordinator")],
+  });
+
+  test("every member of the organization sees its transects; an outsider gets hidden", () => {
+    for (const a of [
+      actors.platformAdmin,
+      actors.organizationAdmin,
+      actors.coordinator,
+      actors.volunteerOtherGroup,
+    ])
+      expect(decide(a, { action: "transect.view", target: org })).toBe("allowed");
+    for (const a of [
+      actors.coordinatorOtherOrganization,
+      actors.applicant,
+      actors.adminOtherOrganization,
+    ])
+      expect(decide(a, { action: "transect.view", target: org })).toBe("hidden");
+  });
+
+  test("admins make a transect for any group; a coordinator for their own; a volunteer is forbidden", () => {
+    const create = (a: Actor, t: typeof groupA) =>
+      decide(a, { action: "transect.create", target: t });
+    expect(create(actors.platformAdmin, groupB)).toBe("allowed");
+    expect(create(actors.organizationAdmin, groupB)).toBe("allowed");
+    expect(create(actors.coordinator, groupA)).toBe("allowed");
+    expect(create(actors.coordinator, groupB)).toBe("forbidden");
+    expect(create(actors.volunteer, groupA)).toBe("forbidden");
+    expect(create(actors.coordinatorOtherOrganization, groupA)).toBe("hidden");
+    expect(create(actors.adminOtherOrganization, groupA)).toBe("hidden");
+    expect(create(actors.applicant, groupA)).toBe("hidden");
+  });
+
+  test("a coordinator moves a transect only between their own groups", () => {
+    const move = (a: Actor) =>
+      decide(a, { action: "transect.update", target: groupA, moveTo: groupB });
+    expect(move(coordinatorOfBoth)).toBe("allowed");
+    expect(move(coordinatorOfA)).toBe("forbidden");
+    expect(move(coordinatorOfB)).toBe("forbidden");
+    expect(move(actors.organizationAdmin)).toBe("allowed");
+    expect(decide(coordinatorOfA, { action: "transect.update", target: groupA })).toBe("allowed");
+    expect(decide(coordinatorOfB, { action: "transect.update", target: groupA })).toBe("forbidden");
+    expect(decide(actors.volunteer, { action: "transect.update", target: groupA })).toBe(
+      "forbidden",
+    );
+  });
+
+  test("an unconfirmed admin who coordinates the group needs no passkey; one who does not must confirm", () => {
+    const adminWhoCoordinates = unconfirmed({
+      ...actors.organizationAdmin,
+      memberships: coordinatorOfA.memberships,
+    });
+    const create = (t: typeof groupA) => ({ action: "transect.create" as const, target: t });
+    expect(decide(adminWhoCoordinates, create(groupA))).toBe("allowed");
+    expect(decide(adminWhoCoordinates, create(groupB))).toBe("confirm");
+    expect(decide(unconfirmed(actors.organizationAdmin), create(groupA))).toBe("confirm");
+    expect(decide(unconfirmed(actors.platformAdmin), create(groupA))).toBe("confirm");
+    expect(
+      decide(unconfirmed(actors.organizationAdmin), { action: "transect.view", target: org }),
+    ).toBe("confirm");
+  });
+
+  test("a coordinator never needs a passkey for a transect", () => {
+    const c = unconfirmed(coordinatorOfA);
+    expect(decide(c, { action: "transect.create", target: groupA })).toBe("allowed");
+    expect(decide(c, { action: "transect.update", target: groupA })).toBe("allowed");
+    expect(decide(c, { action: "transect.view", target: org })).toBe("allowed");
+  });
+
+  test("requiredConfirmation", () => {
+    expect(requiredConfirmation({ action: "transect.view", target: org })).toBe("confirmed");
+    expect(requiredConfirmation({ action: "transect.create", target: groupA })).toBe("confirmed");
+    expect(requiredConfirmation({ action: "transect.update", target: groupA })).toBe("confirmed");
   });
 });
