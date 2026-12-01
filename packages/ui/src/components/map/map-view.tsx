@@ -14,6 +14,7 @@ import { MAP_LOCALE, defaultMapStyleUrl } from "./base-map";
 import { MapControlPortal } from "./map-control-portal";
 import { MAP_HIT_LAYER_IDS, targetFromFeatures } from "./layers";
 import { MapLayers, installMapImages } from "./map-layers";
+import { mapErrorOutcome } from "./map-error";
 import { MapLegend } from "./map-legend";
 import type {
   MapDrain,
@@ -94,7 +95,8 @@ export function MapView({
 }: MapViewProps) {
   const [state, setState] = useState<MapState>("loading");
   const [styleFailed, setStyleFailed] = useState(false);
-  const loaded = useRef(false);
+  // Set when the fetched style arrives (`transformStyle`); only an error before it is fatal.
+  const styleArrived = useRef(false);
   // The layers mount after `load`; until then an `idle` would announce a map without them.
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const layersMounted = useRef(false);
@@ -126,7 +128,10 @@ export function MapView({
       <Map
         ref={ref}
         mapStyle={styleUrl}
-        transformStyle={(_, next) => resolveStyleUrls(next, styleUrl, window.location.href)}
+        transformStyle={(_, next) => {
+          styleArrived.current = true;
+          return resolveStyleUrls(next, styleUrl, window.location.href);
+        }}
         workerUrl={workerUrl}
         initialViewState={start}
         attributionControl={false}
@@ -145,7 +150,9 @@ export function MapView({
           if (target) onSelect?.(target);
         }}
         onLoad={(event) => {
-          loaded.current = true;
+          // No compass to turn the map back, so no rotation by pinch or Shift+arrow either.
+          event.target.touchZoomRotate.disableRotation();
+          event.target.keyboard.disableRotation();
           installMapImages(event.target);
           setMap(event.target);
         }}
@@ -154,8 +161,9 @@ export function MapView({
           setState((current) => (current === "error" ? current : "idle"));
         }}
         onError={() => {
-          setState("error");
-          if (!loaded.current) setStyleFailed(true);
+          const outcome = mapErrorOutcome({ styleArrived: styleArrived.current });
+          setState(outcome.state);
+          if (outcome.showMessage) setStyleFailed(true);
         }}
       >
         {map && (

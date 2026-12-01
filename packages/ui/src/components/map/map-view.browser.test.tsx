@@ -1,3 +1,4 @@
+import type { StyleSpecification } from "maplibre-gl";
 import { createRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { expect, test, vi } from "vitest";
@@ -7,6 +8,7 @@ import { MAP_FIXTURE_CENTER, defaultMapStyleUrl } from "./base-map";
 import { MAP_LAYER_IDS, MAP_SOURCE_IDS } from "./layers";
 import type { MapDrain, MapPosition, MapTarget, MapTransect } from "./map-types";
 import { MapView, type MapViewProps } from "./map-view";
+import { resolveStyleUrls } from "./resolve-style-urls";
 
 // Runs in a real browser with WebGL (pnpm test:visual), never in jsdom.
 
@@ -42,6 +44,46 @@ test("a map whose style does not load says so", async () => {
   expect(screen.container.querySelector("[data-map-state]")?.getAttribute("data-map-state")).toBe(
     "error",
   );
+});
+
+/**
+ * The fixture style as a blob, with absolute URLs and tiles the fixture answers with 400 (a
+ * malformed escape). MapLibre ignores a 404 tile, so a missing path would not fail.
+ */
+async function styleWithFailingTiles(): Promise<string> {
+  const base = new URL(defaultMapStyleUrl(), window.location.href);
+  const fetched = (await (await fetch(base)).json()) as StyleSpecification;
+  const style = resolveStyleUrls(fetched, base.href, window.location.href);
+  for (const source of Object.values(style.sources)) {
+    if ("tiles" in source && source.tiles) {
+      source.tiles = [`${new URL(".", base).href}%ZZ/{z}/{x}/{y}.pbf`];
+    }
+  }
+  return URL.createObjectURL(new Blob([JSON.stringify(style)], { type: "application/json" }));
+}
+
+test("a map whose tiles fail is in error without the message, because the style loaded", async () => {
+  const styleUrl = await styleWithFailingTiles();
+  const screen = await render(
+    <div style={{ width: 600, height: 400 }}>
+      <MapView styleUrl={styleUrl} view={{ center: MAP_FIXTURE_CENTER, zoom: 16 }} />
+    </div>,
+  );
+  await expect
+    .poll(
+      () => screen.container.querySelector("[data-map-state]")?.getAttribute("data-map-state"),
+      { timeout: 90_000 },
+    )
+    .toBe("error");
+  expect(screen.container.querySelector("canvas")).not.toBeNull();
+  // Give a wrongly shown message time to appear.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(
+    screen.container.textContent?.includes(
+      "De kaart kan nu niet laden. Probeer het later opnieuw.",
+    ),
+  ).toBe(false);
+  URL.revokeObjectURL(styleUrl);
 });
 
 test("the visual tests get the fixture style by default", () => {
@@ -154,6 +196,15 @@ test("the layers are on the map in the order of MAP_LAYER_IDS, also when a kind 
       MAP_LAYER_IDS.drainsLabel,
       MAP_LAYER_IDS.drainsHit,
     ]);
+});
+
+test("Shift and an arrow key do not rotate the map", async () => {
+  const { map, canvas } = await renderLayerMap();
+  canvas.focus();
+  await userEvent.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+  // The keyboard's ease lasts 300 ms.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(map.getBearing()).toBe(0);
 });
 
 test("hovering a drain reports it once, and leaving it reports null once", async () => {

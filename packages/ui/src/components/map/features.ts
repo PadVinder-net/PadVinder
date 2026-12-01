@@ -18,6 +18,8 @@ export type DrainFeatureProperties = {
   strokeWidth: number;
   radius: number;
   label: string | null;
+  /** Dark on a white fill, white on a coloured one. */
+  labelColor: string;
   ringImage: string | null;
 };
 export type TransectFeatureProperties = { id: string; color: string };
@@ -41,7 +43,7 @@ const collection = <G extends Point | LineString, P>(
 
 function drainProperties(drain: MapDrain): DrainFeatureProperties {
   const color = drain.color ?? null;
-  const base = { id: drain.id, label: null, ringImage: null };
+  const base = { id: drain.id, label: null, labelColor: MAP_COLORS.label, ringImage: null };
   switch (drain.variant) {
     case "plain": {
       const fill = color ?? MAP_COLORS.noTransectFill;
@@ -55,7 +57,8 @@ function drainProperties(drain: MapDrain): DrainFeatureProperties {
     case "numbered":
       return {
         ...base,
-        label: String(drain.number ?? ""),
+        label: typeof drain.number === "number" ? String(drain.number) : null,
+        labelColor: color ? MAP_COLORS.label : MAP_COLORS.accent,
         fill: color ?? MAP_COLORS.noTransectFill,
         stroke: color ? MAP_COLORS.drainRing : MAP_COLORS.noTransectRing,
         strokeWidth: color ? 1.5 : 2,
@@ -119,6 +122,7 @@ export function importChangeFeatures(
         strokeWidth: missing ? 0 : 1.5,
         radius: 6,
         label: null,
+        labelColor: MAP_COLORS.label,
         ringImage: missing ? MAP_IMAGE_IDS.ringGrey : null,
       });
     }),

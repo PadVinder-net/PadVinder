@@ -130,7 +130,7 @@ export function drainLayers(): LayerSpecification[] {
         "text-allow-overlap": true,
         "text-ignore-placement": true,
       },
-      paint: { "text-color": MAP_COLORS.label },
+      paint: { "text-color": ["get", "labelColor"] },
     },
     hitCircle(MAP_LAYER_IDS.drainsHit, source),
   ];

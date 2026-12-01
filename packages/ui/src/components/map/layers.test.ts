@@ -58,6 +58,14 @@ describe("layers", () => {
     ]);
   });
 
+  test("the drain label takes its colour from the feature", () => {
+    const label = drainLayers().find((layer) => layer.id === MAP_LAYER_IDS.drainsLabel);
+    expect((label as { paint: Record<string, unknown> }).paint["text-color"]).toEqual([
+      "get",
+      "labelColor",
+    ]);
+  });
+
   test("every layer reads one of the map's sources", () => {
     const sources = new Set<string>(Object.values(MAP_SOURCE_IDS));
     for (const layer of all()) expect(sources.has((layer as { source: string }).source)).toBe(true);

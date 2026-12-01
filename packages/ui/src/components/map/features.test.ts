@@ -70,6 +70,22 @@ describe("drainFeatures", () => {
     });
   });
 
+  test("a numbered label is dark on a white fill and white on a coloured one", () => {
+    const [coloured, none] = drainFeatures([
+      { id: "d1", position, variant: "numbered", color: "#2563eb", number: 3 },
+      { id: "d2", position, variant: "numbered", color: null, number: 4 },
+    ]).features;
+    expect(coloured?.properties.labelColor).toBe(MAP_COLORS.label);
+    expect(none?.properties.labelColor).toBe(MAP_COLORS.accent);
+  });
+
+  test("a numbered drain without a number has no label", () => {
+    expect(
+      drainFeatures([{ id: "d1", position, variant: "numbered", color: "#2563eb" }]).features[0]
+        ?.properties.label,
+    ).toBeNull();
+  });
+
   test("a drain along the line but not on it is a dashed ring", () => {
     expect(
       drainFeatures([{ id: "d1", position, variant: "along" }]).features[0]?.properties,
