@@ -22,8 +22,7 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      // WebGL for the maps, rendered in software so it is the same on every machine.
-      provider: playwright({ launchOptions: { args: ["--use-angle=swiftshader"] } }),
+      provider: playwright(),
       instances: [{ browser: "chromium" }],
       // A phone: the mobile app is phone only.
       viewport: { width: 390, height: 844 },
