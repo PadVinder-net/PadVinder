@@ -31,6 +31,7 @@ export {
   addMemberOutcomeMessage,
   apiErrorMessage,
   connectionMessage,
+  drainFileIssueMessage,
   lastLoggedInPlatformAdminMessage,
   loginErrorMessage,
   logOutFailedMessage,
@@ -150,3 +151,14 @@ export { useBrowserMonitoringUser } from "./monitoring/use-browser-monitoring-us
 export { reloadOnPreloadError } from "./lib/reload-on-preload-error";
 export { PasskeyModal, type PasskeyModalProps } from "./components/passkeys/passkey-modal";
 export { PasskeysPanel, type PasskeysPanelProps } from "./components/passkeys/passkeys-panel";
+export { FilterBadges, type FilterBadgesProps } from "./components/drains/filter-badges";
+export { MapSplitLayout, type MapSplitLayoutProps } from "./components/drains/map-split-layout";
+export { DrainTable, type DrainTableProps } from "./components/drains/drain-table";
+export {
+  drainCountText,
+  importChangeText,
+  importConfirmText,
+  sridLabel,
+  streetText,
+  transectsText,
+} from "./lib/drains";

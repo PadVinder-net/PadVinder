@@ -15,6 +15,8 @@ export type ConfirmDialogProps = {
   title: string;
   text: string;
   confirmLabel: string;
+  /** The cancel button's text; "Annuleer" by default. */
+  cancelLabel?: string;
   destructive?: boolean;
   pending?: boolean;
   /** A message from the server, in Dutch; shown inside the dialog so the user sees why. */
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   title,
   text,
   confirmLabel,
+  cancelLabel = "Annuleer",
   destructive,
   pending,
   error,
@@ -46,7 +49,7 @@ export function ConfirmDialog({
         <FieldError id="confirm-dialog-error" message={error} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending} className="h-14 text-lg">
-            Annuleer
+            {cancelLabel}
           </AlertDialogCancel>
           <Button
             size="lg"

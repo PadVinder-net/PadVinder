@@ -62,3 +62,5 @@ export {
   mapFixtureLegend,
   mapFixtureTransects,
 } from "./components/map/fixtures";
+export { DrainPopup } from "./components/drains/drain-popup";
+export type { DrainPopupProps } from "./components/drains/drain-popup";

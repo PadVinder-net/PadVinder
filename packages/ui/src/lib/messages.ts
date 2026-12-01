@@ -1,6 +1,7 @@
 import type {
   AccountDeletionBlocker,
   AddMemberOutcome,
+  DrainFileIssueCode,
   LoginError,
   PasskeyError,
 } from "@padvinder/contracts";
@@ -71,6 +72,12 @@ const apiErrorMessages: Record<string, string> = {
   report_not_sent: "Je melding is niet verstuurd. Probeer het zo nog eens.",
   too_many_reports:
     "Je hebt in het afgelopen uur veel meldingen gestuurd. Probeer het later nog eens.",
+  import_outdated:
+    "Er is intussen een andere import doorgevoerd. Het overzicht wordt opnieuw gemaakt.",
+  import_not_ready: "Het overzicht is nog niet klaar.",
+  import_closed: "Deze import is al afgerond.",
+  invalid_drain_file: "Dit bestand is niet geïmporteerd. Pas het aan en probeer het opnieuw.",
+  coordinate_system_required: "Kies het coördinatenstelsel van het bestand.",
 };
 
 /**
@@ -154,4 +161,47 @@ export function addMemberOutcomeMessage(result: {
     case "invalid":
       return `'${result.email}' is geen geldig e-mailadres.`;
   }
+}
+
+type DrainFileIssueTexts = { row: ((n: number) => string) | null; file: string | null };
+
+// Exhaustive over the codes: a new code is a type error until it has its texts.
+const drainFileIssueTexts: Record<DrainFileIssueCode, DrainFileIssueTexts> = {
+  not_geojson: { row: null, file: "Dit is geen GeoJSON-bestand met punten." },
+  empty: { row: null, file: "Dit bestand bevat geen putten." },
+  unsupported_crs: {
+    row: null,
+    file: "Dit coördinatenstelsel kennen we niet. Gebruik RD New, WGS84 of ETRS89.",
+  },
+  crs_conflict: { row: null, file: "Het bestand noemt een ander coördinatenstelsel dan je koos." },
+  missing_id: { row: (n) => `Rij ${n}: geen putnummer (id).`, file: null },
+  duplicate_id: { row: (n) => `Rij ${n}: dit putnummer staat er al eerder in.`, file: null },
+  invalid_id: {
+    row: (n) => `Rij ${n}: dit putnummer is te lang of bevat een teken dat niet mag.`,
+    file: null,
+  },
+  no_point: { row: (n) => `Rij ${n}: geen punt.`, file: null },
+  outside_netherlands: {
+    row: (n) => `Rij ${n}: ligt niet in Nederland. Klopt het coördinatenstelsel?`,
+    file: null,
+  },
+  too_large: { row: null, file: "Dit bestand is groter dan 10 MB." },
+};
+
+/**
+ * The Dutch line for one issue of a refused drain file (`apiErrorIssues`). A path
+ * `features.{i}.…` is a row, counted from 1; any other path is about the file. An unknown code,
+ * or a code for the other level, gives the general line.
+ */
+export function drainFileIssueMessage(issue: { path: string; code?: string }): string {
+  const match = /^features\.(\d+)(?:\.|$)/.exec(issue.path);
+  const texts =
+    issue.code !== undefined && Object.hasOwn(drainFileIssueTexts, issue.code)
+      ? drainFileIssueTexts[issue.code as DrainFileIssueCode]
+      : null;
+  if (match) {
+    const n = Number(match[1]) + 1;
+    return texts?.row?.(n) ?? `Rij ${n}: deze rij klopt niet.`;
+  }
+  return texts?.file ?? "Dit bestand klopt niet.";
 }
