@@ -279,6 +279,29 @@ test("someone else's save shows the conflict with Laad opnieuw, and keeps the dr
   );
 });
 
+test("Laad opnieuw that fails keeps the drawing and the conflict, and says why", async () => {
+  let reloadFails = false;
+  api({ routes: { [`PATCH ${transectPath}`]: errorResponse(409, "transect_changed") } });
+  answerRequests(
+    (url, request) => url.pathname === transectPath && request.method === "GET",
+    () => (reloadFails ? errorResponse(404, "not_found") : Response.json(saved)),
+  );
+  const user = userEvent.setup();
+  renderPortal(`/transects/${saved.id}/edit`);
+  const map = await editorReady();
+  await clickMap(user, POINTS.C);
+  await user.click(screen.getByRole("button", { name: "Bewaar" }));
+  expect(await screen.findByText(apiErrorMessage("transect_changed"))).toBeVisible();
+
+  reloadFails = true;
+  await user.click(screen.getByRole("button", { name: "Laad opnieuw" }));
+  expect(await screen.findByText(apiErrorMessage("not_found"))).toBeVisible();
+  expect(screen.getByText(apiErrorMessage("transect_changed"))).toBeVisible();
+  expect(listedIds(onTransectList(2))).toEqual(["VBS-001", "VBS-002"]);
+  expect(map).toHaveAttribute("data-waypoints", "3");
+  expect(screen.getByRole("button", { name: "Laad opnieuw" })).toBeEnabled();
+});
+
 test("Bewaar refuses while a drain is no longer along the line, until it is taken off", async () => {
   const marked = transectFixture({
     drains: [transectDrain(DRAINS.d1, 1), transectDrain(DRAINS.d3, 2, false)],
@@ -408,6 +431,66 @@ test("a passkey confirmation sends the save again once, and toasts once", async 
   await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}`));
   expect(patches).toBe(2);
   expect(screen.getAllByText("Traject Rondje Noord is bewaard.")).toHaveLength(1);
+});
+
+test("a cancelled confirmation, then Bewaar and a confirmation, sends one more save", async () => {
+  const admin: MeResponse = {
+    ...coordinatorMeFixture,
+    user: { ...coordinatorMeFixture.user, hasPasskey: true },
+    memberships: [],
+    organizationAdminOf: [{ id: organizationId, name: "Paddentrek Voorbeeldstad" }],
+    adminConfirmedUntil: null,
+  };
+  const created = transectFixture({ name: "Rondje Oost" });
+  const confirmed = { value: false };
+  vi.mocked(startAuthentication).mockImplementation(async () => {
+    confirmed.value = true;
+    return { id: "x" } as never;
+  });
+  const posts = { before: 0, after: 0 };
+  api({
+    me: admin,
+    routes: {
+      [transectPath]: created,
+      "POST /api/auth/passkey/generate-authenticate-options": { challenge: "c" },
+      "POST /api/auth/passkey/verify-authentication": { ok: true },
+    },
+  });
+  answerRequests(
+    (url, request) => url.pathname === createPath && request.method === "POST",
+    () => {
+      if (!confirmed.value) {
+        posts.before += 1;
+        return errorResponse(403, "passkey_required");
+      }
+      posts.after += 1;
+      return Response.json(created);
+    },
+  );
+  answerRequests(
+    (url) => url.pathname === "/api/me",
+    () =>
+      Response.json(
+        confirmed.value ? { ...admin, adminConfirmedUntil: "2099-01-01T00:00:00.000Z" } : admin,
+      ),
+  );
+  const user = userEvent.setup();
+  renderPortal(`/transects/new?organization=${organizationId}`, createQueryClient());
+  await editorReady();
+  await user.type(screen.getByLabelText("Naam"), "Rondje Oost");
+  await clickMap(user, POINTS.A);
+  await clickMap(user, POINTS.B);
+  await user.click(screen.getByRole("button", { name: "Bewaar" }));
+  const first = await screen.findByRole("dialog", { name: "Bevestig dat jij het bent" });
+  await user.click(within(first).getByRole("button", { name: "Annuleer" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.click(screen.getByRole("button", { name: "Bewaar" }));
+  const second = await screen.findByRole("dialog", { name: "Bevestig dat jij het bent" });
+  await user.click(within(second).getByRole("button", { name: "Gebruik je toegangssleutel" }));
+  expect(await screen.findByText("Traject Rondje Oost is bewaard.")).toBeVisible();
+  expect(posts).toEqual({ before: 2, after: 1 });
+  expect(screen.getAllByText("Traject Rondje Oost is bewaard.")).toHaveLength(1);
 });
 
 test("a volunteer's or another group's coordinator's edit address is the not-found page", async () => {

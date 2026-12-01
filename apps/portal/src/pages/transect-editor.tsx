@@ -1,6 +1,7 @@
 import {
   apiErrorCode,
   isPasskeyRequired,
+  usePasskeyConfirmation,
   useCreateTransect,
   useDrainMap,
   useManagedWorkingGroups,
@@ -133,8 +134,11 @@ function EditorLoader({
       groups={groups}
       drains={drains}
       onReload={async () => {
-        await latest.refetch();
+        const result = await latest.refetch();
+        // `refetch` does not throw: a failed one keeps the old transect, so the drawing stays.
+        if (!result.isSuccess) return result.error ?? new Error("Reload failed");
         setGeneration((previous) => previous + 1);
+        return null;
       }}
     />
   );
@@ -153,7 +157,8 @@ function EditorBody({
   organizationId: string;
   groups: WorkingGroupChoice[];
   drains: LineDrain[];
-  onReload(): Promise<void>;
+  /** Loads the transect again and starts a new draft from it; answers the error when it failed. */
+  onReload(): Promise<unknown>;
 }) {
   // The transect as the draft started from it: a later refetch (a live event) must not change the
   // `updatedAt` this save is checked against.
@@ -188,9 +193,12 @@ function EditorBody({
   const checkMessage = attempted ? draft.check() : null;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<unknown>(null);
+  const confirmation = usePasskeyConfirmation();
 
   function save() {
-    if (sending.current || mutation.isPending) return;
+    // While the confirmation is open, the save that waits for it is the one that goes out.
+    if (sending.current || mutation.isPending || confirmation.open) return;
     setAttempted(true);
     if (draft.check() !== null) return;
     sending.current = true;
@@ -318,11 +326,20 @@ function EditorBody({
                   disabled={reloading}
                   onClick={() => {
                     setReloading(true);
-                    void onReload().finally(() => setReloading(false));
+                    setReloadError(null);
+                    void onReload().then((failure) => {
+                      setReloading(false);
+                      setReloadError(failure);
+                    });
                   }}
                 >
                   Laad opnieuw
                 </Button>
+              ) : null}
+              {code === "transect_changed" && reloadError ? (
+                <p className="text-lg font-medium text-destructive">
+                  {apiErrorMessage(apiErrorCode(reloadError))}
+                </p>
               ) : null}
             </div>
           ) : null}
