@@ -24,6 +24,8 @@ export function DrainPopup({ drain, onClose }: DrainPopupProps) {
       offset={12}
       closeButton
       closeOnClick={false}
+      // MapLibre focuses the close button when a popup opens, which draws a focus ring on it.
+      focusAfterOpen={false}
       onClose={onClose}
     >
       <div className="space-y-0.5 text-sm text-foreground">
