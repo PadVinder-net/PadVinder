@@ -55,7 +55,8 @@ export async function checkRouteDrains(
 
 /**
  * The drains in walking order: by where they lie along the line (`ST_LineLocatePoint`), then by
- * ID, so drains on a street the line walks twice still get one stable position.
+ * ID, so drains on a street the line walks twice still get one stable position. It does not
+ * scope by organization: run it after `checkRouteDrains`.
  */
 export async function orderDrainsAlongLine(
   tx: DbTransaction,
@@ -122,20 +123,27 @@ export async function computeStreetRuns(tx: DbTransaction, line: LineString): Pr
       from (select st_dumpsegments(${lineGeometry(line)}) as dumped) s
     ),
     measured as (
-      select n, st_length(edge::geography) as length_m,
+      select n, edge, st_length(edge::geography) as length_m,
         st_lineinterpolatepoint(edge, 0.5) as midpoint
       from edges
     )
     select m.length_m, street.name, street.highway
     from measured m
     left join lateral (
-      select nearest.name, nearest.highway
+      select candidate.name, candidate.highway
       from (
-        select name, highway, geom from street_segments
-        order by geom <-> m.midpoint limit 1
-      ) nearest
-      where st_dwithin(nearest.geom::geography, m.midpoint::geography, ${STREET_MATCH_M}::float8)
+        select name, highway, geom, osm_way_id, segment_index from street_segments
+        order by geom <-> m.midpoint limit 4
+      ) candidate
+      where st_dwithin(candidate.geom::geography, m.midpoint::geography, ${STREET_MATCH_M}::float8)
+      order by
+        st_distance(candidate.geom::geography, st_startpoint(m.edge)::geography)
+          + st_distance(candidate.geom::geography, st_endpoint(m.edge)::geography),
+        st_distance(candidate.geom::geography, m.midpoint::geography),
+        candidate.osm_way_id, candidate.segment_index
+      limit 1
     ) street on true
+    where m.length_m > 0
     order by m.n
   `);
   const runs: StreetRun[] = [];

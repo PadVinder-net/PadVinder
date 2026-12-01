@@ -60,6 +60,37 @@ beforeAll(async () => {
     source: "test",
   });
 });
+// A second crossing, stored with the side street first, so a tie at the junction goes to it unless
+// the match prefers the segment that lies along the edge.
+const CROSS_LAT = 52.06;
+beforeAll(async () => {
+  const node = (id: number, longitude: number, latitude: number) => ({ id, longitude, latitude });
+  await storeStreetNetwork(t!.db, {
+    response: {
+      ways: [
+        {
+          id: 101,
+          highway: "footway",
+          name: null,
+          nodes: [node(112, 5.174, CROSS_LAT), node(121, 5.174, CROSS_LAT + 0.0005)],
+        },
+        {
+          id: 102,
+          highway: "residential",
+          name: "Berkenlaan",
+          nodes: [
+            node(111, 5.172, CROSS_LAT),
+            node(112, 5.174, CROSS_LAT),
+            node(113, 5.176, CROSS_LAT),
+          ],
+        },
+      ],
+      addresses: [],
+    },
+    cells: [cellOf({ longitude: 5.174, latitude: CROSS_LAT })],
+    source: "test",
+  });
+});
 afterAll(async () => {
   await t?.drop();
 });
@@ -273,6 +304,51 @@ test("a line densified between street coordinates still matches its street", asy
   const runs = await inTx((tx) => computeStreetRuns(tx, { type: "LineString", coordinates }));
   expect(runs).toEqual([
     { name: "Esdoornlaan", highway: "residential", fromM: 0, toM: expect.closeTo(274.5, 0) },
+  ]);
+});
+
+test("a doubled coordinate at a junction does not split the street's run", async () => {
+  const line = (coordinates: [number, number][]): LineString => ({
+    type: "LineString",
+    coordinates,
+  });
+  const plain = await inTx((tx) =>
+    computeStreetRuns(
+      tx,
+      line([
+        [5.172, CROSS_LAT],
+        [5.174, CROSS_LAT],
+        [5.176, CROSS_LAT],
+      ]),
+    ),
+  );
+  const doubled = await inTx((tx) =>
+    computeStreetRuns(
+      tx,
+      line([
+        [5.172, CROSS_LAT],
+        [5.174, CROSS_LAT],
+        [5.174, CROSS_LAT],
+        [5.176, CROSS_LAT],
+      ]),
+    ),
+  );
+  expect(plain).toHaveLength(1);
+  expect(doubled).toEqual(plain);
+});
+
+test("an edge whose midpoint is the junction takes the street that lies along it", async () => {
+  const runs = await inTx((tx) =>
+    computeStreetRuns(tx, {
+      type: "LineString",
+      coordinates: [
+        [5.1738, CROSS_LAT],
+        [5.1742, CROSS_LAT],
+      ],
+    }),
+  );
+  expect(runs).toEqual([
+    { name: "Berkenlaan", highway: "residential", fromM: 0, toM: expect.any(Number) },
   ]);
 });
 

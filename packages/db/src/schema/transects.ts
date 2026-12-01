@@ -61,7 +61,7 @@ export const transects = pgTable(
   ],
 );
 
-// The drains along a transect, in walking order (`position`, from 0).
+// The drains along a transect, in walking order (`position`, 1..n in walking order).
 export const transectDrains = pgTable(
   "transect_drains",
   {
