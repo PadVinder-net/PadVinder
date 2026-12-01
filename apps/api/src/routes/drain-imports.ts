@@ -100,8 +100,9 @@ export const drainImportRoutes: FastifyPluginAsyncZod<{
               part.file.resume();
             }
           } else if (part.fieldname === "srid") {
-            const value = Number(String(part.value).trim());
-            const found = SUPPORTED_DRAIN_SRIDS.find((s) => s === value);
+            // Compared as text, so "4.326e3" and "0x10E6" are refused, not read as numbers.
+            const value = String(part.value).trim();
+            const found = SUPPORTED_DRAIN_SRIDS.find((s) => String(s) === value);
             if (found === undefined) {
               throw apiError(400, apiErrorCodes.invalidRequest, "Unsupported coordinate system", [
                 { path: "srid", message: "Not a supported coordinate system" },
@@ -111,7 +112,7 @@ export const drainImportRoutes: FastifyPluginAsyncZod<{
           }
         }
       } catch (error) {
-        if ((error as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE") throw tooLarge();
+        if (error instanceof app.multipartErrors.RequestFileTooLargeError) throw tooLarge();
         throw error;
       }
       if (!file) {
@@ -289,8 +290,13 @@ export const drainImportRoutes: FastifyPluginAsyncZod<{
           throw apiError(409, apiErrorCodes.importNotReady, "The overview is not ready");
         case "closed":
           throw closed();
-        default:
+        case "applied":
+        case "already_applied":
           return toDrainImport(result.drainImport);
+        default: {
+          const unreachable: never = result;
+          throw new Error(`Unhandled outcome ${JSON.stringify(unreachable)}`);
+        }
       }
     },
   );

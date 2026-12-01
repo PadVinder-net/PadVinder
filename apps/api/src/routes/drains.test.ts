@@ -1,3 +1,5 @@
+import { createOrganization } from "@padvinder/db";
+import { importTestDrains } from "@padvinder/db/testing";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createCast, expectStatuses, type Cast, type ExpectedStatuses } from "../testing/cast";
@@ -94,4 +96,49 @@ test("an unknown query key is 400", async () => {
     cast.members.volunteer.headers,
   );
   expect(res.statusCode).toBe(400);
+});
+
+test("a foreign drain and an absent drain give the same 404 body for an organization admin", async () => {
+  const mine = cast.members.organizationAdmin.headers;
+  const foreign = await get(`/drains/${foreignDrainId}`, mine);
+  const absent = await get(`/drains/${uuidv7()}`, mine);
+  expect(foreign.statusCode).toBe(404);
+  expect(absent.statusCode).toBe(404);
+  expect(foreign.body).toBe(absent.body);
+});
+
+test("pages with a real cursor: no drain is skipped or repeated", async () => {
+  const org = await createOrganization(
+    ctx.t.db,
+    { name: "Paging org", adminEmail: "paging-admin@example.test" },
+    { kind: "system" },
+  );
+  const ids = Array.from({ length: 120 }, (_, i) => `P-${i + 1}`);
+  await importTestDrains(ctx.t.db, {
+    organizationId: org.id,
+    createdBy: org.adminUserId,
+    drains: ids.map((municipalId, i) => ({
+      municipalId,
+      longitude: 5.2 + i / 100_000,
+      latitude: 52.2,
+    })),
+  });
+  const headers = cast.members.platformAdmin.headers;
+  const seen: string[] = [];
+  let cursor: string | null = null;
+  let pages = 0;
+  do {
+    const query: string = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const res = await get(`/organizations/${org.id}/drains${query}`, headers);
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      drains: { municipalId: string }[];
+      nextCursor: string | null;
+    };
+    seen.push(...body.drains.map((d) => d.municipalId));
+    cursor = body.nextCursor;
+    pages += 1;
+  } while (cursor && pages < 10);
+  expect(pages).toBeGreaterThanOrEqual(2);
+  expect(seen).toEqual(ids);
 });

@@ -19,6 +19,8 @@ export function decodeOrderCursor(cursor: string): { municipalId: string; id: st
     if (!Array.isArray(value) || value.length !== 2) return null;
     const [municipalId, id] = value;
     if (typeof municipalId !== "string" || typeof id !== "string" || !UUID.test(id)) return null;
+    // PostgreSQL refuses NUL in text, so such a cursor can never have come from us.
+    if (municipalId.includes("\0")) return null;
     return { municipalId, id };
   } catch {
     return null;

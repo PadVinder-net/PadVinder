@@ -106,3 +106,26 @@ test("with no endpoints fails at once", async () => {
   await expect(client.fetchBox(BOX)).rejects.toBeInstanceOf(OverpassUnavailableError);
   expect(calls).toHaveLength(0);
 });
+
+test("an answer that is not used is cancelled before the next try", async () => {
+  const cancelled: boolean[] = [];
+  const answers = [503, 200];
+  const fetchFake = (async () => {
+    const status = answers.shift()!;
+    const response = new Response(status === 200 ? fixture : "busy", { status });
+    const cancel = response.body!.cancel.bind(response.body);
+    response.body!.cancel = async (reason?: unknown) => {
+      cancelled.push(true);
+      return cancel(reason);
+    };
+    return response;
+  }) as unknown as typeof fetch;
+  const client = createOverpassClient({
+    endpoints: [first],
+    fetch: fetchFake,
+    sleep: async () => {},
+    logger: createTestLogger().logger,
+  });
+  await client.fetchBox(BOX);
+  expect(cancelled).toEqual([true]);
+});

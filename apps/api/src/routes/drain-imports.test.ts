@@ -94,6 +94,29 @@ test("who applies, and an admin confirmed 11 minutes ago must confirm again", as
   await stampSession(ctx, adminHeaders().cookie, new Date());
 });
 
+test("an srid written as a float or in hex is 400 at srid", async () => {
+  for (const srid of ["4.326e3", "0x10E6", "4326.0", " 4326x"]) {
+    const response = await upload(adminHeaders(), {
+      file: { name: "putten.geojson", content: wgs84File },
+      srid,
+    });
+    expect(response.statusCode, srid).toBe(400);
+    expect(response.json()).toMatchObject({ code: "invalid_request", issues: [{ path: "srid" }] });
+  }
+});
+
+test("discard and retry on an applied import are 409 import_closed", async () => {
+  const id = await readyImport(ctx, cast.organization.id, adminHeaders().cookie, [
+    { municipalId: "C-1", longitude: 5.1, latitude: 52.1 },
+  ]);
+  expect((await post(`/drain-imports/${id}/apply`, adminHeaders())).statusCode).toBe(200);
+  for (const action of ["discard", "retry"]) {
+    const response = await post(`/drain-imports/${id}/${action}`, adminHeaders());
+    expect(response.statusCode, action).toBe(409);
+    expect(response.json().code).toBe("import_closed");
+  }
+});
+
 test("an upload queues one drain import job and stores nothing else", async () => {
   const before = ctx.drainImportQueue.jobs.length;
   const response = await upload(adminHeaders(), {

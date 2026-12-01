@@ -8,6 +8,8 @@ export const NETHERLANDS_BOUNDS = { west: 3.2, south: 50.7, east: 7.3, north: 53
 export const MAX_DRAIN_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_DRAIN_FILE_ISSUES = 200;
 export const MAX_FILE_NAME_LENGTH = 200;
+export const MAX_MUNICIPAL_ID_LENGTH = 100;
+export const MAX_DRAIN_TYPE_LENGTH = 200;
 
 export const drainFileIssueCodes = [
   "not_geojson",
@@ -16,6 +18,7 @@ export const drainFileIssueCodes = [
   "crs_conflict",
   "missing_id",
   "duplicate_id",
+  "invalid_id",
   "no_point",
   "outside_netherlands",
   "too_large",
@@ -61,6 +64,21 @@ function textOf(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   if (typeof value === "string") return value.trim() === "" ? null : value.trim();
   return null;
+}
+
+const CONTROL_CHARACTERS = /\p{Cc}/u;
+
+/** A type as one clean line: control characters become spaces, at most 200 characters. */
+function typeOf(value: unknown): string | null {
+  const text = textOf(value);
+  if (text === null) return null;
+  const cleaned = text
+    .replace(/\p{Cc}/gu, " ")
+    .replace(/ {2,}/g, " ")
+    .trim()
+    .slice(0, MAX_DRAIN_TYPE_LENGTH)
+    .trim();
+  return cleaned === "" ? null : cleaned;
 }
 
 /** Reads the text of a drain file (GeoJSON) without converting coordinates. */
@@ -117,6 +135,16 @@ export function parseDrainFile(text: string): DrainFileResult {
     if (municipalId === null) {
       add({ path: idPath, code: "missing_id", message: "The feature has no id" });
       ok = false;
+    } else if (
+      municipalId.length > MAX_MUNICIPAL_ID_LENGTH ||
+      CONTROL_CHARACTERS.test(municipalId)
+    ) {
+      add({
+        path: idPath,
+        code: "invalid_id",
+        message: `The id is longer than ${MAX_MUNICIPAL_ID_LENGTH} characters or has a control character`,
+      });
+      ok = false;
     } else if (seen.has(municipalId)) {
       add({ path: idPath, code: "duplicate_id", message: "The id was used by an earlier feature" });
       ok = false;
@@ -144,7 +172,7 @@ export function parseDrainFile(text: string): DrainFileResult {
       features.push({
         index,
         municipalId,
-        type: textOf(properties.type),
+        type: typeOf(properties.type),
         x: x as number,
         y: y as number,
       });

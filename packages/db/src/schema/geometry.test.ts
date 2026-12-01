@@ -65,5 +65,5 @@ test("parseEwkbLineString refuses a point", async () => {
     "select ST_AsEWKB(ST_SetSRID(ST_MakePoint(1, 2), 4326))::text as hex",
   );
   const hex = Buffer.from(String(rows[0].hex).replace(/^\\x/, ""), "hex").toString("hex");
-  expect(() => parseEwkbLineString(hex)).toThrow(/type.*536870913|WKB type/);
+  expect(() => parseEwkbLineString(hex)).toThrow("Expected a LineString (type 2), got WKB type 1");
 });

@@ -194,6 +194,7 @@ test("a cursor that does not decode is refused", async () => {
     id: uuid,
   });
   expect(decodeOrderCursor("not a cursor")).toBeNull();
+  expect(decodeOrderCursor(encodeOrderCursor("P\u00001", uuid))).toBeNull();
   expect(
     decodeOrderCursor(Buffer.from(JSON.stringify(["P-1", "x"])).toString("base64url")),
   ).toBeNull();

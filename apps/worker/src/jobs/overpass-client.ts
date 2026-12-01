@@ -64,8 +64,9 @@ export function createOverpassClient(options: OverpassClientOptions): OverpassCl
         for (let attempt = 1; attempt <= attempts; attempt++) {
           let status: number | string;
           let retry = true;
+          let answer: Response | undefined;
           try {
-            const answer = await doFetch(endpoint, {
+            answer = await doFetch(endpoint, {
               method: "POST",
               headers: {
                 "content-type": "application/x-www-form-urlencoded",
@@ -92,6 +93,8 @@ export function createOverpassClient(options: OverpassClientOptions): OverpassCl
             status =
               error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network";
           }
+          // Free the connection: an answer we do not read would hold it until garbage collection.
+          await answer?.body?.cancel().catch(() => {});
           logger.warn({ host, attempt, status }, "Overpass did not give streets");
           if (!retry) break;
           if (attempt < attempts) await sleep(retryPauseMs);

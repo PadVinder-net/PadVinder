@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { drainFileName, MAX_FILE_NAME_LENGTH, parseDrainFile, sridFromCrsName } from "./drain-file";
+import {
+  drainFileName,
+  MAX_DRAIN_TYPE_LENGTH,
+  MAX_FILE_NAME_LENGTH,
+  MAX_MUNICIPAL_ID_LENGTH,
+  parseDrainFile,
+  sridFromCrsName,
+} from "./drain-file";
 
 const feature = (id: unknown, coordinates: unknown = [155000.12, 463000.34], type?: unknown) => ({
   type: "Feature",
@@ -117,4 +124,36 @@ test.each([
 
 test("drainFileName cuts a long name to 200 characters", () => {
   expect(drainFileName("a".repeat(500) + ".geojson")).toHaveLength(MAX_FILE_NAME_LENGTH);
+});
+
+test.each([
+  ["a NUL", "P\u00001"],
+  ["a newline", "P\n1"],
+  ["more than 100 characters", "P".repeat(MAX_MUNICIPAL_ID_LENGTH + 1)],
+])("an id with %s is refused as invalid_id", (_name, id) => {
+  expect(parseDrainFile(file([feature(id)]))).toEqual({
+    ok: false,
+    issues: [{ path: "features.0.properties.id", code: "invalid_id", message: expect.any(String) }],
+  });
+});
+
+test("an id of exactly 100 characters is accepted", () => {
+  const id = "P".repeat(MAX_MUNICIPAL_ID_LENGTH);
+  expect(parseDrainFile(file([feature(id)]))).toMatchObject({ ok: true });
+});
+
+test("the type loses control characters, extra spaces and everything after 200 characters", () => {
+  const result = parseDrainFile(
+    file([
+      feature("1", undefined, "ko\u0000lk\t\n  rond"),
+      feature("2", undefined, "x".repeat(MAX_DRAIN_TYPE_LENGTH + 50)),
+      feature("3", undefined, "\u0001\u0002"),
+    ]),
+  );
+  if (!result.ok) throw new Error("not ok");
+  expect(result.features.map((f) => f.type)).toEqual([
+    "ko lk rond",
+    "x".repeat(MAX_DRAIN_TYPE_LENGTH),
+    null,
+  ]);
 });
