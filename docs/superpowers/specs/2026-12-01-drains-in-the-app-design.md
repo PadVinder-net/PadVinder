@@ -48,7 +48,7 @@ What would make this a failure even if it works:
 ## Constraints
 
 - Everything in `AGENTS.md`, in particular: phone only; device features each in their own hook; location in the foreground only, after explicit consent, never a walked track; permissions decided on the server; every query scoped by organization; Dutch copy inline with "je"; the repository is public, so fixtures use made-up drains.
-- 3a as it is on `main` (design approved 1 December 2026; the map component, the drains tables and endpoints are built; transects are planned in `docs/superpowers/plans/2026-12-01-transects-api.md` and `2026-12-01-transects-pages.md`). 3b is built after the transects exist on the server.
+- 3a as it is on `main` (design approved 1 December 2026; the map component, the drains tables, endpoints and pages, and the transects on the server are built, pull requests 62 to 65; the transect pages are planned in `docs/superpowers/plans/2026-12-01-transects-pages.md`).
 - The base map is OpenFreeMap (3a, chosen by the maintainer "for now"). The app shows its attribution like the portal. A phone that opens the map asks OpenFreeMap for tiles, so OpenFreeMap sees the phone's IP address and the area viewed; 3a accepted this. The drains and the person's position never go there.
 - The platform table in `AGENTS.md`: service worker and location need HTTPS; on an iPhone the installed app has its own storage.
 
@@ -108,7 +108,7 @@ Looked up on 1 December 2026; the sources are named so the builder can read them
 
 ### What 3b needs from 3a
 
-1. **`requiredConfirmation` answers `none` for `drain.view` and `transect.view`.** On `main`, `drain.view` needs `confirmed`, and the transects plan says the same for `transect.view`. The change holds in the portal too: an unconfirmed admin reads the drains and transects pages; importing, downloading, the street network, and making or changing a transect keep their windows. _(That those keep their window is the author's reading; the maintainer spoke only of viewing.)_ 3b's first pull request makes the change for whichever of the two is still `confirmed` by then, turns the tests that pin `passkey_required` on the read endpoints for `platformAdminUnconfirmed` and `organizationAdminUnconfirmed` into 200, and writes the two exceptions into `AGENTS.md` ("Admin power needs the confirmation"). The coordinator has this as a hand-off (`Orchestration/.context/drain-app-3b-to-3a-handoff.md`), so the transects build may already have done it.
+1. **`requiredConfirmation` answers `none` for `drain.view` and `transect.view`.** On `main` both need `confirmed` (pull requests 63 and 65). The change holds in the portal too: an unconfirmed admin reads the drains and transects pages; importing, downloading, the street network, and making or changing a transect keep their windows. _(That those keep their window is the author's reading; the maintainer spoke only of viewing.)_ 3b's first pull request makes the change, turns the tests that pin `passkey_required` on the read endpoints for `platformAdminUnconfirmed` and `organizationAdminUnconfirmed` into 200, and writes the two exceptions into `AGENTS.md` ("Admin power needs the confirmation"). The coordinator has this as a hand-off (`Orchestration/.context/drain-app-3b-to-3a-handoff.md`).
 2. **`transects-changed` for every change that alters what the app shows:** a transect made, its line, name, drains or working group changed, switched on or off. 3a's design sends it "after a transect is made or changed"; 3b relies on switching and moving being included.
 3. **`GET /api/map` does not decide `admin.listAdministered` first.** `AGENTS.md` asks that of every list whose scope grows through admin roles, and this one grows for an organization admin. It is the deliberate exception that follows from "no passkey for viewing", and `AGENTS.md` names it beside the two above.
 4. **`MapView` gets options for the phone** (see "The map on a phone"). The portal's pages keep today's behavior.
@@ -267,8 +267,6 @@ As `AGENTS.md` asks, and in particular:
 - By hand, on a real iPhone (Safari and installed) and a real Android phone, before v1: the location prompt, a refusal and asking again, the gestures with one hand. The outcome goes into `AGENTS.md`, "Platform constraints".
 
 ## Order of work
-
-After the transects exist on the server (3a's plan `2026-12-01-transects-api.md`).
 
 1. **The server:** the confirmation change with its tests and `AGENTS.md`; `GET /api/map` with contract, database function, tests and the generated client.
 2. **The app:** the `MapView` options; the Kaart screen with the sheets, address and empty states; the position hook and button; live updates; stories, Playwright; `AGENTS.md` ("Current state", a section on the app's map).
