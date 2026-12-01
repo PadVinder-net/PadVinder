@@ -28,3 +28,28 @@ export type { MapLegendProps } from "./components/map/map-legend";
 export { resolveStyleUrls } from "./components/map/resolve-style-urls";
 export { MAP_MAX_FIT_ZOOM, MapView } from "./components/map/map-view";
 export type { MapViewProps } from "./components/map/map-view";
+export {
+  drainFeatures,
+  importChangeFeatures,
+  importMoveFeatures,
+  mapBounds,
+  transectFeatures,
+} from "./components/map/features";
+export type {
+  DrainFeatureProperties,
+  ImportMoveFeatureProperties,
+  TransectFeatureProperties,
+} from "./components/map/features";
+export { MAP_IMAGE_COLORS, MAP_IMAGE_IDS, dashedRingImage } from "./components/map/dashed-ring";
+export type { DashedRingOptions } from "./components/map/dashed-ring";
+export {
+  MAP_HIT_LAYER_IDS,
+  MAP_LABEL_FONT,
+  MAP_LAYER_IDS,
+  MAP_SOURCE_IDS,
+  drainLayers,
+  importLayers,
+  sortMapLayers,
+  targetFromFeatures,
+  transectLayers,
+} from "./components/map/layers";
