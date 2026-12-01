@@ -184,6 +184,171 @@ export type DrainImportMapResponseInput = {
     changes: Array<DrainImportMapChangeInput>;
 };
 
+export type TransectKindInput = 'drain' | 'regular';
+
+export type PositionInput = [
+    number,
+    number
+];
+
+export type LineStringInput = {
+    type: 'LineString';
+    coordinates: Array<PositionInput>;
+};
+
+export type MultiPointInput = {
+    type: 'MultiPoint';
+    coordinates: Array<PositionInput>;
+};
+
+export type TransectRouteInput = {
+    waypoints: MultiPointInput;
+    line: LineStringInput;
+    drainIds: Array<string>;
+};
+
+export type TransectSummaryInput = {
+    id: string;
+    name: string;
+    kind: TransectKindInput;
+    color: string;
+    active: boolean;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+};
+
+export type TransectListResponseInput = {
+    transects: Array<TransectSummaryInput>;
+    nextCursor: string | null;
+    matchingCount: number;
+};
+
+export type TransectMapItemInput = {
+    id: string;
+    name: string;
+    kind: TransectKindInput;
+    color: string;
+    active: boolean;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+    line: LineStringInput;
+};
+
+export type TransectMapResponseInput = {
+    transects: Array<TransectMapItemInput>;
+};
+
+export type TransectDrainInput = {
+    id: string;
+    municipalId: string;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    position: number | null;
+    alongLine: boolean;
+};
+
+export type TransectInput = {
+    id: string;
+    organizationId: string;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    kind: TransectKindInput;
+    name: string;
+    color: string;
+    active: boolean;
+    lengthM: number;
+    line: LineStringInput;
+    waypoints: MultiPointInput;
+    drains: Array<TransectDrainInput>;
+    alongDrains: Array<TransectDrainInput>;
+    updatedAt: string;
+    mayEdit: boolean;
+};
+
+export type CreateTransectRequestInput = {
+    workingGroupId: string;
+    name: string;
+    kind: 'drain';
+    active?: boolean;
+    route: TransectRouteInput;
+};
+
+export type UpdateTransectRequestInput = {
+    updatedAt: string;
+    name?: string;
+    workingGroupId?: string;
+    active?: boolean;
+    route?: TransectRouteInput;
+};
+
+export type StreetNetworkInput = {
+    type: 'FeatureCollection';
+    features: Array<{
+        type: 'Feature';
+        geometry: LineStringInput;
+        properties: {
+            highway: string;
+            name: string | null;
+        };
+    }>;
+};
+
+export type AppMapDrainTransectInput = {
+    id: string;
+    name: string;
+    color: string;
+    workingGroupName: string;
+    shown: boolean;
+};
+
+export type AppMapDrainInput = {
+    id: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    transects: Array<AppMapDrainTransectInput>;
+};
+
+export type AppMapTransectInput = {
+    id: string;
+    name: string;
+    kind: TransectKindInput;
+    color: string;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+    line: LineStringInput;
+};
+
+export type AppMapOrganizationInput = {
+    id: string;
+    name: string;
+    drains: Array<AppMapDrainInput>;
+    transects: Array<AppMapTransectInput>;
+};
+
+export type AppMapInput = {
+    organizations: Array<AppMapOrganizationInput>;
+};
+
 export type DrainInput = {
     id: string;
     organizationId: string;
@@ -472,127 +637,6 @@ export type UpdateSpeciesRequestInput = {
     active?: boolean;
 };
 
-export type TransectKindInput = 'drain' | 'regular';
-
-export type PositionInput = [
-    number,
-    number
-];
-
-export type LineStringInput = {
-    type: 'LineString';
-    coordinates: Array<PositionInput>;
-};
-
-export type MultiPointInput = {
-    type: 'MultiPoint';
-    coordinates: Array<PositionInput>;
-};
-
-export type TransectRouteInput = {
-    waypoints: MultiPointInput;
-    line: LineStringInput;
-    drainIds: Array<string>;
-};
-
-export type TransectSummaryInput = {
-    id: string;
-    name: string;
-    kind: TransectKindInput;
-    color: string;
-    active: boolean;
-    workingGroup: {
-        id: string;
-        name: string;
-    };
-    drainCount: number;
-    lengthM: number;
-};
-
-export type TransectListResponseInput = {
-    transects: Array<TransectSummaryInput>;
-    nextCursor: string | null;
-    matchingCount: number;
-};
-
-export type TransectMapItemInput = {
-    id: string;
-    name: string;
-    kind: TransectKindInput;
-    color: string;
-    active: boolean;
-    workingGroup: {
-        id: string;
-        name: string;
-    };
-    drainCount: number;
-    lengthM: number;
-    line: LineStringInput;
-};
-
-export type TransectMapResponseInput = {
-    transects: Array<TransectMapItemInput>;
-};
-
-export type TransectDrainInput = {
-    id: string;
-    municipalId: string;
-    street: string | null;
-    houseNumber: string | null;
-    longitude: number;
-    latitude: number;
-    position: number | null;
-    alongLine: boolean;
-};
-
-export type TransectInput = {
-    id: string;
-    organizationId: string;
-    workingGroup: {
-        id: string;
-        name: string;
-    };
-    kind: TransectKindInput;
-    name: string;
-    color: string;
-    active: boolean;
-    lengthM: number;
-    line: LineStringInput;
-    waypoints: MultiPointInput;
-    drains: Array<TransectDrainInput>;
-    alongDrains: Array<TransectDrainInput>;
-    updatedAt: string;
-    mayEdit: boolean;
-};
-
-export type CreateTransectRequestInput = {
-    workingGroupId: string;
-    name: string;
-    kind: 'drain';
-    active?: boolean;
-    route: TransectRouteInput;
-};
-
-export type UpdateTransectRequestInput = {
-    updatedAt: string;
-    name?: string;
-    workingGroupId?: string;
-    active?: boolean;
-    route?: TransectRouteInput;
-};
-
-export type StreetNetworkInput = {
-    type: 'FeatureCollection';
-    features: Array<{
-        type: 'Feature';
-        geometry: LineStringInput;
-        properties: {
-            highway: string;
-            name: string | null;
-        };
-    }>;
-};
-
 export type VersionResponseInput = {
     minimumAppVersion: string;
     commit: string;
@@ -776,6 +820,171 @@ export type DrainImportMapChange = {
 
 export type DrainImportMapResponse = {
     changes: Array<DrainImportMapChange>;
+};
+
+export type TransectKind = 'drain' | 'regular';
+
+export type Position = [
+    number,
+    number
+];
+
+export type LineString = {
+    type: 'LineString';
+    coordinates: Array<Position>;
+};
+
+export type MultiPoint = {
+    type: 'MultiPoint';
+    coordinates: Array<Position>;
+};
+
+export type TransectRoute = {
+    waypoints: MultiPoint;
+    line: LineString;
+    drainIds: Array<string>;
+};
+
+export type TransectSummary = {
+    id: string;
+    name: string;
+    kind: TransectKind;
+    color: string;
+    active: boolean;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+};
+
+export type TransectListResponse = {
+    transects: Array<TransectSummary>;
+    nextCursor: string | null;
+    matchingCount: number;
+};
+
+export type TransectMapItem = {
+    id: string;
+    name: string;
+    kind: TransectKind;
+    color: string;
+    active: boolean;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+    line: LineString;
+};
+
+export type TransectMapResponse = {
+    transects: Array<TransectMapItem>;
+};
+
+export type TransectDrain = {
+    id: string;
+    municipalId: string;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    position: number | null;
+    alongLine: boolean;
+};
+
+export type Transect = {
+    id: string;
+    organizationId: string;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    kind: TransectKind;
+    name: string;
+    color: string;
+    active: boolean;
+    lengthM: number;
+    line: LineString;
+    waypoints: MultiPoint;
+    drains: Array<TransectDrain>;
+    alongDrains: Array<TransectDrain>;
+    updatedAt: string;
+    mayEdit: boolean;
+};
+
+export type CreateTransectRequest = {
+    workingGroupId: string;
+    name: string;
+    kind: 'drain';
+    active: boolean;
+    route: TransectRoute;
+};
+
+export type UpdateTransectRequest = {
+    updatedAt: string;
+    name?: string;
+    workingGroupId?: string;
+    active?: boolean;
+    route?: TransectRoute;
+};
+
+export type StreetNetwork = {
+    type: 'FeatureCollection';
+    features: Array<{
+        type: 'Feature';
+        geometry: LineString;
+        properties: {
+            highway: string;
+            name: string | null;
+        };
+    }>;
+};
+
+export type AppMapDrainTransect = {
+    id: string;
+    name: string;
+    color: string;
+    workingGroupName: string;
+    shown: boolean;
+};
+
+export type AppMapDrain = {
+    id: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    transects: Array<AppMapDrainTransect>;
+};
+
+export type AppMapTransect = {
+    id: string;
+    name: string;
+    kind: TransectKind;
+    color: string;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+    line: LineString;
+};
+
+export type AppMapOrganization = {
+    id: string;
+    name: string;
+    drains: Array<AppMapDrain>;
+    transects: Array<AppMapTransect>;
+};
+
+export type AppMap = {
+    organizations: Array<AppMapOrganization>;
 };
 
 export type Drain = {
@@ -1064,127 +1273,6 @@ export type UpdateSpeciesRequest = {
     scientificName?: string;
     needsVerification?: boolean;
     active?: boolean;
-};
-
-export type TransectKind = 'drain' | 'regular';
-
-export type Position = [
-    number,
-    number
-];
-
-export type LineString = {
-    type: 'LineString';
-    coordinates: Array<Position>;
-};
-
-export type MultiPoint = {
-    type: 'MultiPoint';
-    coordinates: Array<Position>;
-};
-
-export type TransectRoute = {
-    waypoints: MultiPoint;
-    line: LineString;
-    drainIds: Array<string>;
-};
-
-export type TransectSummary = {
-    id: string;
-    name: string;
-    kind: TransectKind;
-    color: string;
-    active: boolean;
-    workingGroup: {
-        id: string;
-        name: string;
-    };
-    drainCount: number;
-    lengthM: number;
-};
-
-export type TransectListResponse = {
-    transects: Array<TransectSummary>;
-    nextCursor: string | null;
-    matchingCount: number;
-};
-
-export type TransectMapItem = {
-    id: string;
-    name: string;
-    kind: TransectKind;
-    color: string;
-    active: boolean;
-    workingGroup: {
-        id: string;
-        name: string;
-    };
-    drainCount: number;
-    lengthM: number;
-    line: LineString;
-};
-
-export type TransectMapResponse = {
-    transects: Array<TransectMapItem>;
-};
-
-export type TransectDrain = {
-    id: string;
-    municipalId: string;
-    street: string | null;
-    houseNumber: string | null;
-    longitude: number;
-    latitude: number;
-    position: number | null;
-    alongLine: boolean;
-};
-
-export type Transect = {
-    id: string;
-    organizationId: string;
-    workingGroup: {
-        id: string;
-        name: string;
-    };
-    kind: TransectKind;
-    name: string;
-    color: string;
-    active: boolean;
-    lengthM: number;
-    line: LineString;
-    waypoints: MultiPoint;
-    drains: Array<TransectDrain>;
-    alongDrains: Array<TransectDrain>;
-    updatedAt: string;
-    mayEdit: boolean;
-};
-
-export type CreateTransectRequest = {
-    workingGroupId: string;
-    name: string;
-    kind: 'drain';
-    active: boolean;
-    route: TransectRoute;
-};
-
-export type UpdateTransectRequest = {
-    updatedAt: string;
-    name?: string;
-    workingGroupId?: string;
-    active?: boolean;
-    route?: TransectRoute;
-};
-
-export type StreetNetwork = {
-    type: 'FeatureCollection';
-    features: Array<{
-        type: 'Feature';
-        geometry: LineString;
-        properties: {
-            highway: string;
-            name: string | null;
-        };
-    }>;
 };
 
 export type VersionResponse = {

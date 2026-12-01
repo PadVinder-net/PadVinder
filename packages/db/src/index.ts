@@ -34,6 +34,7 @@ export * from "./street-network/store";
 export * from "./drain-import-jobs";
 export * from "./drain-imports";
 export * from "./drain-import-overview";
+export * from "./app-map";
 export * from "./drains-lock";
 export * from "./order-cursor";
 export * from "./drains";

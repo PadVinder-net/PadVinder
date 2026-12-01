@@ -4,6 +4,7 @@ export * from "./account-deletion";
 export * from "./audit-log";
 export * from "./drain-file";
 export * from "./drain-imports";
+export * from "./app-map";
 export * from "./drains";
 export * from "./email";
 export * from "./errors";
