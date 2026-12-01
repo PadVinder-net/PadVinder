@@ -149,8 +149,8 @@ The Kaart tab, `/map`. The map fills the screen from the top to the tab bar; the
 On the map, over the base map:
 
 - **Top left: the button "Legenda".** A new component of the app's map, not `MapView`'s `legend` option (that one is the portal's always-open box in the bottom right corner). A tap opens a box with one line per route, in its color, with its length ("Esdoornlaan · 1,1 km"), then the line "Andere putten" with the white dot. A tap on a route's line in the box closes the box, fits the map to that route and opens its sheet. The box starts closed, so it never covers the map uninvited; with many routes it scrolls. With more than one organization, the routes are grouped under the organization's name. _(Author's call: 3a's always-open legend in the bottom right corner does not fit a phone with six routes.)_
-- **Right side, from the top:** the compass button (only while the map is turned), zoom in and zoom out, and at the bottom "Mijn locatie". All four are round or square buttons of at least 44 by 44 CSS pixels. _(Author's call to keep the zoom buttons: one-finger zoom exists, but a button is what an older volunteer with cold fingers finds.)_
-- **Bottom:** the attribution, as on every map. When a sheet is open, "Mijn locatie" and the attribution sit above it.
+- **Bottom right:** "Mijn locatie", and above it the compass button (only while the map is turned). Both are round buttons of at least 44 by 44 CSS pixels. There are no zoom buttons: people zoom with two fingers, or with one (see "The map on a phone"). (The maintainer, 1 December 2026: no plus and minus buttons, the compass above "Mijn locatie".)
+- **Bottom:** the attribution, as on every map. When a sheet is open, "Mijn locatie", the compass and the attribution sit above it.
 
 **Drains.** A drain on one of the person's routes is a filled circle in that route's color with a white edge. A drain on two of their routes takes the color of the first by name. Every other drain is white with a dark ring: the app does not tell "on another group's route" from "on no route" (the maintainer, 1 December 2026: other groups' routes are not shown, their drains are). The orange ring for "ver van een straat" is not used in the app.
 
@@ -207,7 +207,7 @@ The sheets are components in `packages/ui` with stories.
 - **Tilt stays off** (`touchPitch`, `maxPitch: 0`), as today.
 - **One-finger zoom** is MapLibre's default (double-tap, hold the second tap and drag), the gesture Google Maps has; it stays. Double-tap zooms in, a two-finger tap zooms out. `cooperativeGestures` stays off: it would ask for two fingers to move the map.
 - **A larger tap area.** A tap looks for drains and routes in a box of 44 by 44 CSS pixels around the finger (`queryRenderedFeatures` with a box). The nearest drain wins; a route is chosen only when no drain is in the box. No hover on a phone.
-- **Larger zoom buttons**, 44 pixels.
+- **No zoom buttons** (`NavigationControl` without `showZoom`), and the compass placed above "Mijn locatie" in the bottom right corner instead of MapLibre's top right.
 
 ### Mijn locatie
 
@@ -251,7 +251,7 @@ Slice 4 adds, on these screens: check status on drains and routes, "Controleer" 
 
 ### Dutch texts
 
-All in this document: "Legenda", "Andere putten", "Mijn locatie", "Zoom in", "Zoom uit", "Draai de kaart terug naar het noorden", "Sluit", "Put {putnummer}", "Type: {type}", "Puttenroute · {werkgroep}", "{n} putten · {lengte}", the two location messages, the first-tap sheet with its two buttons, and the four texts of "Nothing to show". No new glossary terms.
+All in this document: "Legenda", "Andere putten", "Mijn locatie", "Draai de kaart terug naar het noorden", "Sluit", "Put {putnummer}", "Type: {type}", "Puttenroute · {werkgroep}", "{n} putten · {lengte}", the two location messages, the first-tap sheet with its two buttons, and the four texts of "Nothing to show". No new glossary terms.
 
 ### Tests
 
