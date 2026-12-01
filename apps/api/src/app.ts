@@ -37,8 +37,10 @@ import { problemReportRoutes } from "./routes/problem-reports";
 import { drainImportRoutes } from "./routes/drain-imports";
 import { drainRoutes } from "./routes/drains";
 import { speciesRoutes } from "./routes/species";
+import { streetNetworkRoutes } from "./routes/street-network";
 import { sentryTunnelRoutes } from "./routes/sentry-tunnel";
 import { systemRoutes } from "./routes/system";
+import { transectRoutes } from "./routes/transects";
 import { userRoutes } from "./routes/users";
 import { workingGroupRoutes } from "./routes/working-groups";
 import { versionRoutes } from "./routes/version";
@@ -156,6 +158,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         db: deps.db,
         queueDrainImport: deps.queueDrainImport,
       });
+      await api.register(transectRoutes, { db: deps.db });
+      await api.register(streetNetworkRoutes, { db: deps.db });
       await api.register(auditLogRoutes, { db: deps.db });
       await api.register(systemRoutes, { db: deps.db });
       await api.register(membershipRequestRoutes, {

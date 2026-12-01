@@ -73,6 +73,7 @@ function row(id: string, change: DrainImportRow["change"]): DrainImportRow {
     street: "Esdoornlaan",
     houseNumber: null,
     farFromStreet: false,
+    noLongerAlong: [],
   };
 }
 const rows = [row("r1", "new"), row("r2", "new"), row("r3", "changed"), row("r4", "unchanged")];

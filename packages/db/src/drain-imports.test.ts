@@ -3,7 +3,7 @@ import { count, eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
-import { createOrganization } from "./admin";
+import { createOrganization, createWorkingGroup } from "./admin";
 import type { DrainImportJob } from "./drain-import-jobs";
 import { buildDrainImportOverview, failDrainImport } from "./drain-import-overview";
 import {
@@ -21,6 +21,8 @@ import { listDrainImportRows } from "./drain-import-rows";
 import { drainsStamp, organizationExists } from "./drains-lock";
 import { auditLogEntries, drainImportRows, drainImports, drainRevisions, drains } from "./schema";
 import { importTestDrains } from "./drains-testing";
+import { createTransect } from "./transects";
+import { buildTestLine } from "./transects-testing";
 
 let t: TestDatabase | undefined;
 let base: { organizationId: string; createdBy: string; fileName: string };
@@ -274,8 +276,8 @@ test("the file name is the base name, on one line, at most 200 characters", asyn
   expect(multi.drainImport.fileName).toBe("b c.geojson");
 });
 
-test("drainsStamp is 0: for none and organizationExists tells", async () => {
-  expect(await drainsStamp(t!.db, base.organizationId)).toBe("0:");
+test("drainsStamp is 0:|0: for none and organizationExists tells", async () => {
+  expect(await drainsStamp(t!.db, base.organizationId)).toBe("0:|0:");
   expect(await organizationExists(t!.db, base.organizationId)).toBe(true);
   expect(await organizationExists(t!.db, "0198f9c0-0000-7000-8000-000000000000")).toBe(false);
 });
@@ -499,6 +501,70 @@ test("two applies at the same moment insert the drains once", async () => {
   expect(results.map((r) => r.outcome).sort()).toEqual(["already_applied", "applied"]);
   expect(await drainsOf(org.organizationId)).toHaveLength(2);
   expect(await auditOf(id)).toHaveLength(1);
+});
+
+test("a transect saved after the overview makes the import outdated, and nothing changes", async () => {
+  const org = await newOrg();
+  await apply(await readyImport(org, [spot("1", 0), spot("2", 10)]));
+  const stored = await drainsOf(org.organizationId);
+  const id2 = stored.find((d) => d.municipalId === "2")!.id;
+  // Drain 2 moves 30 m north: off a line along the drains, so the overview would warn.
+  const north = [...spot("2", 10)] as [string, number, number, string];
+  north[2] += 30 / 111_195;
+  const moved = await readyImport(org, [spot("1", 0), north]);
+  expect((await listDrainImportRows(t!.db, { drainImportId: moved, filter: "all" })).rows).toEqual(
+    expect.arrayContaining([expect.objectContaining({ municipalId: "2", noLongerAlong: [] })]),
+  );
+
+  const group = await createWorkingGroup(
+    t!.db,
+    {
+      organizationId: org.organizationId,
+      name: "Noord",
+      city: "Voorbeeldstad",
+      coordinatorEmail: `apply-c-${orgCounter}@example.test`,
+    },
+    { kind: "system" },
+  );
+  const ends = [
+    { longitude: LON, latitude: 52.1 },
+    { longitude: LON + 10 / 70000, latitude: 52.1 },
+  ];
+  const { transectId } = await createTransect(
+    t!.db,
+    {
+      organizationId: org.organizationId,
+      workingGroupId: group.id,
+      kind: "drain",
+      name: "Langs de putten",
+      active: true,
+      route: {
+        waypoints: { type: "MultiPoint", coordinates: ends.map((p) => [p.longitude, p.latitude]) },
+        line: buildTestLine(ends),
+        drainIds: stored.map((d) => d.id),
+      },
+    },
+    { kind: "system" },
+  );
+
+  jobs.length = 0;
+  expect(await apply(moved)).toMatchObject({
+    outcome: "outdated",
+    drainImport: { status: "preparing" },
+  });
+  expect(jobs).toEqual([{ drainImportId: moved }]);
+  expect((await drainsOf(org.organizationId)).find((d) => d.id === id2)!.location.y).toBe(52.1);
+
+  await buildDrainImportOverview(t!.db, moved, { queueMail: noMail });
+  expect((await listDrainImportRows(t!.db, { drainImportId: moved, filter: "all" })).rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        municipalId: "2",
+        noLongerAlong: [{ transectId, name: "Langs de putten" }],
+      }),
+    ]),
+  );
+  expect(await apply(moved)).toMatchObject({ outcome: "applied" });
 });
 
 test("an import that is not ready cannot be applied; a discarded one is closed", async () => {

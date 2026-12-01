@@ -17,6 +17,7 @@ import {
   organizationAdmins,
   organizations,
   species,
+  transects,
   users,
   workingGroupMemberships,
   workingGroups,
@@ -52,8 +53,8 @@ const emptyPage: AuditLogPage = { entries: [], nextCursor: null };
  * admin row), `platform_admin` for a platform admin who is not, and `former_member` for everyone
  * else. The answer holds no user ID and no email address.
  *
- * At most four queries, whatever the page size: the entries, then the people, the working groups
- * and the species they mention.
+ * At most five queries, whatever the page size: the entries, then the people, the working groups,
+ * the species and the transects they mention.
  */
 export async function listAuditLogEntries(
   db: Db,
@@ -132,6 +133,7 @@ export async function listAuditLogEntries(
   const personIds = new Set<string>();
   const workingGroupIds = new Set<string>();
   const speciesIds = new Set<string>();
+  const transectIds = new Set<string>();
   const organizationIds = new Set<string>();
   for (const row of page) {
     if (row.actorUserId) personIds.add(row.actorUserId);
@@ -140,10 +142,11 @@ export async function listAuditLogEntries(
     const workingGroup = workingGroupOf(row);
     if (workingGroup) workingGroupIds.add(workingGroup);
     if (row.subjectType === "species") speciesIds.add(row.subjectId);
+    if (row.subjectType === "transect") transectIds.add(row.subjectId);
     if (row.organizationId) organizationIds.add(row.organizationId);
   }
 
-  const [people, groups, speciesRows] = await Promise.all([
+  const [people, groups, speciesRows, transectRows] = await Promise.all([
     loadPeople(db, [...personIds], access.isPlatformAdmin ? null : [...organizationIds]),
     workingGroupIds.size === 0
       ? []
@@ -161,10 +164,21 @@ export async function listAuditLogEntries(
           .select({ id: species.id, dutchName: species.dutchName })
           .from(species)
           .where(inArray(species.id, [...speciesIds])),
+    transectIds.size === 0
+      ? []
+      : db
+          .select({
+            id: transects.id,
+            name: transects.name,
+            organizationId: transects.organizationId,
+          })
+          .from(transects)
+          .where(inArray(transects.id, [...transectIds])),
   ]);
   const peopleById = new Map(people.map((person) => [person.id, person]));
   const groupsById = new Map(groups.map((group) => [group.id, group]));
   const speciesById = new Map(speciesRows.map((row) => [row.id, row]));
+  const transectsById = new Map(transectRows.map((row) => [row.id, row]));
 
   const describe = (userId: string, organizationId: string | null): AuditLogPerson => {
     const person = peopleById.get(userId);
@@ -184,6 +198,7 @@ export async function listAuditLogEntries(
     const groupId = workingGroupOf(row);
     const group = groupId ? groupsById.get(groupId) : undefined;
     const kind = row.subjectType === "species" ? speciesById.get(row.subjectId) : undefined;
+    const line = row.subjectType === "transect" ? transectsById.get(row.subjectId) : undefined;
     return {
       id: row.id,
       occurredAt: row.occurredAt.toISOString(),
@@ -202,6 +217,10 @@ export async function listAuditLogEntries(
           ? { id: group.id, name: group.name }
           : null,
       species: kind ? { id: kind.id, dutchName: kind.dutchName } : null,
+      transect:
+        line && (access.isPlatformAdmin || line.organizationId === row.organizationId)
+          ? { id: line.id, name: line.name }
+          : null,
       details: row.details,
     };
   });

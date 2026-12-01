@@ -13,6 +13,7 @@ import type { AuditActor } from "./audit-log";
 import type { Db } from "./client";
 import { createMembershipRequest } from "./membership-requests";
 import { seedDrains } from "./seed-drains";
+import { seedTransects } from "./seed-transects";
 import { organizations, users, workingGroupMemberships } from "./schema";
 import { updateUserProfile } from "./users";
 
@@ -179,6 +180,7 @@ export async function seed(db: Db): Promise<void> {
 
   const bram = await ensureAccount(db, "beheerder@example.test", "Bram Beheer");
   await seedDrains(db, { organizationId: voorbeeldstad, createdBy: bram });
+  await seedTransects(db, { organizationId: voorbeeldstad });
 
   const admin = await grantPlatformAdmin(db, { email: "hoofdbeheerder@example.test" }, system);
   await setName(db, admin.userId, "Hanna Hoofd");

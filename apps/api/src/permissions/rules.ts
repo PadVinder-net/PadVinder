@@ -39,6 +39,14 @@ export type Permission =
   | { action: "drain.import"; target: OrganizationTarget; apply: boolean }
   | { action: "drain.download"; target: OrganizationTarget }
   | { action: "streetNetwork.view"; target: OrganizationTarget }
+  | { action: "transect.view"; target: OrganizationTarget }
+  | { action: "transect.create"; target: WorkingGroupTarget }
+  | {
+      action: "transect.update";
+      target: WorkingGroupTarget;
+      /** The working group the transect moves to, in the same organization. */
+      moveTo?: WorkingGroupTarget;
+    }
   | {
       action: "organization.resetAdminPasskeys";
       target: OrganizationTarget;
@@ -87,6 +95,9 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
     case "drain.view":
     case "drain.download":
     case "streetNetwork.view":
+    case "transect.view":
+    case "transect.create":
+    case "transect.update":
       return "confirmed";
     case "passkeys.listOwn":
     case "system.viewDatabaseDetails":
@@ -231,6 +242,23 @@ function decideByRoles(actor: Actor, permission: Permission): Exclude<Decision, 
           throw new Error(`No rule for ${JSON.stringify(unreachable)}`);
         }
       }
+    }
+    case "transect.view":
+      return memberRelationTo(actor, permission.target) === "outsider" ? "hidden" : "allowed";
+    case "transect.create":
+    case "transect.update": {
+      const organization = memberRelationTo(actor, {
+        organizationId: permission.target.organizationId,
+      });
+      if (organization === "outsider") return "hidden";
+      if (organization === "platformAdmin" || organization === "organizationAdmin") {
+        return "allowed";
+      }
+      const moveTo = permission.action === "transect.update" ? permission.moveTo : undefined;
+      return relationTo(actor, permission.target) === "coordinator" &&
+        (!moveTo || relationTo(actor, moveTo) === "coordinator")
+        ? "allowed"
+        : "forbidden";
     }
     default:
       break;

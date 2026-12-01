@@ -85,3 +85,14 @@ export async function notifyDrainsChanged(
 ): Promise<void> {
   await notify(tx, liveEventsChannel, { type: "drains-changed", organizationId });
 }
+
+/**
+ * Tells the apps of the organization that its transects changed (made, changed, switched on or
+ * off). Call it in the transaction that makes the change, and only when something changed.
+ */
+export async function notifyTransectsChanged(
+  tx: DbTransaction,
+  organizationId: string,
+): Promise<void> {
+  await notify(tx, liveEventsChannel, { type: "transects-changed", organizationId });
+}

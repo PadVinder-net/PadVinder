@@ -15,7 +15,8 @@ export type AuditSubject = {
     | "membership"
     | "membership_request"
     | "species"
-    | "drain_import";
+    | "drain_import"
+    | "transect";
   id: string;
 };
 
@@ -40,7 +41,7 @@ const PERSONAL_KEY_PARTS = ["name", "mail", "phone"];
 /**
  * Exact keys that are allowed although they contain "name": they hold the name of a thing, never of
  * a person (`species.created`, `species.updated`, `organization.updated` and
- * `working_group.updated`). Add a key here only for the name of a thing (a species, an
+ * `working_group.updated`, `transect.created` and `transect.updated`). Add a key here only for the name of a thing (a species, an
  * organization, a working group), never for a person. Their values still get the "@" check.
  */
 export const THING_NAME_AUDIT_KEYS: readonly string[] = [
@@ -54,6 +55,9 @@ export const THING_NAME_AUDIT_KEYS: readonly string[] = [
   "organizationNameTo",
   "workingGroupNameFrom",
   "workingGroupNameTo",
+  "transectName",
+  "transectNameFrom",
+  "transectNameTo",
 ];
 
 function assertNoPersonalData(details: AuditDetails): void {

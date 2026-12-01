@@ -15,7 +15,21 @@ export type DrainRecord = {
   distanceToStreetM: number | null;
   farFromStreet: boolean;
   createdAt: Date;
+  transects: { id: string; name: string; color: string }[];
 };
+
+/** The active transects a drain is on, by name then ID, as JSON. */
+const activeTransectsOfDrain = sql<{ id: string; name: string; color: string }[]>`(
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color)
+      order by t.name collate "nl-NL-x-icu", t.id
+    ),
+    '[]'::jsonb
+  )
+  from transect_drains td join transects t on t.id = td.transect_id
+  where td.drain_id = drains.id and t.active
+)`;
 
 const columns = {
   id: drains.id,
@@ -28,9 +42,12 @@ const columns = {
   distanceToStreetM: drains.distanceToStreetM,
   farFromStreet: drains.farFromStreet,
   createdAt: drains.createdAt,
+  transects: activeTransectsOfDrain.as("transects"),
 };
 
-function toRecord(row: Pick<typeof drains.$inferSelect, keyof typeof columns>): DrainRecord {
+function toRecord(
+  row: Omit<DrainRecord, "location"> & { location: { x: number; y: number } },
+): DrainRecord {
   const { location, ...rest } = row;
   return { ...rest, location: { longitude: location.x, latitude: location.y } };
 }
@@ -47,6 +64,12 @@ function matching(input: {
     conditions.push(
       sql`(${drains.municipalId} ilike ${pattern} or ${drains.street} ilike ${pattern})`,
     );
+  }
+  if (input.filter === "notInTransect") {
+    conditions.push(sql`not exists (
+      select 1 from transect_drains td join transects t on t.id = td.transect_id
+      where td.drain_id = drains.id and t.active
+    )`);
   }
   if (input.filter === "farFromStreet") conditions.push(eq(drains.farFromStreet, true));
   return and(...conditions) as SQL;
@@ -103,14 +126,28 @@ export async function listDrainMapPoints(
   db: Db,
   input: { organizationId: string; search?: string; filter: DrainListFilter },
 ): Promise<
-  { id: string; municipalId: string; longitude: number; latitude: number; farFromStreet: boolean }[]
+  {
+    id: string;
+    municipalId: string;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    farFromStreet: boolean;
+    transectColor: string | null;
+  }[]
 > {
   const rows = await db
     .select({
       id: drains.id,
       municipalId: drains.municipalId,
+      street: drains.street,
+      houseNumber: drains.houseNumber,
       location: drains.location,
       farFromStreet: drains.farFromStreet,
+      transectColor: sql<string | null>`(${activeTransectsOfDrain}) -> 0 ->> 'color'`.as(
+        "transect_color",
+      ),
     })
     .from(drains)
     .where(matching(input))
@@ -118,9 +155,12 @@ export async function listDrainMapPoints(
   return rows.map((r) => ({
     id: r.id,
     municipalId: r.municipalId,
+    street: r.street,
+    houseNumber: r.houseNumber,
     longitude: r.location.x,
     latitude: r.location.y,
     farFromStreet: r.farFromStreet,
+    transectColor: r.transectColor,
   }));
 }
 
@@ -157,15 +197,16 @@ export async function listDrainsForDownload(
       originalX: drains.originalX,
       originalY: drains.originalY,
       originalSrid: drains.originalSrid,
+      transects: activeTransectsOfDrain.as("transects"),
     })
     .from(drains)
     .where(eq(drains.organizationId, organizationId))
     .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
-  return rows.map(({ location, ...rest }) => ({
+  return rows.map(({ location, transects, ...rest }) => ({
     ...rest,
     longitude: location.x,
     latitude: location.y,
-    transectNames: [],
+    transectNames: transects.map((x) => x.name),
   }));
 }
 

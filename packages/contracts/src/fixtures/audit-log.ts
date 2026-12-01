@@ -5,6 +5,7 @@ const organization = {
   name: "Paddentrek Voorbeeldstad",
 };
 const workingGroup = { id: "0192f3c0-0000-7000-8000-0000000000b1", name: "Noord" };
+const transect = { id: "0192f3c0-0000-7000-8000-0000000000c1", name: "Rondje Noord" };
 const species = { id: "01a204b4-08c6-7dc0-ae95-8072a93f1667", dutchName: "gewone pad" };
 
 const system: AuditLogPerson = { kind: "system" };
@@ -18,9 +19,9 @@ const platformAdmin: AuditLogPerson = { kind: "platform_admin" };
 
 type Entry = Omit<
   AuditLogEntry,
-  "id" | "occurredAt" | "organization" | "workingGroup" | "species"
+  "id" | "occurredAt" | "organization" | "workingGroup" | "species" | "transect"
 > &
-  Partial<Pick<AuditLogEntry, "organization" | "workingGroup" | "species">>;
+  Partial<Pick<AuditLogEntry, "organization" | "workingGroup" | "species" | "transect">>;
 
 /** Oldest first here; the fixture below reverses it, so the newest comes first, as on a page. */
 const entries: Entry[] = [
@@ -163,6 +164,42 @@ const entries: Entry[] = [
     organization,
     details: { newCount: 18, changedCount: 3 },
   },
+  {
+    action: "transect.created",
+    actor: coordinator,
+    person: null,
+    organization,
+    workingGroup,
+    transect,
+    details: {},
+  },
+  {
+    action: "transect.updated",
+    actor: coordinator,
+    person: null,
+    organization,
+    workingGroup,
+    transect,
+    details: { transectNameFrom: "Rondje", transectNameTo: "Rondje Noord", routeChanged: true },
+  },
+  {
+    action: "transect.deactivated",
+    actor: coordinator,
+    person: null,
+    organization,
+    workingGroup,
+    transect,
+    details: {},
+  },
+  {
+    action: "transect.activated",
+    actor: coordinator,
+    person: null,
+    organization,
+    workingGroup,
+    transect,
+    details: {},
+  },
   // An action a newer API writes, which this portal does not know.
   { action: "safety_test.published", actor: admin, person: null, details: { version: 2 } },
 ];
@@ -179,6 +216,7 @@ export const auditLogFixture: AuditLogEntry[] = entries
     organization: null,
     workingGroup: null,
     species: null,
+    transect: null,
     ...entry,
   }))
   .reverse();

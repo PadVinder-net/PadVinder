@@ -534,3 +534,31 @@ Author's calls, in the spirit of the design:
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+### 1 December 2026, while building
+
+- Task 1 ran `pnpm api:generate` (fields added to existing schemas). `transectNameSchema` trims but does not collapse inner spaces (the shape of `workingGroupNameSchema`); `normalizeName` in `createTransect` and `updateTransect` collapses them.
+- Task 4: the test's Esdoornlaan length is 274.5 m, not 273.9 m (PostGIS on the spheroid; the plan's number was a sphere estimate). `computeStreetRuns` skips zero-length edges, takes 4 nearest candidates, keeps those within 1 m on `geography` and prefers the segment along the whole edge (review hardening; an editor that joins legs doubles coordinates at waypoints).
+- Task 5: `listTransects`'s `pageSize` is optional (default `TRANSECTS_PAGE_SIZE`), like `listDrains`; `isUniqueViolation` is exported from `packages/db/src/admin.ts`; the lock order is the transect row, `lockOrganizationTransects`, `lockOrganizationDrains`.
+- Task 6: the import row reads are in `packages/db/src/drain-import-rows.ts` (3a's deviation), so `noLongerAlong` is read there.
+- Task 8: the taken-name test sends the other group's name in capitals to that same group, because `transects_name_key` is unique per working group, not per organization. The raw-JSON test checks each cast person's name and "@" instead of "Cast ", because a transect's JSON holds its working group's name ("Cast Werkgroep"); the drain CSV test still checks "Cast ". `createCastTransects` finds the cast drains by municipal ID (T-1, T-2, T-10, F-1) and makes them when missing, because other tests apply other drains to `cast.organization` first; the foreign transect is "Dorpsroute". `mayEdit` is also true for an unconfirmed admin (`confirm`).
+- The Review Focus says "Task 7" for the route tests; they are in Task 8.
+- Task 9: the push and the pull request are the controller's. The seed-transects test makes its own organization and runs `seedDrains`, so it checks the file against PostGIS's `drainsAlongLine`, not a JavaScript distance; `seed-transects.ts` exports `readSeedTransectFile` for that test. The seeded routes have six drains (Rondje Noord) and four (Stationsroute). "### Transects" in AGENTS.md sits after "### Drains in the portal", not directly after 3a's "### Drains", so the two drain sections stay together.
+- Names the transects pages plan builds on: none changed. `seedTransects` lives in `packages/db/src/seed-transects.ts` and, like `seedDrains`, is not exported from `@padvinder/db`.
+
+### 1 December 2026, final review
+
+- `drainsStamp` now also covers the organization's transects (the count of their `transect_drains` rows and their newest `updated_at`), because a transect saved between the overview and the apply would otherwise let an import apply with stale `noLongerAlong` warnings; such an import is now `import_outdated` and queued again. The overview reads the stamp before its comparison. A stamp stored before this change never matches, so such a `ready` import is made again once.
+- `computeStreetRuns` takes the 8 nearest candidate segments, not 4, so at a junction of five or more segments the segment along the edge stays a candidate.
+- Exported beyond "What later plans use": `TransectInput` and `lockOrganizationTransects` (`packages/db/src/transects.ts`), `lineCheck` (`packages/db/src/transect-route.ts`), the testing helpers `routeThrough` and `northOf` (`apps/api/src/testing/transects.ts`), the types `Position`, `LineString` and `MultiPoint` (`packages/contracts/src/transects.ts`), and the optional issue `code` on `drain_not_along_line`.
+- 1 December 2026, review by the maintainer: the four limits are a tenth of the plan's: `MAX_TRANSECT_LENGTH_M` 5 000 (5 km), `MAX_TRANSECT_WAYPOINTS` 50, `MAX_TRANSECT_LINE_COORDINATES` 1 000, `MAX_TRANSECT_DRAINS` 200. Plan 4b's editor must stay under them (a densified line of 5 km at one coordinate per 10 m is about 500 coordinates plus the streets' own).
+- Known and left for later: a straight leg whose midpoint is within 1 m of a crossing street takes that street's name; `GET /api/street-network` has no cap on its answer (measure with a real drain set); a stale save with a route that is now invalid answers 400 before 409; `transects_line_idx` is not used by a query yet; no client handler for `transects-changed` yet (plan 4b); the import stamp reads `max(updated_at)`, which is the start of a transaction, so two transect saves at the same moment around an overview can leave the stamp unmoved (the drains half had the same gap).
+- `e2e/portal-audit-log-and-accounts.spec.ts` expects "Trajecten" in an organization admin's Actie filter, and the two audit log table screenshots were remade: the audit log fixture gained the four transect entries.
+
+### 1 December 2026, rebased on `main` after #62, #63 and #64 were merged
+
+- The branch's own commits were rebased onto `main` (#64 is 495f22c). The migration `transects` was made again with `pnpm db:generate`, so it comes after #63's `drains_and_street_network` (`20261201202418_transects`); its SQL is the same.
+- #63 made `drain_import_rows.type_changed`, `moved_m` and `far_from_street` generated columns. `resetRows` in `packages/db/src/drain-import-overview.ts` therefore clears only `no_longer_along` besides #63's own columns; `findTransectsLeft` still reads `moved_m`, now the generated one.
+- The transect part of `drainsStamp` sits on #63's final `packages/db/src/drains-lock.ts`, unchanged.
+- Nothing of this plan used the queue helpers that moved to `@padvinder/queues`, `startJobQueue`, `error_log_gzip` or the Overpass client's `fetchBox`, so nothing else changed. In `apps/api/src/routes/drain-imports.test.ts` #63's error log test and this plan's `noLongerAlong` test stand side by side.
+- Names the transects pages plan builds on: none changed by the rebase.

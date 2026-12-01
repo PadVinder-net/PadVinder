@@ -6,6 +6,7 @@ import { createCast, expectStatuses, type Cast, type ExpectedStatuses } from "..
 import { multipartBody, readyImport } from "../testing/drains";
 import { createTestApp, type TestApp } from "../testing/login";
 import { stampSession } from "../testing/passkeys";
+import { createCastTransects } from "../testing/transects";
 
 let ctx: TestApp;
 let cast: Cast;
@@ -295,4 +296,26 @@ test("a failed import's error log is stored but never in an answer", async () =>
   // Discarding clears it, like retrying and expiring do.
   expect((await post(`/drain-imports/${id}/discard`, adminHeaders())).statusCode).toBe(200);
   expect(await getDrainImportErrorLog(ctx.t.db, id)).toBeNull();
+});
+
+test("an import row says which transect a moved drain left", async () => {
+  const { transectId } = await createCastTransects(ctx, cast);
+  const name = (await get(`/transects/${transectId}`, adminHeaders())).json().name;
+  // T-1 moves 60 m north, about 30 m from the transect's line; T-2 and T-10 stay.
+  const id = await readyImport(ctx, cast.organization.id, adminHeaders().cookie, [
+    { municipalId: "T-1", longitude: 5.171, latitude: 52.031 + 60 / 111_195 },
+    { municipalId: "T-2", longitude: 5.172, latitude: 52.032 },
+    { municipalId: "T-10", longitude: 5.173, latitude: 52.033 },
+  ]);
+  const response = await get(`/drain-imports/${id}/rows?filter=changed`, adminHeaders());
+  expect(response.statusCode).toBe(200);
+  const { rows } = response.json() as {
+    rows: { municipalId: string; noLongerAlong: { transectId: string; name: string }[] }[];
+  };
+  expect(rows.map((r) => [r.municipalId, r.noLongerAlong])).toEqual([
+    ["T-1", [{ transectId, name }]],
+  ]);
+  const all = (await get(`/drain-imports/${id}/rows?filter=all`, adminHeaders())).json();
+  const t2 = all.rows.find((r: { municipalId: string }) => r.municipalId === "T-2");
+  expect(t2.noLongerAlong).toEqual([]);
 });

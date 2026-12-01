@@ -1,5 +1,6 @@
 import {
   auditLogEntries,
+  createTransect,
   officialSpeciesIds,
   recordAudit,
   workingGroupMemberships,
@@ -9,6 +10,7 @@ import type { AuditLogEntry, AuditLogPage } from "@padvinder/contracts";
 import { count, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { buildTestLine } from "@padvinder/db/testing";
 import { createCast, expectStatuses, type Cast, type ExpectedStatuses } from "../testing/cast";
 import { createTestApp, loginAs, type TestApp } from "../testing/login";
 
@@ -270,4 +272,62 @@ test("an unconfirmed organization admin asking another organization gets 404, th
     `?organizationId=${cast.otherOrganization.id}`,
   );
   expect(coordinator.statusCode).toBe(404);
+});
+
+test("an organization admin reads the transect entries of their organization, not another's", async () => {
+  const make = async (organizationId: string, workingGroupId: string, name: string) => {
+    const { transectId } = await createTransect(
+      ctx.t.db,
+      {
+        organizationId,
+        workingGroupId,
+        kind: "drain",
+        name,
+        active: true,
+        route: {
+          waypoints: {
+            type: "MultiPoint",
+            coordinates: [
+              [5.172, 52.0365],
+              [5.176, 52.0365],
+            ],
+          },
+          line: buildTestLine([
+            { longitude: 5.172, latitude: 52.0365 },
+            { longitude: 5.176, latitude: 52.0365 },
+          ]),
+          drainIds: [],
+        },
+      },
+      { kind: "system" },
+    );
+    return transectId;
+  };
+  const own = await make(
+    cast.organization.id,
+    cast.workingGroup.workingGroupId,
+    "Auditrondje eigen",
+  );
+  await make(cast.otherOrganization.id, cast.foreignGroup.workingGroupId, "Auditrondje vreemd");
+
+  const mine = await page(cast.members.organizationAdmin.headers, "?actionGroup=transect");
+  expect(mine.entries).toHaveLength(1);
+  expect(mine.entries[0]).toMatchObject({
+    action: "transect.created",
+    organization: { id: cast.organization.id },
+    workingGroup: { id: cast.workingGroup.workingGroupId },
+    transect: { id: own, name: "Auditrondje eigen" },
+  });
+
+  const theirs = await page(
+    cast.members.organizationAdminOtherOrganization.headers,
+    "?actionGroup=transect",
+  );
+  expect(theirs.entries.map((entry) => entry.transect?.name)).toEqual(["Auditrondje vreemd"]);
+
+  const all = await page(cast.members.platformAdmin.headers, "?actionGroup=transect");
+  expect(all.entries.map((entry) => entry.transect?.name).sort()).toEqual([
+    "Auditrondje eigen",
+    "Auditrondje vreemd",
+  ]);
 });

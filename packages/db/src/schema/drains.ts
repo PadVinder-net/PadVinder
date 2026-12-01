@@ -162,6 +162,11 @@ export const drainImportRows = pgTable(
       .generatedAlwaysAs(
         sql`(coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > ${sql.raw(String(FAR_FROM_STREET_M))})`,
       ),
+    // Transects the drain is no longer along after this import: `[{ transectId, name }]`.
+    noLongerAlong: jsonb("no_longer_along")
+      .$type<{ transectId: string; name: string }[]>()
+      .notNull()
+      .default([]),
   },
   (table) => [
     check(
