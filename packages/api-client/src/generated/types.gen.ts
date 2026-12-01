@@ -2201,6 +2201,300 @@ export type GetDrainResponses = {
 
 export type GetDrainResponse = GetDrainResponses[keyof GetDrainResponses];
 
+export type CreateDrainImportData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organizationId}/drain-imports';
+};
+
+export type CreateDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    413: ApiError;
+};
+
+export type CreateDrainImportError = CreateDrainImportErrors[keyof CreateDrainImportErrors];
+
+export type CreateDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    201: DrainImport;
+};
+
+export type CreateDrainImportResponse = CreateDrainImportResponses[keyof CreateDrainImportResponses];
+
+export type GetDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}';
+};
+
+export type GetDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetDrainImportError = GetDrainImportErrors[keyof GetDrainImportErrors];
+
+export type GetDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type GetDrainImportResponse = GetDrainImportResponses[keyof GetDrainImportResponses];
+
+export type ListDrainImportRowsData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: {
+        filter?: DrainImportRowFilterInput;
+        cursor?: string;
+    };
+    url: '/api/drain-imports/{drainImportId}/rows';
+};
+
+export type ListDrainImportRowsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainImportRowsError = ListDrainImportRowsErrors[keyof ListDrainImportRowsErrors];
+
+export type ListDrainImportRowsResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImportRowsResponse;
+};
+
+export type ListDrainImportRowsResponse = ListDrainImportRowsResponses[keyof ListDrainImportRowsResponses];
+
+export type ListDrainImportMapData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: {
+        filter?: DrainImportRowFilterInput;
+    };
+    url: '/api/drain-imports/{drainImportId}/map';
+};
+
+export type ListDrainImportMapErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainImportMapError = ListDrainImportMapErrors[keyof ListDrainImportMapErrors];
+
+export type ListDrainImportMapResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImportMapResponse;
+};
+
+export type ListDrainImportMapResponse = ListDrainImportMapResponses[keyof ListDrainImportMapResponses];
+
+export type RetryDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}/retry';
+};
+
+export type RetryDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type RetryDrainImportError = RetryDrainImportErrors[keyof RetryDrainImportErrors];
+
+export type RetryDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type RetryDrainImportResponse = RetryDrainImportResponses[keyof RetryDrainImportResponses];
+
+export type DiscardDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}/discard';
+};
+
+export type DiscardDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type DiscardDrainImportError = DiscardDrainImportErrors[keyof DiscardDrainImportErrors];
+
+export type DiscardDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type DiscardDrainImportResponse = DiscardDrainImportResponses[keyof DiscardDrainImportResponses];
+
+export type ApplyDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}/apply';
+};
+
+export type ApplyDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type ApplyDrainImportError = ApplyDrainImportErrors[keyof ApplyDrainImportErrors];
+
+export type ApplyDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type ApplyDrainImportResponse = ApplyDrainImportResponses[keyof ApplyDrainImportResponses];
+
 export type ListAuditLogEntriesData = {
     body?: never;
     path?: never;
