@@ -539,3 +539,59 @@ test("a second passkey with the same credential_id is refused", async () => {
   await insert();
   await expect(insert()).rejects.toMatchObject({ code: "23505" });
 });
+
+test("the drains migration applies to a database that holds organizations, users and audit entries", async () => {
+  const { old, cleanUp } = await migratedBefore("_natural_order_collation");
+  try {
+    const org = await old.pool.query(
+      "insert into organizations (name) values ('Paddentrek Voorbeeldstad') returning id",
+    );
+    const organizationId = org.rows[0].id;
+    const user = await old.pool.query(
+      "insert into users (name, email, email_verified) values ('Beheerder', 'beheerder@example.test', true) returning id",
+    );
+    const userId = user.rows[0].id;
+    await old.pool.query(
+      "insert into audit_log_entries (actor_kind, actor_user_id, action, subject_type, subject_id, organization_id) values ('user', $1, 'organization.created', 'organization', $2, $2)",
+      [userId, organizationId],
+    );
+
+    await runMigrations(old.url);
+
+    const orgs = await old.pool.query("select name from organizations");
+    expect(orgs.rows).toEqual([{ name: "Paddentrek Voorbeeldstad" }]);
+    const imp = await old.pool.query(
+      "insert into drain_imports (organization_id, created_by, file_name, file_size_bytes, srid, srid_source, row_count) values ($1, $2, 'putten.geojson', 10, 4326, 'file', 3) returning id, status",
+      [organizationId, userId],
+    );
+    expect(imp.rows[0].status).toBe("preparing");
+    for (const [municipalId, distance] of [
+      ["P-1", 10],
+      ["P-2", 20],
+      ["P-3", null],
+    ] as const) {
+      await old.pool.query(
+        "insert into drains (organization_id, municipal_id, location, original_x, original_y, original_srid, distance_to_street_m, created_by_import_id) values ($1, $2, ST_SetSRID(ST_MakePoint(5.1, 52.0), 4326), 5.1, 52.0, 4326, $3, $4)",
+        [organizationId, municipalId, distance, imp.rows[0].id],
+      );
+    }
+    const far = await old.pool.query(
+      "select municipal_id, far_from_street from drains order by municipal_id",
+    );
+    expect(far.rows).toEqual([
+      { municipal_id: "P-1", far_from_street: false },
+      { municipal_id: "P-2", far_from_street: true },
+      { municipal_id: "P-3", far_from_street: true },
+    ]);
+  } finally {
+    await cleanUp();
+  }
+});
+
+test("natural_order sorts drain numbers as people read them", async () => {
+  await runMigrations(t!.url);
+  const { rows } = await t!.pool.query(
+    "select v from unnest(array['P-10','P-2','p-3','100','20']) as v order by v collate natural_order",
+  );
+  expect(rows.map((r: { v: string }) => r.v)).toEqual(["20", "100", "P-2", "p-3", "P-10"]);
+});

@@ -1,0 +1,181 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  customType,
+  doublePrecision,
+  geometry,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { users } from "./auth";
+import { organizations } from "./organizations";
+
+// Drains (glossary: put) are scoped by organization and identified by `municipal_id`, the number
+// the municipality gives them, never by their coordinates. `original_x`, `original_y` and
+// `original_srid` hold what the file said, untouched; `location` is that point converted to WGS84
+// by PostGIS. An import (`drain_imports`) is uploaded, shown as an overview and only then applied;
+// until it is applied nothing changes in `drains`.
+
+const id = () =>
+  uuid("id")
+    .default(sql`uuidv7()`)
+    .primaryKey();
+const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const createdAt = () => timestamptz("created_at").notNull().defaultNow();
+const updatedAt = () => timestamptz("updated_at").notNull().defaultNow();
+const point = (name: string) => geometry(name, { type: "point", mode: "xy", srid: 4326 });
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+export const drainImportStatuses = [
+  "preparing",
+  "streets_ready",
+  "ready",
+  "applied",
+  "failed",
+  "discarded",
+] as const;
+export const drainImportChanges = ["new", "changed", "unchanged", "missing"] as const;
+
+const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+export const drainImports = pgTable(
+  "drain_imports",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    fileName: text("file_name").notNull(),
+    // Null once the import is applied, discarded or expired.
+    fileGzip: bytea("file_gzip"),
+    fileSizeBytes: integer("file_size_bytes").notNull(),
+    srid: integer("srid").notNull(),
+    sridSource: text("srid_source").notNull(),
+    status: text("status").notNull().default("preparing"),
+    rowCount: integer("row_count").notNull(),
+    streetsReadyAt: timestamptz("streets_ready_at"),
+    readyAt: timestamptz("ready_at"),
+    failedAt: timestamptz("failed_at"),
+    appliedAt: timestamptz("applied_at"),
+    appliedBy: uuid("applied_by").references(() => users.id),
+    newCount: integer("new_count"),
+    changedCount: integer("changed_count"),
+    unchangedCount: integer("unchanged_count"),
+    missingCount: integer("missing_count"),
+    farFromStreetCount: integer("far_from_street_count"),
+    overviewDrainsStamp: text("overview_drains_stamp"),
+  },
+  (table) => [
+    check("drain_imports_srid_source_check", sql`${table.sridSource} in ('file', 'form')`),
+    check("drain_imports_status_check", sql`${table.status} in (${inList(drainImportStatuses)})`),
+    index("drain_imports_organization_created_idx").on(table.organizationId, table.createdAt),
+    index("drain_imports_status_idx").on(table.status),
+  ],
+);
+
+export const drains = pgTable(
+  "drains",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    municipalId: text("municipal_id").notNull(),
+    location: point("location").notNull(),
+    originalX: doublePrecision("original_x").notNull(),
+    originalY: doublePrecision("original_y").notNull(),
+    originalSrid: integer("original_srid").notNull(),
+    type: text("type"),
+    street: text("street"),
+    houseNumber: text("house_number"),
+    distanceToStreetM: doublePrecision("distance_to_street_m"),
+    // Above `FAR_FROM_STREET_M` (15 m), or unknown.
+    farFromStreet: boolean("far_from_street")
+      .notNull()
+      .generatedAlwaysAs(sql`distance_to_street_m is null or distance_to_street_m > 15`),
+    createdByImportId: uuid("created_by_import_id")
+      .notNull()
+      .references(() => drainImports.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("drains_municipal_id_key").on(table.organizationId, table.municipalId),
+    index("drains_organization_order_idx").on(
+      table.organizationId,
+      sql`${table.municipalId} collate natural_order`,
+      table.id,
+    ),
+    index("drains_location_idx").using("gist", table.location),
+  ],
+);
+
+export const drainImportRows = pgTable(
+  "drain_import_rows",
+  {
+    id: id(),
+    drainImportId: uuid("drain_import_id")
+      .notNull()
+      .references(() => drainImports.id, { onDelete: "cascade" }),
+    // Null for a missing row (a drain the file no longer has).
+    featureIndex: integer("feature_index"),
+    municipalId: text("municipal_id").notNull(),
+    type: text("type"),
+    originalX: doublePrecision("original_x"),
+    originalY: doublePrecision("original_y"),
+    // The file's point, converted; for a missing row the stored one.
+    location: point("location").notNull(),
+    drainId: uuid("drain_id").references(() => drains.id),
+    change: text("change"),
+    typeChanged: boolean("type_changed").notNull().default(false),
+    movedM: doublePrecision("moved_m"),
+    previousLocation: point("previous_location"),
+    street: text("street"),
+    houseNumber: text("house_number"),
+    distanceToStreetM: doublePrecision("distance_to_street_m"),
+    farFromStreet: boolean("far_from_street").notNull().default(false),
+  },
+  (table) => [
+    check(
+      "drain_import_rows_change_check",
+      sql`${table.change} is null or ${table.change} in (${inList(drainImportChanges)})`,
+    ),
+    uniqueIndex("drain_import_rows_municipal_id_key").on(table.drainImportId, table.municipalId),
+    index("drain_import_rows_order_idx").on(
+      table.drainImportId,
+      sql`${table.municipalId} collate natural_order`,
+      table.id,
+    ),
+  ],
+);
+
+// Corrections keep history: what an import changed on a drain, before and after.
+export const drainRevisions = pgTable(
+  "drain_revisions",
+  {
+    id: id(),
+    drainId: uuid("drain_id")
+      .notNull()
+      .references(() => drains.id),
+    drainImportId: uuid("drain_import_id")
+      .notNull()
+      .references(() => drainImports.id),
+    before: jsonb("before").notNull(),
+    after: jsonb("after").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("drain_revisions_drain_idx").on(table.drainId)],
+);
