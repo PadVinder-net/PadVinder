@@ -5,6 +5,7 @@ import { refetchDrains } from "./drains";
 import { refetchMembershipRequests } from "./membership";
 import { refetchMe } from "./me-query";
 import { subscribeToServerEvents } from "./server-events";
+import { refetchStreetNetwork, refetchTransects } from "./transects";
 
 /**
  * Keeps me and the membership requests up to date from the event stream. Mount it once while
@@ -15,7 +16,9 @@ import { subscribeToServerEvents } from "./server-events";
  * - `membership-requests-changed` refetches the requests of that working group.
  * - Both also refetch the administration lists (managed working groups, organizations, member
  *   counts), which the portal pages show.
- * - `drains-changed` refetches the drains of that organization.
+ * - `drains-changed` refetches the drains, the transects and the street network of that organization.
+ * - `transects-changed` refetches the transects and the drains of that organization (a drain's
+ *   transects are part of it).
  * - Every (re)open refetches all of them, because events sent while the connection was down are lost.
  * - When the server refuses the stream (a 401 after logging out elsewhere, a proxy's 502 during a
  *   deploy), me is refetched: if it is `null`, the gate shows the login screen and unmounts this
@@ -35,6 +38,7 @@ export function useAccessLiveUpdates(): void {
           refetchMembershipRequests(queryClient);
           void refetchAdministration(queryClient);
           void refetchDrains(queryClient);
+          void refetchTransects(queryClient);
         },
         onClosed: () => void refetchMe(queryClient),
         events: {
@@ -46,7 +50,15 @@ export function useAccessLiveUpdates(): void {
             refetchMembershipRequests(queryClient, event.workingGroupId);
             void refetchAdministration(queryClient);
           },
-          "drains-changed": (event) => void refetchDrains(queryClient, event.organizationId),
+          "drains-changed": (event) => {
+            void refetchDrains(queryClient, event.organizationId);
+            void refetchTransects(queryClient, event.organizationId);
+            void refetchStreetNetwork(queryClient, event.organizationId);
+          },
+          "transects-changed": (event) => {
+            void refetchTransects(queryClient, event.organizationId);
+            void refetchDrains(queryClient, event.organizationId);
+          },
         },
       }),
     [queryClient],

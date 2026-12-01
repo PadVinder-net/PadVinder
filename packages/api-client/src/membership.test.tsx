@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   applicantMeFixture,
+  coordinatorMeFixture,
   meFixture,
   pendingRequestFixture,
   requestsForReviewFixture,
@@ -17,6 +18,7 @@ import {
   listMembersQueryKey,
   listMembershipRequestsQueryKey,
   listWorkingGroupsQueryKey,
+  mayCreateTransect,
   mayOpenMembers,
   mayRemoveMember,
   memberListWorkingGroups,
@@ -429,5 +431,29 @@ describe("the confirmation of admin power", () => {
     expect(relationToWorkingGroup(volunteerAdmin, noord, { now })).toBe("volunteer");
     expect(mayRemoveMember(coordinatorAdmin, noord, true, { now })).toBe(false);
     expect(mayRemoveMember(coordinatorAdmin, noord, true)).toBe(true);
+  });
+});
+
+describe("mayCreateTransect", () => {
+  const home = meFixture.memberships[0]!.workingGroup.organization.id;
+  const other = "0192f3c0-0000-7000-8000-0000000000ff";
+  test("a platform admin, an admin of it and a coordinator in it: yes", () => {
+    expect(
+      mayCreateTransect(
+        { ...meFixture, user: { ...meFixture.user, isPlatformAdmin: true } },
+        other,
+      ),
+    ).toBe(true);
+    expect(
+      mayCreateTransect({ ...meFixture, organizationAdminOf: [{ id: home, name: "x" }] }, home),
+    ).toBe(true);
+    expect(mayCreateTransect(coordinatorMeFixture, home)).toBe(true);
+  });
+  test("a volunteer, and a coordinator or admin elsewhere: no", () => {
+    expect(mayCreateTransect(meFixture, home)).toBe(false);
+    expect(mayCreateTransect(coordinatorMeFixture, other)).toBe(false);
+    expect(
+      mayCreateTransect({ ...meFixture, organizationAdminOf: [{ id: home, name: "x" }] }, other),
+    ).toBe(false);
   });
 });
