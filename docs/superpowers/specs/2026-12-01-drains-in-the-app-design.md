@@ -28,7 +28,7 @@ The maintainer chose "look only" over a screen for walking a route (1 December 2
 - A map that turns with the phone's compass, and a direction wedge on the position dot. Considered and dropped by the maintainer on 1 December 2026: MapLibre has no support for it, an iPhone needs a second permission prompt ("Beweging en richting"), and a phone's compass is unreliable near metal.
 - A dark map. The app has only a light look; a dark look for the whole app, map included, is a follow-up (the maintainer chose a light map only, 1 December 2026).
 - Tilting the map.
-- A list of drains or routes beside the map, and search.
+- A legend, a list of drains or routes beside the map, and search.
 - Toad transects in use. The screens show whatever active transects the server gives; in v1 those are all drain routes.
 - A map for platform admins over all organizations. That is the portal's Putten page.
 - Offline use, and keeping map tiles on the phone.
@@ -148,7 +148,7 @@ The Kaart tab, `/map`. The map fills the screen from the top to the tab bar; the
 
 On the map, over the base map:
 
-- **Top left: the button "Legenda".** A new component of the app's map, not `MapView`'s `legend` option (that one is the portal's always-open box in the bottom right corner). A tap opens a box with one line per route, in its color, with its length ("Esdoornlaan · 1,1 km"), then the line "Andere putten" with the white dot. A tap on a route's line in the box closes the box, fits the map to that route and opens its sheet. The box starts closed, so it never covers the map uninvited; with many routes it scrolls. With more than one organization, the routes are grouped under the organization's name. _(Author's call: 3a's always-open legend in the bottom right corner does not fit a phone with six routes.)_
+- **No legend** (the maintainer, 1 December 2026: too small and fiddly on a phone). `MapView`'s `legend` option is left off. What a color means is found by tapping: the sheet names the route.
 - **Bottom right:** "Mijn locatie", and above it the compass button (only while the map is turned). Both are round buttons of at least 44 by 44 CSS pixels. There are no zoom buttons: people zoom with two fingers, or with one (see "The map on a phone"). (The maintainer, 1 December 2026: no plus and minus buttons, the compass above "Mijn locatie".)
 - **Bottom:** the attribution, as on every map. When a sheet is open, "Mijn locatie", the compass and the attribution sit above it.
 
@@ -246,12 +246,12 @@ Slice 4 adds, on these screens: check status on drains and routes, "Controleer" 
 
 - Check status becomes fields in the answer of `GET /api/map`; the events that change it join the refetch list.
 - The sheets end with free space for one or two large buttons.
-- A route is never told apart by color alone: its name is in the legend, in its sheet and in the drain's sheet. If slice 4 gives the color to check status, nothing here breaks.
+- A route is never told apart by color alone: its name is in its sheet and in the drain's sheet. If slice 4 gives the color to check status, nothing here breaks.
 - The position hook already gives position and accuracy, which a drain check stores.
 
 ### Dutch texts
 
-All in this document: "Legenda", "Andere putten", "Mijn locatie", "Draai de kaart terug naar het noorden", "Sluit", "Put {putnummer}", "Type: {type}", "Puttenroute · {werkgroep}", "{n} putten · {lengte}", the two location messages, the first-tap sheet with its two buttons, and the four texts of "Nothing to show". No new glossary terms.
+All in this document: "Mijn locatie", "Draai de kaart terug naar het noorden", "Sluit", "Put {putnummer}", "Type: {type}", "Puttenroute · {werkgroep}", "{n} putten · {lengte}", the two location messages, the first-tap sheet with its two buttons, and the four texts of "Nothing to show". No new glossary terms.
 
 ### Tests
 
@@ -260,10 +260,10 @@ As `AGENTS.md` asks, and in particular:
 - `GET /api/map`: one `expectStatuses` test over the whole cast (200 for everyone logged in, 401 without a cookie). On the raw JSON: a volunteer gets every drain of their organization and only the routes of their own group; the volunteer of the other group gets the same drains and a different route; a drain on another group's route names it with `shown: false` and the answer holds no line for it; the organization admin gets every route; both unconfirmed admins get the same as confirmed ones; someone of the other organization gets none of this organization's drains; the applicant gets an empty list; an inactive transect and a switched-off working group's membership give nothing; someone in two organizations gets both. The answer holds no name of a person.
 - The confirmation change: the read endpoints of drains and transects answer 200 for both unconfirmed admins; importing, downloading and changing a transect still answer `passkey_required`.
 - The position hook, with a fake `navigator.geolocation`: a position, each of the three errors, asking again after a refusal, the watch cleared on leaving and on `visibilitychange`.
-- Components: the two sheets and the legend box as stories (their visual tests) with component tests for the buttons; the first-tap sheet.
+- Components: the two sheets as stories (their visual tests) with component tests for the buttons; the first-tap sheet.
 - The screen: which text shows for no drains, no routes and a failed load; the address opens and closes a sheet; a sheet closes when its target leaves the answer.
 - `MapView`: the tap box picks the nearest drain and prefers a drain over a route; the compass shows only while the map is turned.
-- Playwright, in the project `chromium` (a Pixel 7), against the tile fixtures of 3a: open Kaart as a volunteer, tap a drain and a route, open the legend; "Mijn locatie" with a granted and a set position (`context.grantPermissions`, `setGeolocation`) and with a refused one; a route made through the API appears without a reload. The seed's drains and routes serve the screen after setup.
+- Playwright, in the project `chromium` (a Pixel 7), against the tile fixtures of 3a: open Kaart as a volunteer, tap a drain and a route; "Mijn locatie" with a granted and a set position (`context.grantPermissions`, `setGeolocation`) and with a refused one; a route made through the API appears without a reload. The seed's drains and routes serve the screen after setup.
 - By hand, on a real iPhone (Safari and installed) and a real Android phone, before v1: the location prompt, a refusal and asking again, the gestures with one hand. The outcome goes into `AGENTS.md`, "Platform constraints".
 
 ## Order of work
@@ -271,7 +271,7 @@ As `AGENTS.md` asks, and in particular:
 After the transects exist on the server (3a's plan `2026-12-01-transects-api.md`).
 
 1. **The server:** the confirmation change with its tests and `AGENTS.md`; `GET /api/map` with contract, database function, tests and the generated client.
-2. **The app:** the `MapView` options; the Kaart screen with the legend, sheets, address and empty states; the position hook and button; live updates; stories, Playwright; `AGENTS.md` ("Current state", a section on the app's map).
+2. **The app:** the `MapView` options; the Kaart screen with the sheets, address and empty states; the position hook and button; live updates; stories, Playwright; `AGENTS.md` ("Current state", a section on the app's map).
 
 Merging to `main` deploys to production as always. The maintainer does not announce the app to volunteers before slice 4, so the Kaart tab reaching production earlier is fine.
 
