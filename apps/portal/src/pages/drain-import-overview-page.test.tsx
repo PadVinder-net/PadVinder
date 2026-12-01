@@ -76,7 +76,12 @@ function row(id: string, change: DrainImportRow["change"]): DrainImportRow {
     noLongerAlong: [],
   };
 }
-const rows = [row("r1", "new"), row("r2", "new"), row("r3", "changed"), row("r4", "unchanged")];
+const rows = [
+  row("r1", "new"),
+  row("r2", "new"),
+  { ...row("r3", "changed"), noLongerAlong: [{ transectId: "t1", name: "Rondje Noord" }] },
+  row("r4", "unchanged"),
+];
 
 /**
  * A fake import API. `states` are the answers of `GET /api/drain-imports/{id}` in order (the last
@@ -372,4 +377,11 @@ test("Annuleer import discards and returns to the drains with a toast", async ()
   expect(router.state.location.search).toBe(`?organization=${org}`);
   expect(post(requests, "discard")).toHaveLength(1);
   expect(await screen.findByText("De import is geannuleerd.")).toBeVisible();
+});
+
+test("a moved drain that left a transect says so in the import overview", async () => {
+  fakeApi(adminMe, [ready]);
+  renderPortal("/drains/imports/import-1");
+  const rowElement = await screen.findByRole("row", { name: /P-r3/ });
+  expect(within(rowElement).getByText(/ligt niet meer langs traject Rondje Noord/)).toBeVisible();
 });

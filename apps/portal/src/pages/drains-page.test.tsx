@@ -1,6 +1,12 @@
 import { createQueryClient } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
-import type { Drain, DrainListResponse, DrainMapResponse, MeResponse } from "@padvinder/contracts";
+import type {
+  Drain,
+  DrainListResponse,
+  DrainMapResponse,
+  MeResponse,
+  TransectMapResponse,
+} from "@padvinder/contracts";
 import {
   coordinatorMeFixture,
   organizationsFixture,
@@ -67,6 +73,34 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
   mockFetch({ "/api/me": me, "/api/organizations": { organizations: organizationsFixture } });
   const urls: URL[] = [];
   const all = [d1, d2, d3];
+  answerRequests(
+    (url) => /^\/api\/organizations\/[^/]+\/transects\/map$/.test(url.pathname),
+    (url) => {
+      urls.push(url);
+      const body: TransectMapResponse = {
+        transects: [
+          {
+            id: "t1",
+            name: "Rondje Noord",
+            kind: "drain",
+            color: "#1f77b4",
+            active: true,
+            workingGroup: { id: "g1", name: "Noord" },
+            drainCount: 8,
+            lengthM: 1100,
+            line: {
+              type: "LineString",
+              coordinates: [
+                [5.17, 52.03],
+                [5.18, 52.03],
+              ],
+            },
+          },
+        ],
+      };
+      return Response.json(body);
+    },
+  );
   answerRequests(
     (url) => /^\/api\/(organizations\/[^/]+\/drains(\/map)?|drains\/[^/]+)$/.test(url.pathname),
     (url) => {
@@ -392,4 +426,45 @@ test("a failed first load shows the load error", async () => {
     new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } }),
   );
   expect(await screen.findByRole("button", { name: "Probeer opnieuw" })).toBeInTheDocument();
+});
+
+test("Niet in een traject filters through the server", async () => {
+  const urls = fakeApi(coordinatorMeFixture);
+  const user = userEvent.setup();
+  renderPortal("/drains");
+  await user.click(await screen.findByRole("radio", { name: "Niet in een traject" }));
+  await waitFor(() =>
+    expect(
+      urls.some(
+        (url) =>
+          url.pathname.endsWith("/drains") && url.searchParams.get("filter") === "notInTransect",
+      ),
+    ).toBe(true),
+  );
+});
+
+test("the map shows the active transects, and the legend names each with its length", async () => {
+  const urls = fakeApi(coordinatorMeFixture);
+  renderPortal("/drains");
+  expect(await screen.findByRole("button", { name: "Traject t1" })).toBeInTheDocument();
+  const legend = screen.getByRole("list", { name: "Legenda" });
+  expect(
+    within(legend)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Rondje Noord · 1,1 km", "niet in een traject", "ver van een straat"]);
+  expect(
+    urls.some(
+      (url) =>
+        url.pathname.endsWith("/transects/map") && url.searchParams.get("status") === "active",
+    ),
+  ).toBe(true);
+});
+
+test("a click on a transect line opens it", async () => {
+  fakeApi(coordinatorMeFixture);
+  const user = userEvent.setup();
+  const { router } = renderPortal("/drains");
+  await user.click(await screen.findByRole("button", { name: "Traject t1" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t1"));
 });

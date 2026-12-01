@@ -37,6 +37,7 @@ export function MapViewStub({
   instructions,
   ref,
   ariaLabel,
+  legend = [],
 }: MapViewProps) {
   // Which mount this is, so a test can tell a remount from a re-render.
   const [mountId] = useState(() => ++mounts);
@@ -77,6 +78,13 @@ export function MapViewStub({
         <button type="button" onClick={() => onMapClick(nextMapClick, 1)}>
           Klik op de kaart
         </button>
+      )}
+      {legend.length > 0 && (
+        <ul aria-label="Legenda">
+          {legend.map((item) => (
+            <li key={item.label}>{item.label}</li>
+          ))}
+        </ul>
       )}
       {instructions}
       {children}
