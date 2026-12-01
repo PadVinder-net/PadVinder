@@ -570,3 +570,9 @@ Author's calls, in the spirit of the design:
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+- 1 December 2026, Task 3: the snap distance is on the screen, not a fixed 25 m (ruling R2): `ROUTE_EDITOR_SETTINGS = { snapPixels: 15, densifySpacingM: 10 }`, `snapMetersAt(metersPerPixel) = max(15 × metersPerPixel, 10)`, and `RouteEditor.addPoint(click, metersPerPixel)`; the proof report found 25 m too far when zoomed in and the floor needed against the densified coordinates.
+- 1 December 2026, Task 3: route-state's `addPoint` returns `{ state, refused }` and refuses a click (state unchanged) that would make more than `MAX_TRANSECT_WAYPOINTS` waypoints, more than `MAX_TRANSECT_LINE_COORDINATES` line coordinates or a line longer than `MAX_TRANSECT_LENGTH_M` by `lineLengthM`; `RouteEditor.limit` names the last refused click (ruling R3), so the editor never draws what the API refuses.
+- 1 December 2026, Task 3: the finder's `route` answers null unless both ends are coordinates of the densified network, because terra-route adds a node for every unknown position and then searches the whole network for it; an off-network point gets a straight leg, as before.
+- 1 December 2026, Task 3: the `fromWaypoints` fallback snaps with `snapMetersAt(0)` (the 10 m floor), since loading has no zoom; `saved` is read once, when the hook mounts (remount with a `key` to load another version).
+- 1 December 2026, Task 3: importing `Routing` from `terra-draw-route-snap-mode` (it has no subpath export) also bundles Terra Draw's base classes, about 23 kB (7 kB gzipped), because the snap mode destructures them at module level; while no page uses `useRouteEditor`, terra-route itself is tree-shaken, so Step 6's `buildRouteGraph` chunk check is repeated in Task 8.

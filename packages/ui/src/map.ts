@@ -68,3 +68,25 @@ export {
 } from "./components/map/fixtures";
 export { DrainPopup } from "./components/drains/drain-popup";
 export type { DrainPopupProps } from "./components/drains/drain-popup";
+export { useRouteEditor } from "./components/route-editor/use-route-editor";
+export type { RouteEditor, RouteEditorInput } from "./components/route-editor/use-route-editor";
+export {
+  ROUTE_EDITOR_SETTINGS,
+  createRouteFinder,
+  densifyNetwork,
+  snapMetersAt,
+} from "./components/route-editor/route-network";
+export {
+  EMPTY_ROUTE,
+  addPoint,
+  fromSaved,
+  fromWaypoints,
+  lineOf,
+  undo,
+} from "./components/route-editor/route-state";
+export type {
+  AddPointResult,
+  RouteFinder,
+  RouteLimit,
+  RouteState,
+} from "./components/route-editor/route-state";
