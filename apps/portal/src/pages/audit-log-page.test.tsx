@@ -344,7 +344,9 @@ test("when the chosen organization answers 404, the filter goes back to Alle org
       "Alle organisaties",
     ),
   );
-  // Asked once for the organization (a 404 is not retried), then for all of them again.
+  // Asked once for the organization (a 404 is not retried), then for all of them again. The page
+  // asks again in an effect after the filter went back, so the request comes after the text.
+  await waitFor(() => expect(urls).toHaveLength(3));
   expect(
     urls.filter((url) => url.searchParams.get("organizationId") === voorbeeldstad.id),
   ).toHaveLength(1);
