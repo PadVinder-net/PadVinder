@@ -1,6 +1,6 @@
 # Drain register and transects in the portal (slice 3a)
 
-Date: 30 November 2026. Status: draft, for the maintainer's approval.
+Date: 30 November 2026. Status: approved by the maintainer on 1 December 2026.
 
 ## Intent
 
@@ -304,11 +304,12 @@ One map component in `packages/ui` (`MapView` or similar), MapLibre GL JS throug
 
 All under `/api`, Zod schemas in `packages/contracts`, errors with `apiErrorSchema`, `PATCH` partial as usual.
 
-- `GET /drains?organizationId=` (search, filters, page), `GET /drains/map?organizationId=` (same filters, all points), `GET /drains/{id}`, `GET /drains/download?organizationId=` (CSV). Lists take the organization as a required filter, like `GET /audit-log-entries`, so a later page across organizations can reuse them. _(Author's call, following the maintainer's choice for the street network.)_
-- `POST /drain-imports` (multipart: `organizationId`, the file, optionally `srid`): 201 with the import, or 400 `invalid_drain_file` with `issues` per row (`path` like `features.12.properties.id`), or 400 `coordinate_system_required`.
+- Drains, imports and transects belong to an organization, so their lists and creates have it in the path; the street network is platform-wide, so it takes the organization as a filter instead (the maintainer, 1 December 2026).
+- `GET /organizations/{id}/drains` (search, filters, page), `GET /organizations/{id}/drains/map` (same filters, all points), `GET /drains/{id}`, `GET /organizations/{id}/drains/download` (CSV).
+- `POST /organizations/{id}/drain-imports` (multipart: the file, optionally `srid`): 201 with the import, or 400 `invalid_drain_file` with `issues` per row (`path` like `features.12.properties.id`), or 400 `coordinate_system_required`.
 - `GET /drain-imports/{id}`: status and counts. `GET /drain-imports/{id}/rows` (filter, page) and `GET /drain-imports/{id}/map`.
 - `POST /drain-imports/{id}/retry`, `POST /drain-imports/{id}/discard`, `POST /drain-imports/{id}/apply` (409 `import_outdated`, 409 `import_not_ready`).
-- `GET /transects?organizationId=` (search, working group, page), `POST /transects` (with `organizationId`), `GET /transects/{id}` (with its drains in order and the drains along it but not on it), `PATCH /transects/{id}` (`name`, `workingGroupId`, `active`, `route`).
+- `GET /organizations/{id}/transects` (search, working group, page), `POST /organizations/{id}/transects`, `GET /transects/{id}` (with its drains in order and the drains along it but not on it), `PATCH /transects/{id}` (`name`, `workingGroupId`, `active`, `route`).
 - `GET /street-network?organizationId=`: segments as GeoJSON within the organization's drains plus 500 m.
 
 New error codes: `invalid_drain_file`, `coordinate_system_required`, `import_outdated`, `import_not_ready`, `transect_changed`, `drain_not_along_line`, with Dutch texts in `packages/ui/src/lib/messages.ts`.
