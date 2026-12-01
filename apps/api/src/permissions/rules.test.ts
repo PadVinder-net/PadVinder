@@ -1,8 +1,9 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { Actor } from "./actor";
 import {
   authorize,
   decide,
+  memberRelationTo,
   organizationRelationTo,
   type Permission,
   relationTo,
@@ -278,6 +279,10 @@ const newActions = [
   "passkeys.add",
   "organization.resetAdminPasskeys",
   "platform.resetPlatformAdminPasskeys",
+  "drain.view",
+  "drain.import",
+  "drain.download",
+  "streetNetwork.view",
 ] as const;
 
 // One permission per existing action; a new action outside `newActions` is a type error here.
@@ -526,4 +531,103 @@ test("authorize throws 403 passkey_required for confirm", () => {
   expect(() =>
     authorize(withConfirmation(actors.platformAdmin, "recent"), { action: "passkeys.listOwn" }),
   ).not.toThrow();
+});
+
+describe("drain permissions", () => {
+  const org = { organizationId: "o-a" };
+  const volunteerOfOrg = actors.volunteerOtherGroup;
+  const members = [
+    actors.platformAdmin,
+    actors.organizationAdmin,
+    actors.coordinator,
+    volunteerOfOrg,
+  ];
+  const outsiders = [
+    actors.coordinatorOtherOrganization,
+    actors.applicant,
+    actors.adminOtherOrganization,
+  ];
+  const unconfirmed = (a: Actor): Actor => ({ ...a, passkeyVerifiedAt: null });
+
+  test("memberRelationTo", () => {
+    expect(memberRelationTo(actors.platformAdmin, org)).toBe("platformAdmin");
+    expect(memberRelationTo(actors.organizationAdmin, org)).toBe("organizationAdmin");
+    expect(memberRelationTo(actors.coordinator, org)).toBe("coordinator");
+    expect(memberRelationTo(volunteerOfOrg, org)).toBe("volunteer");
+    expect(memberRelationTo(actors.adminOtherOrganization, org)).toBe("outsider");
+    expect(memberRelationTo(actors.applicant, org)).toBe("outsider");
+  });
+
+  test("every member of the organization sees its drains; an outsider gets hidden", () => {
+    for (const a of members)
+      expect(decide(a, { action: "drain.view", target: org })).toBe("allowed");
+    for (const a of outsiders)
+      expect(decide(a, { action: "drain.view", target: org })).toBe("hidden");
+  });
+
+  test("only admins import and download; members get forbidden", () => {
+    for (const action of ["drain.import", "drain.download"] as const) {
+      const p = (
+        action === "drain.import" ? { action, target: org, apply: false } : { action, target: org }
+      ) as Permission;
+      expect(decide(actors.platformAdmin, p)).toBe("allowed");
+      expect(decide(actors.organizationAdmin, p)).toBe("allowed");
+      expect(decide(actors.coordinator, p)).toBe("forbidden");
+      expect(decide(volunteerOfOrg, p)).toBe("forbidden");
+      for (const a of outsiders) expect(decide(a, p)).toBe("hidden");
+    }
+  });
+
+  test("applying an import needs a recent confirmation; preparing one a confirmed session", () => {
+    const admin = actors.organizationAdmin;
+    const confirmedAnHourAgo = {
+      ...admin,
+      passkeyVerifiedAt: new Date(admin.now.getTime() - 60 * 60 * 1000),
+    };
+    expect(decide(confirmedAnHourAgo, { action: "drain.import", target: org, apply: false })).toBe(
+      "allowed",
+    );
+    expect(decide(confirmedAnHourAgo, { action: "drain.import", target: org, apply: true })).toBe(
+      "confirm",
+    );
+    expect(decide(admin, { action: "drain.import", target: org, apply: true })).toBe("allowed");
+  });
+
+  test("an unconfirmed admin who is a volunteer there still sees the drains, and must confirm to import", () => {
+    const both = unconfirmed({
+      ...actors.organizationAdmin,
+      memberships: volunteerOfOrg.memberships,
+    });
+    expect(decide(both, { action: "drain.view", target: org })).toBe("allowed");
+    expect(decide(both, { action: "drain.import", target: org, apply: false })).toBe("confirm");
+    expect(decide(both, { action: "drain.download", target: org })).toBe("confirm");
+  });
+
+  test("an unconfirmed admin who is no member there must confirm to see the drains", () => {
+    expect(
+      decide(unconfirmed(actors.organizationAdmin), { action: "drain.view", target: org }),
+    ).toBe("confirm");
+    expect(decide(unconfirmed(actors.platformAdmin), { action: "drain.view", target: org })).toBe(
+      "confirm",
+    );
+  });
+
+  test("the street network is for admins and coordinators of the organization", () => {
+    const p: Permission = { action: "streetNetwork.view", target: org };
+    expect(decide(actors.platformAdmin, p)).toBe("allowed");
+    expect(decide(actors.organizationAdmin, p)).toBe("allowed");
+    expect(decide(actors.coordinator, p)).toBe("allowed");
+    expect(decide(volunteerOfOrg, p)).toBe("forbidden");
+    for (const a of outsiders) expect(decide(a, p)).toBe("hidden");
+  });
+
+  test("requiredConfirmation", () => {
+    expect(requiredConfirmation({ action: "drain.import", target: org, apply: true })).toBe(
+      "recent",
+    );
+    expect(requiredConfirmation({ action: "drain.import", target: org, apply: false })).toBe(
+      "confirmed",
+    );
+    expect(requiredConfirmation({ action: "drain.view", target: org })).toBe("confirmed");
+  });
 });
