@@ -6,6 +6,8 @@ import { RequireManagesSomething } from "./layout/require-manages-something";
 import { RequirePlatformAdmin } from "./layout/require-platform-admin";
 import { AuditLogPage } from "./pages/audit-log-page";
 import { DeleteAccountPage } from "./pages/delete-account-page";
+import { DrainImportOverviewPage } from "./pages/drain-import-overview-page";
+import { DrainImportPage } from "./pages/drain-import-page";
 import { DrainsPage } from "./pages/drains-page";
 import { HomePage } from "./pages/home-page";
 import { MembershipRequestsPage } from "./pages/membership-requests-page";
@@ -77,6 +79,22 @@ const pages: RouteObject[] = [
       <RequireManagesSomething>
         <DrainsPage />
       </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "drains/import",
+    element: (
+      <RequireAdminRole>
+        <DrainImportPage />
+      </RequireAdminRole>
+    ),
+  },
+  {
+    path: "drains/imports/:drainImportId",
+    element: (
+      <RequireAdminRole>
+        <DrainImportOverviewPage />
+      </RequireAdminRole>
     ),
   },
   { path: "organizations", element: <OrganizationsPage /> },
