@@ -41,6 +41,11 @@ export async function importDrains(
   const deadline = Date.now() + 60_000;
   for (;;) {
     const response = await context.request.get(`${origin}/api/drain-imports/${id}`, { headers });
+    if (!response.ok()) {
+      throw new Error(
+        `Reading the drain import failed: ${response.status()} ${await response.text()}`,
+      );
+    }
     const { status } = (await response.json()) as { status: string };
     if (status === "ready") break;
     if (status === "failed" || Date.now() > deadline) {

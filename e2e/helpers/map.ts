@@ -14,7 +14,15 @@ export async function clickMapAt(
   await expect(region).toHaveAttribute("data-map-state", "idle", { timeout: 30_000 });
   const point = await page.evaluate(
     ({ label, longitude, latitude }) => {
-      const map = window.padvinderMaps?.[label];
+      const maps = (
+        window as unknown as {
+          padvinderMaps?: Record<
+            string,
+            { project(p: [number, number]): { x: number; y: number } }
+          >;
+        }
+      ).padvinderMaps;
+      const map = maps?.[label];
       if (!map) throw new Error(`No dev handle for the map "${label}".`);
       const { x, y } = map.project([longitude, latitude]);
       return { x, y };

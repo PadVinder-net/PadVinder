@@ -19,6 +19,7 @@ test("an admin draws a drain route along two drains and saves it", async ({ page
 
   await page.goto(`/transects/new?organization=${group.organizationId}`);
   await expect(page.getByRole("heading", { level: 1, name: "Nieuw traject" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Puttenroute" })).toBeDisabled();
   await expect(page.locator('[data-route-editor="ready"]')).toBeVisible({ timeout: 30_000 });
   await clickMapAt(page, MAP, first!);
   await clickMapAt(page, MAP, second!);
@@ -26,7 +27,6 @@ test("an admin draws a drain route along two drains and saves it", async ({ page
   const onTransect = page.getByRole("list", { name: /Putten op dit traject/ });
   await expect(onTransect).toContainText("E2E-1");
   await expect(onTransect).toContainText("E2E-2");
-  await page.screenshot({ path: `${process.env.E2E_SHOTS ?? "test-results"}/transect-drawn.png` });
 
   const name = `e2e-traject ${randomWord()}`;
   await page.getByLabel("Naam").fill(name);
