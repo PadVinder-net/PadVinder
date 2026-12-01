@@ -7568,6 +7568,34 @@
         }
       }
     },
+    "/api/map": {
+      "get": {
+        "operationId": "getAppMap",
+        "summary": "The drains and routes of the organizations the person belongs to, for the app's map",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppMap"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/organizations/{organizationId}/drain-imports": {
       "post": {
         "operationId": "createDrainImport",

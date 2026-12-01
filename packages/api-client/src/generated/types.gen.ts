@@ -2586,6 +2586,31 @@ export type GetDrainResponses = {
 
 export type GetDrainResponse = GetDrainResponses[keyof GetDrainResponses];
 
+export type GetAppMapData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/map';
+};
+
+export type GetAppMapErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+};
+
+export type GetAppMapError = GetAppMapErrors[keyof GetAppMapErrors];
+
+export type GetAppMapResponses = {
+    /**
+     * Default Response
+     */
+    200: AppMap;
+};
+
+export type GetAppMapResponse = GetAppMapResponses[keyof GetAppMapResponses];
+
 export type CreateDrainImportData = {
     body?: never;
     path: {
