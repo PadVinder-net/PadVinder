@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addMembers, addOrganizationAdmin, addPlatformAdmin, approveMembershipRequest, createMembershipRequest, createOrganization, createSpecies, createWorkingGroup, deleteMe, deleteUser, findAccount, getHealth, getMe, getMembershipRequest, getOrganization, getVersion, listAuditLogEntries, listManagedWorkingGroups, listMembers, listMembershipRequests, listOrganizations, listPasskeys, listPlatformAdmins, listReviewableMembershipRequests, listSpecies, listWorkingGroups, type Options, rejectMembershipRequest, removeMembership, removeOrganizationAdmin, removePasskey, removePlatformAdmin, reportProblem, resetOrganizationAdminPasskeys, resetPlatformAdminPasskeys, triggerTestError, updateMe, updateMembership, updateOrganization, updateSpecies, updateWorkingGroup, withdrawMembershipRequest } from '../sdk.gen';
-import type { AddMembersData, AddMembersError, AddMembersResponse2, AddOrganizationAdminData, AddOrganizationAdminError, AddOrganizationAdminResponse, AddPlatformAdminData, AddPlatformAdminError, AddPlatformAdminResponse, ApproveMembershipRequestData, ApproveMembershipRequestError, ApproveMembershipRequestResponse, CreateMembershipRequestData, CreateMembershipRequestError, CreateMembershipRequestResponse, CreateOrganizationData, CreateOrganizationError, CreateOrganizationResponse, CreateSpeciesData, CreateSpeciesError, CreateSpeciesResponse, CreateWorkingGroupData, CreateWorkingGroupError, CreateWorkingGroupResponse, DeleteMeData, DeleteMeError, DeleteMeResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, FindAccountData, FindAccountError, FindAccountResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMembershipRequestData, GetMembershipRequestError, GetMembershipRequestResponse, GetMeResponse, GetOrganizationData, GetOrganizationError, GetOrganizationResponse, GetVersionData, GetVersionResponse, ListAuditLogEntriesData, ListAuditLogEntriesError, ListAuditLogEntriesResponse, ListManagedWorkingGroupsData, ListManagedWorkingGroupsError, ListManagedWorkingGroupsResponse, ListMembersData, ListMembersError, ListMembershipRequestsData, ListMembershipRequestsError, ListMembershipRequestsResponse, ListMembersResponse, ListOrganizationsData, ListOrganizationsError, ListOrganizationsResponse, ListPasskeysData, ListPasskeysError, ListPasskeysResponse, ListPlatformAdminsData, ListPlatformAdminsError, ListPlatformAdminsResponse, ListReviewableMembershipRequestsData, ListReviewableMembershipRequestsError, ListReviewableMembershipRequestsResponse, ListSpeciesData, ListSpeciesError, ListSpeciesResponse, ListWorkingGroupsData, ListWorkingGroupsError, ListWorkingGroupsResponse, RejectMembershipRequestData, RejectMembershipRequestError, RejectMembershipRequestResponse, RemoveMembershipData, RemoveMembershipError, RemoveMembershipResponse, RemoveOrganizationAdminData, RemoveOrganizationAdminError, RemoveOrganizationAdminResponse, RemovePasskeyData, RemovePasskeyError, RemovePasskeyResponse, RemovePlatformAdminData, RemovePlatformAdminError, RemovePlatformAdminResponse, ReportProblemData, ReportProblemError, ReportProblemResponse, ResetOrganizationAdminPasskeysData, ResetOrganizationAdminPasskeysError, ResetOrganizationAdminPasskeysResponse, ResetPlatformAdminPasskeysData, ResetPlatformAdminPasskeysError, ResetPlatformAdminPasskeysResponse, TriggerTestErrorData, TriggerTestErrorError, UpdateMeData, UpdateMeError, UpdateMembershipData, UpdateMembershipError, UpdateMembershipResponse, UpdateMeResponse, UpdateOrganizationData, UpdateOrganizationError, UpdateOrganizationResponse, UpdateSpeciesData, UpdateSpeciesError, UpdateSpeciesResponse, UpdateWorkingGroupData, UpdateWorkingGroupError, UpdateWorkingGroupResponse, WithdrawMembershipRequestData, WithdrawMembershipRequestError, WithdrawMembershipRequestResponse } from '../types.gen';
+import { addMembers, addOrganizationAdmin, addPlatformAdmin, approveMembershipRequest, createMembershipRequest, createOrganization, createSpecies, createWorkingGroup, deleteMe, deleteUser, findAccount, getDrain, getHealth, getMe, getMembershipRequest, getOrganization, getVersion, listAuditLogEntries, listDrainMapPoints, listDrains, listManagedWorkingGroups, listMembers, listMembershipRequests, listOrganizations, listPasskeys, listPlatformAdmins, listReviewableMembershipRequests, listSpecies, listWorkingGroups, type Options, rejectMembershipRequest, removeMembership, removeOrganizationAdmin, removePasskey, removePlatformAdmin, reportProblem, resetOrganizationAdminPasskeys, resetPlatformAdminPasskeys, triggerTestError, updateMe, updateMembership, updateOrganization, updateSpecies, updateWorkingGroup, withdrawMembershipRequest } from '../sdk.gen';
+import type { AddMembersData, AddMembersError, AddMembersResponse2, AddOrganizationAdminData, AddOrganizationAdminError, AddOrganizationAdminResponse, AddPlatformAdminData, AddPlatformAdminError, AddPlatformAdminResponse, ApproveMembershipRequestData, ApproveMembershipRequestError, ApproveMembershipRequestResponse, CreateMembershipRequestData, CreateMembershipRequestError, CreateMembershipRequestResponse, CreateOrganizationData, CreateOrganizationError, CreateOrganizationResponse, CreateSpeciesData, CreateSpeciesError, CreateSpeciesResponse, CreateWorkingGroupData, CreateWorkingGroupError, CreateWorkingGroupResponse, DeleteMeData, DeleteMeError, DeleteMeResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, FindAccountData, FindAccountError, FindAccountResponse, GetDrainData, GetDrainError, GetDrainResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMembershipRequestData, GetMembershipRequestError, GetMembershipRequestResponse, GetMeResponse, GetOrganizationData, GetOrganizationError, GetOrganizationResponse, GetVersionData, GetVersionResponse, ListAuditLogEntriesData, ListAuditLogEntriesError, ListAuditLogEntriesResponse, ListDrainMapPointsData, ListDrainMapPointsError, ListDrainMapPointsResponse, ListDrainsData, ListDrainsError, ListDrainsResponse, ListManagedWorkingGroupsData, ListManagedWorkingGroupsError, ListManagedWorkingGroupsResponse, ListMembersData, ListMembersError, ListMembershipRequestsData, ListMembershipRequestsError, ListMembershipRequestsResponse, ListMembersResponse, ListOrganizationsData, ListOrganizationsError, ListOrganizationsResponse, ListPasskeysData, ListPasskeysError, ListPasskeysResponse, ListPlatformAdminsData, ListPlatformAdminsError, ListPlatformAdminsResponse, ListReviewableMembershipRequestsData, ListReviewableMembershipRequestsError, ListReviewableMembershipRequestsResponse, ListSpeciesData, ListSpeciesError, ListSpeciesResponse, ListWorkingGroupsData, ListWorkingGroupsError, ListWorkingGroupsResponse, RejectMembershipRequestData, RejectMembershipRequestError, RejectMembershipRequestResponse, RemoveMembershipData, RemoveMembershipError, RemoveMembershipResponse, RemoveOrganizationAdminData, RemoveOrganizationAdminError, RemoveOrganizationAdminResponse, RemovePasskeyData, RemovePasskeyError, RemovePasskeyResponse, RemovePlatformAdminData, RemovePlatformAdminError, RemovePlatformAdminResponse, ReportProblemData, ReportProblemError, ReportProblemResponse, ResetOrganizationAdminPasskeysData, ResetOrganizationAdminPasskeysError, ResetOrganizationAdminPasskeysResponse, ResetPlatformAdminPasskeysData, ResetPlatformAdminPasskeysError, ResetPlatformAdminPasskeysResponse, TriggerTestErrorData, TriggerTestErrorError, UpdateMeData, UpdateMeError, UpdateMembershipData, UpdateMembershipError, UpdateMembershipResponse, UpdateMeResponse, UpdateOrganizationData, UpdateOrganizationError, UpdateOrganizationResponse, UpdateSpeciesData, UpdateSpeciesError, UpdateSpeciesResponse, UpdateWorkingGroupData, UpdateWorkingGroupError, UpdateWorkingGroupResponse, WithdrawMembershipRequestData, WithdrawMembershipRequestError, WithdrawMembershipRequestResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -595,14 +595,14 @@ export const updateSpeciesMutation = (options?: Partial<Options<UpdateSpeciesDat
     return mutationOptions;
 };
 
-export const listAuditLogEntriesQueryKey = (options?: Options<ListAuditLogEntriesData>) => createQueryKey('listAuditLogEntries', options);
+export const listDrainsQueryKey = (options: Options<ListDrainsData>) => createQueryKey('listDrains', options);
 
 /**
- * One page of the audit log, newest first: all for a platform admin, the entries of the organizations you administer for an organization admin, empty for others
+ * One page of an organization's drains in natural order of the municipal number
  */
-export const listAuditLogEntriesOptions = (options?: Options<ListAuditLogEntriesData>) => queryOptions<ListAuditLogEntriesResponse, ListAuditLogEntriesError, ListAuditLogEntriesResponse, ReturnType<typeof listAuditLogEntriesQueryKey>>({
+export const listDrainsOptions = (options: Options<ListDrainsData>) => queryOptions<ListDrainsResponse, ListDrainsError, ListDrainsResponse, ReturnType<typeof listDrainsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await listAuditLogEntries({
+        const { data } = await listDrains({
             ...options,
             ...queryKey[0],
             signal,
@@ -610,7 +610,7 @@ export const listAuditLogEntriesOptions = (options?: Options<ListAuditLogEntries
         });
         return data;
     },
-    queryKey: listAuditLogEntriesQueryKey(options)
+    queryKey: listDrainsQueryKey(options)
 });
 
 const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
@@ -641,6 +641,90 @@ const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'hea
     }
     return params as unknown as typeof page;
 };
+
+export const listDrainsInfiniteQueryKey = (options: Options<ListDrainsData>): QueryKey<Options<ListDrainsData>> => createQueryKey('listDrains', options, true);
+
+/**
+ * One page of an organization's drains in natural order of the municipal number
+ */
+export const listDrainsInfiniteOptions = (options: Options<ListDrainsData>) => {
+    const opts = infiniteQueryOptions<ListDrainsResponse, ListDrainsError, InfiniteData<ListDrainsResponse>, QueryKey<Options<ListDrainsData>>, string | Pick<QueryKey<Options<ListDrainsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListDrainsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listDrains({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listDrainsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const listDrainMapPointsQueryKey = (options: Options<ListDrainMapPointsData>) => createQueryKey('listDrainMapPoints', options);
+
+/**
+ * Every matching drain of an organization as a point for the map
+ */
+export const listDrainMapPointsOptions = (options: Options<ListDrainMapPointsData>) => queryOptions<ListDrainMapPointsResponse, ListDrainMapPointsError, ListDrainMapPointsResponse, ReturnType<typeof listDrainMapPointsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listDrainMapPoints({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listDrainMapPointsQueryKey(options)
+});
+
+export const getDrainQueryKey = (options: Options<GetDrainData>) => createQueryKey('getDrain', options);
+
+/**
+ * One drain
+ */
+export const getDrainOptions = (options: Options<GetDrainData>) => queryOptions<GetDrainResponse, GetDrainError, GetDrainResponse, ReturnType<typeof getDrainQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getDrain({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getDrainQueryKey(options)
+});
+
+export const listAuditLogEntriesQueryKey = (options?: Options<ListAuditLogEntriesData>) => createQueryKey('listAuditLogEntries', options);
+
+/**
+ * One page of the audit log, newest first: all for a platform admin, the entries of the organizations you administer for an organization admin, empty for others
+ */
+export const listAuditLogEntriesOptions = (options?: Options<ListAuditLogEntriesData>) => queryOptions<ListAuditLogEntriesResponse, ListAuditLogEntriesError, ListAuditLogEntriesResponse, ReturnType<typeof listAuditLogEntriesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAuditLogEntries({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAuditLogEntriesQueryKey(options)
+});
 
 export const listAuditLogEntriesInfiniteQueryKey = (options?: Options<ListAuditLogEntriesData>): QueryKey<Options<ListAuditLogEntriesData>> => createQueryKey('listAuditLogEntries', options, true);
 

@@ -1,0 +1,97 @@
+import { v7 as uuidv7 } from "uuid";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { createCast, expectStatuses, type Cast, type ExpectedStatuses } from "../testing/cast";
+import { createCastDrains } from "../testing/drains";
+import { createTestApp, type TestApp } from "../testing/login";
+
+let ctx: TestApp;
+let cast: Cast;
+let drainId: string;
+let foreignDrainId: string;
+beforeAll(async () => {
+  ctx = await createTestApp();
+  cast = await createCast(ctx);
+  ({ drainId, foreignDrainId } = await createCastDrains(ctx, cast));
+});
+afterAll(() => ctx.close());
+
+const viewers: ExpectedStatuses = {
+  platformAdmin: 200,
+  platformAdminUnconfirmed: "passkey_required",
+  organizationAdmin: 200,
+  organizationAdminUnconfirmed: 200,
+  coordinator: 200,
+  volunteer: 200,
+  volunteerOtherGroup: 200,
+  coordinatorOtherOrganization: 404,
+  organizationAdminOtherOrganization: 404,
+  applicant: 404,
+  anonymous: 401,
+};
+const get = (url: string, headers: Record<string, string>) =>
+  ctx.app.inject({ url: `/api${url}`, headers });
+
+test("who sees an organization's drains", () =>
+  expectStatuses(cast, viewers, (h) => get(`/organizations/${cast.organization.id}/drains`, h)));
+
+test("who sees the map points", () =>
+  expectStatuses(cast, viewers, (h) =>
+    get(`/organizations/${cast.organization.id}/drains/map`, h),
+  ));
+
+test("who sees one drain", () =>
+  expectStatuses(cast, viewers, (h) => get(`/drains/${drainId}`, h)));
+
+test("a drain of another organization is 404 for everyone but platform admins", async () => {
+  const mine = cast.members.organizationAdmin.headers;
+  expect((await get(`/drains/${foreignDrainId}`, mine)).statusCode).toBe(404);
+  expect((await get(`/organizations/${cast.otherOrganization.id}/drains`, mine)).statusCode).toBe(
+    404,
+  );
+  const admin = cast.members.platformAdmin.headers;
+  expect((await get(`/drains/${foreignDrainId}`, admin)).statusCode).toBe(200);
+});
+
+test("an unknown organization is 404, also for a platform admin", async () => {
+  const admin = cast.members.platformAdmin.headers;
+  expect((await get(`/organizations/${uuidv7()}/drains`, admin)).statusCode).toBe(404);
+  expect((await get(`/organizations/${uuidv7()}/drains/map`, admin)).statusCode).toBe(404);
+  expect((await get(`/drains/${uuidv7()}`, admin)).statusCode).toBe(404);
+});
+
+test("lists the drains with transects empty, and pages with nextCursor", async () => {
+  const headers = cast.members.volunteer.headers;
+  const url = `/organizations/${cast.organization.id}/drains`;
+  const res = await get(url, headers);
+  const body = JSON.parse(res.body);
+  expect(body.drains.map((d: { municipalId: string }) => d.municipalId)).toEqual([
+    "T-1",
+    "T-2",
+    "T-10",
+  ]);
+  expect(body.drains.every((d: { transects: unknown[] }) => d.transects.length === 0)).toBe(true);
+  expect(body.matchingCount).toBe(3);
+  expect(body.nextCursor).toBeNull();
+  expect(res.body).not.toMatch(/original_|originalX|originalY/i);
+
+  const map = JSON.parse((await get(`${url}/map?filter=all`, headers)).body);
+  expect(map.drains).toHaveLength(3);
+  expect(map.drains[0].transectColor).toBeNull();
+});
+
+test("a bad cursor is 400", async () => {
+  const res = await get(
+    `/organizations/${cast.organization.id}/drains?cursor=nonsense`,
+    cast.members.volunteer.headers,
+  );
+  expect(res.statusCode).toBe(400);
+  expect(JSON.parse(res.body).code).toBe("invalid_request");
+});
+
+test("an unknown query key is 400", async () => {
+  const res = await get(
+    `/organizations/${cast.organization.id}/drains?bogus=1`,
+    cast.members.volunteer.headers,
+  );
+  expect(res.statusCode).toBe(400);
+});

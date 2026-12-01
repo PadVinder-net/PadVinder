@@ -2077,6 +2077,130 @@ export type UpdateSpeciesResponses = {
 
 export type UpdateSpeciesResponse = UpdateSpeciesResponses[keyof UpdateSpeciesResponses];
 
+export type ListDrainsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        search?: string;
+        filter?: DrainListFilterInput;
+        cursor?: string;
+    };
+    url: '/api/organizations/{organizationId}/drains';
+};
+
+export type ListDrainsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainsError = ListDrainsErrors[keyof ListDrainsErrors];
+
+export type ListDrainsResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainListResponse;
+};
+
+export type ListDrainsResponse = ListDrainsResponses[keyof ListDrainsResponses];
+
+export type ListDrainMapPointsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        search?: string;
+        filter?: DrainListFilterInput;
+    };
+    url: '/api/organizations/{organizationId}/drains/map';
+};
+
+export type ListDrainMapPointsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainMapPointsError = ListDrainMapPointsErrors[keyof ListDrainMapPointsErrors];
+
+export type ListDrainMapPointsResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainMapResponse;
+};
+
+export type ListDrainMapPointsResponse = ListDrainMapPointsResponses[keyof ListDrainMapPointsResponses];
+
+export type GetDrainData = {
+    body?: never;
+    path: {
+        drainId: string;
+    };
+    query?: never;
+    url: '/api/drains/{drainId}';
+};
+
+export type GetDrainErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetDrainError = GetDrainErrors[keyof GetDrainErrors];
+
+export type GetDrainResponses = {
+    /**
+     * Default Response
+     */
+    200: Drain;
+};
+
+export type GetDrainResponse = GetDrainResponses[keyof GetDrainResponses];
+
 export type ListAuditLogEntriesData = {
     body?: never;
     path?: never;

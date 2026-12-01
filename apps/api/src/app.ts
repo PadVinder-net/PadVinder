@@ -34,6 +34,7 @@ import { organizationRoutes } from "./routes/organizations";
 import { passkeyRoutes } from "./routes/passkeys";
 import { platformAdminRoutes } from "./routes/platform-admins";
 import { problemReportRoutes } from "./routes/problem-reports";
+import { drainRoutes } from "./routes/drains";
 import { speciesRoutes } from "./routes/species";
 import { sentryTunnelRoutes } from "./routes/sentry-tunnel";
 import { systemRoutes } from "./routes/system";
@@ -149,6 +150,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       await api.register(passkeyRoutes, { db: deps.db, queueMail: deps.queueMail });
       await api.register(userRoutes, { db: deps.db });
       await api.register(speciesRoutes, { db: deps.db });
+      await api.register(drainRoutes, { db: deps.db });
       await api.register(auditLogRoutes, { db: deps.db });
       await api.register(systemRoutes, { db: deps.db });
       await api.register(membershipRequestRoutes, {
