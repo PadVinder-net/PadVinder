@@ -40,8 +40,8 @@ import {
   type MapTransect,
   type RouteEditor,
 } from "@padvinder/ui/map";
-import { useEffect, useId, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useBlocker, useNavigate } from "react-router";
 import { LoadError } from "./load-error";
 import {
   transectGroupChoices,
@@ -109,6 +109,20 @@ function EditorLoader({
   // A new draft after "Laad opnieuw", from the transect as it is now.
   const [generation, setGeneration] = useState(0);
 
+  const points = drainMap.data?.drains;
+  // Stable between renders, so the draft's lists and the map's source are not made again.
+  const drains = useMemo<LineDrain[]>(
+    () =>
+      (points ?? []).map((point) => ({
+        id: point.id,
+        municipalId: point.municipalId,
+        street: point.street,
+        houseNumber: point.houseNumber,
+        position: { longitude: point.longitude, latitude: point.latitude },
+      })),
+    [points],
+  );
+
   if (!drainMap.data)
     return <Waiting onRetry={drainMap.error ? () => void drainMap.refetch() : null} />;
 
@@ -117,14 +131,6 @@ function EditorLoader({
   if (current && !groups.some((group) => group.id === current.workingGroup.id)) {
     groups.push({ id: current.workingGroup.id, name: current.workingGroup.name });
   }
-  const drains: LineDrain[] = drainMap.data.drains.map((point) => ({
-    id: point.id,
-    municipalId: point.municipalId,
-    street: point.street,
-    houseNumber: point.houseNumber,
-    position: { longitude: point.longitude, latitude: point.latitude },
-  }));
-
   return (
     <EditorBody
       key={`${current?.id ?? "new"}:${generation}`}
@@ -175,7 +181,9 @@ function EditorBody({
   });
 
   // Hook-level callbacks: a resend after a passkey confirmation runs these, never `mutate`'s.
+  const allowLeave = useRef(false);
   const onSaved = (saved: Transect) => {
+    allowLeave.current = true;
     showToast(`Traject ${saved.name} is bewaard.`);
     void navigate(`/transects/${saved.id}`);
   };
@@ -237,8 +245,28 @@ function EditorBody({
   const back = transect ? `/transects/${transect.id}` : `/transects?organization=${organizationId}`;
   function cancel() {
     if (draft.dirty) setConfirmLeave(true);
-    else void navigate(back);
+    else leave();
   }
+  function leave() {
+    allowLeave.current = true;
+    void navigate(back);
+  }
+
+  // Any other way out of a changed draft asks first: a link, the back button, a reload.
+  const guarded = draft.dirty && !mutation.isPending && !allowLeave.current;
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !allowLeave.current &&
+      draft.dirty &&
+      !mutation.isPending &&
+      currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (!guarded) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [guarded]);
 
   const error = mutation.error;
   const code = apiErrorCode(error);
@@ -250,18 +278,21 @@ function EditorBody({
 
   const color = transect?.color ?? MAP_COLORS.accent;
   const lineId = transect?.id ?? "new";
-  const numbered = new Map(draft.lists.onTransect.map((drain, index) => [drain.id, index + 1]));
-  const along = new Set(draft.lists.alongNotOn.map((drain) => drain.id));
-  const mapDrains: MapDrain[] = drains.map((drain): MapDrain => {
-    const number = numbered.get(drain.id);
-    if (number !== undefined)
-      return { id: drain.id, position: drain.position, variant: "numbered", color, number };
-    return {
-      id: drain.id,
-      position: drain.position,
-      variant: along.has(drain.id) ? "along" : "muted",
-    };
-  });
+  const { onTransect, alongNotOn } = draft.lists;
+  const mapDrains = useMemo<MapDrain[]>(() => {
+    const numbered = new Map(onTransect.map((drain, index) => [drain.id, index + 1]));
+    const along = new Set(alongNotOn.map((drain) => drain.id));
+    return drains.map((drain): MapDrain => {
+      const number = numbered.get(drain.id);
+      if (number !== undefined)
+        return { id: drain.id, position: drain.position, variant: "numbered", color, number };
+      return {
+        id: drain.id,
+        position: drain.position,
+        variant: along.has(drain.id) ? "along" : "muted",
+      };
+    });
+  }, [drains, onTransect, alongNotOn, color]);
   const mapTransects: MapTransect[] = [
     ...(others.data?.transects ?? [])
       .filter((other) => other.id !== lineId)
@@ -406,16 +437,22 @@ function EditorBody({
         }
       />
       <ConfirmDialog
-        open={confirmLeave}
+        open={confirmLeave || blocker.state === "blocked"}
         title="Je wijzigingen weggooien?"
         text="Wat je hebt getekend en gewijzigd, wordt niet bewaard."
         cancelLabel="Terug"
         confirmLabel="Gooi weg"
         destructive
-        onCancel={() => setConfirmLeave(false)}
+        onCancel={() => {
+          setConfirmLeave(false);
+          if (blocker.state === "blocked") blocker.reset();
+        }}
         onConfirm={() => {
           setConfirmLeave(false);
-          void navigate(back);
+          if (blocker.state === "blocked") {
+            allowLeave.current = true;
+            blocker.proceed();
+          } else leave();
         }}
       />
     </main>

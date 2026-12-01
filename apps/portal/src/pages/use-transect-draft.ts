@@ -16,7 +16,7 @@ import {
   type LineDrain,
 } from "@padvinder/ui";
 import { useRouteEditor, type RouteEditor } from "@padvinder/ui/map";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 /** One GeoJSON position, as the route editor holds them. */
 type Position = RouteEditor["line"][number];
@@ -145,7 +145,10 @@ export function useTransectDraft({
         : { ...previous, onTransect: [...previous.onTransect, id] },
     );
 
-  const lists = transectDrainLists(onTransect, drains, line);
+  const lists = useMemo(
+    () => transectDrainLists(onTransect, drains, line),
+    [onTransect, drains, line],
+  );
   const drainIds = lists.onTransect.map((drain) => drain.id);
   const workingGroupId = chosenGroupId ?? defaultWorkingGroupId ?? "";
   const routeChanged =

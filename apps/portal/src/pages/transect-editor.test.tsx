@@ -353,6 +353,49 @@ test("Annuleer leaves at once without changes, and asks with changes", async () 
   await waitFor(() => expect(first.router.state.location.pathname).toBe(`/transects/${saved.id}`));
 });
 
+test("a changed draft asks before any other way out, a clean or saved one does not", async () => {
+  const user = userEvent.setup();
+  api();
+  const clean = renderPortal(`/transects/${saved.id}/edit`);
+  await editorReady();
+  await clean.router.navigate("/species");
+  await waitFor(() => expect(clean.router.state.location.pathname).toBe("/species"));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await clean.router.navigate(`/transects/${saved.id}/edit`);
+  const dirty = clean;
+  await editorReady();
+  await clickMap(user, POINTS.C);
+  void dirty.router.navigate("/species");
+  const dialog = await screen.findByRole("alertdialog", { name: "Je wijzigingen weggooien?" });
+  await user.click(within(dialog).getByRole("button", { name: "Terug" }));
+  expect(dirty.router.state.location.pathname).toBe(`/transects/${saved.id}/edit`);
+  expect(listedIds(onTransectList(2))).toEqual(["VBS-001", "VBS-002"]);
+  void dirty.router.navigate("/species");
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Gooi weg" }),
+  );
+  await waitFor(() => expect(dirty.router.state.location.pathname).toBe("/species"));
+});
+
+test("a changed draft asks the browser before the page unloads, and a saved one does not", async () => {
+  const user = userEvent.setup();
+  api({ routes: { [`PATCH ${transectPath}`]: saved } });
+  renderPortal(`/transects/${saved.id}/edit`);
+  await editorReady();
+  const unload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(unload()).toBe(false);
+  await clickMap(user, POINTS.C);
+  expect(unload()).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Bewaar" }));
+  expect(await screen.findByText(`Traject ${saved.name} is bewaard.`)).toBeVisible();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(unload()).toBe(false);
+});
+
 test("a new transect's Annuleer goes back to the list of its organization", async () => {
   api();
   const user = userEvent.setup();
