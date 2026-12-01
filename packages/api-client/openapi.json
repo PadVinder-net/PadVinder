@@ -530,25 +530,11 @@
             "maximum": 9007199254740991
           },
           "srid": {
-            "anyOf": [
-              {
-                "type": "number",
-                "enum": [
-                  28992
-                ]
-              },
-              {
-                "type": "number",
-                "enum": [
-                  4326
-                ]
-              },
-              {
-                "type": "number",
-                "enum": [
-                  4258
-                ]
-              }
+            "type": "number",
+            "enum": [
+              28992,
+              4326,
+              4258
             ]
           },
           "sridSource": {
@@ -2403,25 +2389,11 @@
             "maximum": 9007199254740991
           },
           "srid": {
-            "anyOf": [
-              {
-                "type": "number",
-                "enum": [
-                  28992
-                ]
-              },
-              {
-                "type": "number",
-                "enum": [
-                  4326
-                ]
-              },
-              {
-                "type": "number",
-                "enum": [
-                  4258
-                ]
-              }
+            "type": "number",
+            "enum": [
+              28992,
+              4326,
+              4258
             ]
           },
           "sridSource": {

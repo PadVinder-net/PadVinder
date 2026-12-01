@@ -32,12 +32,13 @@ test("reads the features, the ID as text and the type", () => {
 });
 
 test("a file from QGIS on Windows reads the same", () => {
-  const text =
-    "\uFEFF" +
-    file([feature("1", [5.1, 52.1, 3.2])], "urn:ogc:def:crs:OGC:1.3:CRS84").replaceAll(
-      "\n",
-      "\r\n",
-    );
+  const pretty = JSON.stringify(
+    JSON.parse(file([feature("1", [5.1, 52.1, 3.2])], "urn:ogc:def:crs:OGC:1.3:CRS84")),
+    null,
+    2,
+  );
+  const text = "\uFEFF" + pretty.replaceAll("\n", "\r\n");
+  expect(text).toContain("\r\n");
   expect(parseDrainFile(text)).toMatchObject({
     ok: true,
     srid: 4326,

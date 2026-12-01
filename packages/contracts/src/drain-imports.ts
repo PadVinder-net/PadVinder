@@ -36,13 +36,7 @@ export const drainImportCountsSchema = z
   .meta({ id: "DrainImportCounts" });
 export type DrainImportCounts = z.infer<typeof drainImportCountsSchema>;
 
-export const drainSridSchema = z.union(
-  SUPPORTED_DRAIN_SRIDS.map((srid) => z.literal(srid)) as unknown as [
-    z.ZodLiteral<28992>,
-    z.ZodLiteral<4326>,
-    z.ZodLiteral<4258>,
-  ],
-);
+export const drainSridSchema = z.literal(SUPPORTED_DRAIN_SRIDS);
 
 export const drainImportSchema = z
   .object({
