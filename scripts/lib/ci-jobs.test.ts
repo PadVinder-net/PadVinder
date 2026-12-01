@@ -85,6 +85,14 @@ describe("jobsFor", () => {
     ]);
   });
 
+  test("the map fixture runs visual and e2e, not release", () => {
+    expect(running(["packages/ui/map-fixture/tiles/14/8427/5409.pbf"])).toEqual(["visual", "e2e"]);
+  });
+
+  test("the Vite helper of the map runs visual, e2e and release", () => {
+    expect(running(["packages/ui/vite-map-fixture.ts"])).toEqual(["visual", "e2e", "release"]);
+  });
+
   test("runs the visual tests for a contract, which the stories render", () => {
     expect(running(["packages/contracts/src/health.ts"])).toContain("visual");
   });
