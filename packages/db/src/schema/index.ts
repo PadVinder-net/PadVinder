@@ -8,3 +8,4 @@ export * from "./species";
 export * from "./drains";
 export * from "./geometry";
 export * from "./street-network";
+export * from "./transects";
