@@ -39,6 +39,7 @@ test("the layout shows the items, the name and Log uit", async () => {
   expect(links.map((link) => link.textContent)).toEqual([
     "Werkgroepen",
     "Aanmeldingen",
+    "Putten",
     "Organisaties",
     "Soorten",
     "Logboek",
@@ -49,6 +50,7 @@ test("the layout shows the items, the name and Log uit", async () => {
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
     "/working-groups",
     "/membership-requests",
+    "/drains",
     "/organizations",
     "/species",
     "/audit-log",

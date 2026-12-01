@@ -1,5 +1,5 @@
-import { loginErrors, passkeyErrors } from "@padvinder/contracts";
-import { expect, test } from "vitest";
+import { drainFileIssueCodes, loginErrors, passkeyErrors } from "@padvinder/contracts";
+import { describe, expect, test } from "vitest";
 import type { AccountDeletionBlocker } from "@padvinder/contracts";
 import {
   accountDeletionBlockedMessage,
@@ -9,6 +9,7 @@ import {
   lastLoggedInPlatformAdminMessage,
   noAccountMessage,
   connectionMessage,
+  drainFileIssueMessage,
   loginErrorMessage,
   organizationNameTakenMessage,
   passkeyErrorMessage,
@@ -205,4 +206,36 @@ test.each([
 
 test("every passkey error has a text in the table above", () => {
   for (const error of passkeyErrors) expect(passkeyErrorMessage(error)).not.toBe("");
+});
+
+describe("drainFileIssueMessage", () => {
+  test("numbers rows from 1", () =>
+    expect(drainFileIssueMessage({ path: "features.12.properties.id", code: "missing_id" })).toBe(
+      "Rij 13: geen putnummer (id).",
+    ));
+  test("has a text for every code, at row and file level", () => {
+    for (const code of drainFileIssueCodes) {
+      expect(drainFileIssueMessage({ path: "features.0", code })).not.toBe("");
+      expect(drainFileIssueMessage({ path: "", code })).not.toBe("");
+    }
+  });
+  test("an unknown code or none falls back", () => {
+    expect(drainFileIssueMessage({ path: "features.2", code: "new_thing" })).toBe(
+      "Rij 3: deze rij klopt niet.",
+    );
+    expect(drainFileIssueMessage({ path: "" })).toBe("Dit bestand klopt niet.");
+  });
+  test("the invalid_id ruling", () =>
+    expect(drainFileIssueMessage({ path: "features.0.properties.id", code: "invalid_id" })).toBe(
+      "Rij 1: dit putnummer is te lang of bevat een teken dat niet mag.",
+    ));
+  test("the API errors of the drain pages have texts", () => {
+    expect(apiErrorMessage("import_not_ready")).toBe("Het overzicht is nog niet klaar.");
+    expect(apiErrorMessage("import_closed")).toBe("Deze import is al afgerond.");
+    expect(apiErrorMessage("import_outdated")).toContain("andere import");
+    expect(apiErrorMessage("invalid_drain_file")).toContain("niet geïmporteerd");
+    expect(apiErrorMessage("coordinate_system_required")).toBe(
+      "Kies het coördinatenstelsel van het bestand.",
+    );
+  });
 });

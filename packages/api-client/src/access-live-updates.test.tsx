@@ -7,7 +7,9 @@ import { useAccessLiveUpdates } from "./access-live-updates";
 import {
   getMeQueryKey,
   getMembershipRequestQueryKey,
+  getDrainQueryKey,
   getOrganizationQueryKey,
+  listDrainsQueryKey,
   listManagedWorkingGroupsQueryKey,
   listOrganizationsQueryKey,
   listMembershipRequestsQueryKey,
@@ -138,4 +140,28 @@ test("unmounting closes the stream", () => {
   const { unmount } = setup();
   unmount();
   expect(latestSource().closed).toBe(true);
+});
+
+test("a drains-changed event refetches that organization's drains only", () => {
+  const { queryClient } = setup();
+  const otherId = "0192f3c0-0000-7000-8000-0000000000bb";
+  const mine = listDrainsQueryKey({ path: { organizationId } });
+  const theirs = listDrainsQueryKey({ path: { organizationId: otherId } });
+  const drainKey = getDrainQueryKey({ path: { drainId: "0192f3c0-0000-7000-8000-0000000000cc" } });
+  queryClient.setQueryData(mine, { drains: [] });
+  queryClient.setQueryData(theirs, { drains: [] });
+  queryClient.setQueryData(drainKey, { organizationId: otherId });
+  emit("drains-changed", { type: "drains-changed", organizationId });
+  expect(isInvalidated(queryClient, mine)).toBe(true);
+  expect(isInvalidated(queryClient, theirs)).toBe(false);
+  expect(isInvalidated(queryClient, drainKey)).toBe(false);
+  expect(isInvalidated(queryClient, getMeQueryKey())).toBe(false);
+});
+
+test("a reopened stream refetches the drains", () => {
+  const { queryClient } = setup();
+  const key = listDrainsQueryKey({ path: { organizationId } });
+  queryClient.setQueryData(key, { drains: [] });
+  latestSource().onopen?.();
+  expect(isInvalidated(queryClient, key)).toBe(true);
 });

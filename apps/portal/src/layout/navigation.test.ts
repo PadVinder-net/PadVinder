@@ -28,6 +28,7 @@ test("navigationFor puts Aanmeldingen after Werkgroepen for a coordinator", () =
   expect(navigationFor(coordinatorMeFixture)).toEqual([
     { label: "Werkgroepen", to: "/working-groups" },
     { label: "Aanmeldingen", to: "/membership-requests" },
+    { label: "Putten", to: "/drains" },
   ]);
 });
 
@@ -36,24 +37,28 @@ test("navigationFor", () => {
   expect(navigationFor(twoOrganizationsMeFixture).map((item) => [item.label, item.to])).toEqual([
     ["Werkgroepen", "/working-groups"],
     ["Aanmeldingen", "/membership-requests"],
+    ["Putten", "/drains"],
     ["Organisatie", "/organizations/0192f3c0-0000-7000-8000-0000000000a2"],
     ["Logboek", "/audit-log"],
   ]);
   expect(navigationFor(organizationAdminMe)).toEqual([
     { label: "Werkgroepen", to: "/working-groups" },
     { label: "Aanmeldingen", to: "/membership-requests" },
+    { label: "Putten", to: "/drains" },
     { label: "Organisatie", to: "/organizations/0192f3c0-0000-7000-8000-0000000000a2" },
     { label: "Logboek", to: "/audit-log" },
   ]);
   expect(navigationFor(twoOrganizationAdminMe).map((item) => [item.label, item.to])).toEqual([
     ["Werkgroepen", "/working-groups"],
     ["Aanmeldingen", "/membership-requests"],
+    ["Putten", "/drains"],
     ["Organisaties", "/organizations"],
     ["Logboek", "/audit-log"],
   ]);
   expect(navigationFor(platformAdminMeFixture).map((item) => item.to)).toEqual([
     "/working-groups",
     "/membership-requests",
+    "/drains",
     "/organizations",
     "/species",
     "/audit-log",
@@ -64,6 +69,7 @@ test("navigationFor", () => {
   expect(navigationFor(platformAdminMeFixture).map((item) => item.label)).toEqual([
     "Werkgroepen",
     "Aanmeldingen",
+    "Putten",
     "Organisaties",
     "Soorten",
     "Logboek",
@@ -80,6 +86,7 @@ test("navigationFor", () => {
   ).toEqual([
     "/working-groups",
     "/membership-requests",
+    "/drains",
     "/organizations",
     "/species",
     "/audit-log",
@@ -122,4 +129,18 @@ test("readsAuditLog: a platform admin or an admin of at least one organization",
   expect(readsAuditLog(coordinatorMeFixture)).toBe(false);
   expect(readsAuditLog(meFixture)).toBe(false);
   expect(readsAuditLog(applicantMeFixture)).toBe(false);
+});
+
+test("Putten comes after Aanmeldingen for everyone who manages something", () => {
+  for (const me of [
+    coordinatorMeFixture,
+    organizationAdminMe,
+    twoOrganizationAdminMe,
+    platformAdminMeFixture,
+  ]) {
+    const labels = navigationFor(me).map((item) => item.label);
+    expect(labels[labels.indexOf("Aanmeldingen") + 1]).toBe("Putten");
+  }
+  expect(navigationFor(meFixture).map((item) => item.label)).not.toContain("Putten");
+  expect(navigationFor(applicantMeFixture).map((item) => item.label)).not.toContain("Putten");
 });

@@ -2,9 +2,13 @@ import type { RouteObject } from "react-router";
 import { RouteCrash } from "./layout/crash";
 import { PortalLayout } from "./layout/portal-layout";
 import { RequireAdminRole } from "./layout/require-admin-role";
+import { RequireManagesSomething } from "./layout/require-manages-something";
 import { RequirePlatformAdmin } from "./layout/require-platform-admin";
 import { AuditLogPage } from "./pages/audit-log-page";
 import { DeleteAccountPage } from "./pages/delete-account-page";
+import { DrainImportOverviewPage } from "./pages/drain-import-overview-page";
+import { DrainImportPage } from "./pages/drain-import-page";
+import { DrainsPage } from "./pages/drains-page";
 import { HomePage } from "./pages/home-page";
 import { MembershipRequestsPage } from "./pages/membership-requests-page";
 import { NotFoundPage } from "./pages/not-found-page";
@@ -61,6 +65,38 @@ const pages: RouteObject[] = [
   { path: "working-groups", element: <WorkingGroupsPage /> },
   { path: "working-groups/:workingGroupId", element: <WorkingGroupPage /> },
   { path: "membership-requests", element: <MembershipRequestsPage /> },
+  {
+    path: "drains",
+    element: (
+      <RequireManagesSomething>
+        <DrainsPage />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "drains/:drainId",
+    element: (
+      <RequireManagesSomething>
+        <DrainsPage />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "drains/import",
+    element: (
+      <RequireAdminRole>
+        <DrainImportPage />
+      </RequireAdminRole>
+    ),
+  },
+  {
+    path: "drains/imports/:drainImportId",
+    element: (
+      <RequireAdminRole>
+        <DrainImportOverviewPage />
+      </RequireAdminRole>
+    ),
+  },
   { path: "organizations", element: <OrganizationsPage /> },
   { path: "organizations/:organizationId", element: <OrganizationPage /> },
   {

@@ -118,6 +118,12 @@ for i in "${!served_dirs[@]}"; do
   [[ "$count" -gt 0 ]] || fail "release/$dir holds no source maps; the build should make them."
   leftover="$(find "$served" -name '*.map' -print -quit)"
   [[ -z "$leftover" ]] || fail "a source map is still in the release: ${leftover#"$root/"}"
+  # MapLibre's worker is copied as it is published (the map imports it with ?url), with a
+  # reference to a map that is not in the build. A page with a map serves it; drop the reference.
+  while IFS= read -r -d '' worker; do
+    sed -i.bak '/^\/\/# sourceMappingURL=/d' "$worker"
+    rm "$worker.bak"
+  done < <(find "$served" -type f -name 'maplibre-gl-worker-*.mjs' -print0)
   referencing="$(grep -rlE '^//# sourceMappingURL=|/\*# sourceMappingURL=' "$served" | head -n 1 || true)"
   [[ -z "$referencing" ]] ||
     fail "a served file still references a source map: ${referencing#"$root/"}"

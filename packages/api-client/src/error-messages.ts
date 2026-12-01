@@ -16,9 +16,10 @@ export function apiErrorCode(error: unknown): string | null {
 
 /**
  * The `issues` of an error the generated client threw, when it is our API's error body: which
- * field (`path`) a validation or conflict error is about. An empty list for anything else.
+ * field (`path`) a validation or conflict error is about, and for a drain file the stable `code`
+ * of the problem. An empty list for anything else.
  */
-export function apiErrorIssues(error: unknown): { path: string; message: string }[] {
+export function apiErrorIssues(error: unknown): { path: string; message: string; code?: string }[] {
   const parsed = apiErrorSchema.safeParse(error);
   return parsed.success ? (parsed.data.issues ?? []) : [];
 }

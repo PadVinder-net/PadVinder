@@ -11,20 +11,36 @@ import {
 } from "@padvinder/contracts";
 import {
   getDrain,
+  getOrganizationName,
   InvalidCursorError,
   listDrainMapPoints,
   listDrains,
+  listDrainsForDownload,
   organizationExists,
   type Db,
 } from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { drainsCsv } from "../drains-csv";
 import { apiError, errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
 import { toDrain, toDrainMapPoint } from "../serializers/drains";
 
 const organizationParamsSchema = z.object({ organizationId: z.uuid() });
 const drainParamsSchema = z.object({ drainId: z.uuid() });
+
+/** `Cast Organisatie` becomes `cast-organisatie`: accents folded, anything but a-z and 0-9 a dash. */
+function slugOf(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+const amsterdamDate = (now: Date) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(now);
 
 const notFound = () => apiError(404, apiErrorCodes.notFound, "Not found");
 
@@ -57,6 +73,35 @@ export const drainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         }
         throw error;
       }
+    },
+  );
+
+  app.get(
+    "/organizations/:organizationId/drains/download",
+    {
+      preHandler: app.requireActor,
+      schema: {
+        operationId: "downloadDrains",
+        summary: "Every drain of an organization as a CSV file, without names of people",
+        params: organizationParamsSchema,
+        response: {
+          200: z.string().describe("A CSV file (text/csv), not JSON"),
+          ...errorResponses(401, 403, 404),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { organizationId } = request.params;
+      authorize(request.actor!, { action: "drain.download", target: { organizationId } });
+      const name = await getOrganizationName(db, organizationId);
+      if (name === null) throw notFound();
+      const rows = await listDrainsForDownload(db, organizationId);
+      const filename = `putten-${slugOf(name)}-${amsterdamDate(new Date())}.csv`;
+      return reply
+        .type("text/csv; charset=utf-8")
+        .header("Content-Disposition", `attachment; filename="${filename}"`)
+        .header("Cache-Control", "no-store")
+        .send(drainsCsv(rows));
     },
   );
 

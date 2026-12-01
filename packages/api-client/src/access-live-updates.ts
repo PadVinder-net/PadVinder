@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { refetchAdministration } from "./administration";
+import { refetchDrains } from "./drains";
 import { refetchMembershipRequests } from "./membership";
 import { refetchMe } from "./me-query";
 import { subscribeToServerEvents } from "./server-events";
@@ -14,6 +15,7 @@ import { subscribeToServerEvents } from "./server-events";
  * - `membership-requests-changed` refetches the requests of that working group.
  * - Both also refetch the administration lists (managed working groups, organizations, member
  *   counts), which the portal pages show.
+ * - `drains-changed` refetches the drains of that organization.
  * - Every (re)open refetches all of them, because events sent while the connection was down are lost.
  * - When the server refuses the stream (a 401 after logging out elsewhere, a proxy's 502 during a
  *   deploy), me is refetched: if it is `null`, the gate shows the login screen and unmounts this
@@ -32,6 +34,7 @@ export function useAccessLiveUpdates(): void {
           void refetchMe(queryClient);
           refetchMembershipRequests(queryClient);
           void refetchAdministration(queryClient);
+          void refetchDrains(queryClient);
         },
         onClosed: () => void refetchMe(queryClient),
         events: {
@@ -43,6 +46,7 @@ export function useAccessLiveUpdates(): void {
             refetchMembershipRequests(queryClient, event.workingGroupId);
             void refetchAdministration(queryClient);
           },
+          "drains-changed": (event) => void refetchDrains(queryClient, event.organizationId),
         },
       }),
     [queryClient],

@@ -28,3 +28,11 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Destructive: Story = { args: { destructive: true } };
+export const WithCancelLabel: Story = {
+  args: {
+    title: "Putten importeren?",
+    text: "Er komen 18 nieuwe putten bij en 3 putten veranderen. Dit kun je niet ongedaan maken.",
+    confirmLabel: "Importeer",
+    cancelLabel: "Terug",
+  },
+};
