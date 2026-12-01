@@ -14,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { drainImportStatusSchema } from "@padvinder/contracts";
 import { users } from "./auth";
 import { organizations } from "./organizations";
 
@@ -34,14 +35,7 @@ const point = (name: string) => geometry(name, { type: "point", mode: "xy", srid
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
-export const drainImportStatuses = [
-  "preparing",
-  "streets_ready",
-  "ready",
-  "applied",
-  "failed",
-  "discarded",
-] as const;
+export const drainImportStatuses = drainImportStatusSchema.options;
 export const drainImportChanges = ["new", "changed", "unchanged", "missing"] as const;
 
 const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
@@ -59,7 +53,7 @@ export const drainImports = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     fileName: text("file_name").notNull(),
-    // Null once the import is applied, discarded or expired.
+    // Null once the import is discarded or expired; an applied import keeps its file.
     fileGzip: bytea("file_gzip"),
     fileSizeBytes: integer("file_size_bytes").notNull(),
     srid: integer("srid").notNull(),

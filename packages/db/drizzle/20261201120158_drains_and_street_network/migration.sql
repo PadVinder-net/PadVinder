@@ -44,7 +44,7 @@ CREATE TABLE "drain_imports" (
 	"far_from_street_count" integer,
 	"overview_drains_stamp" text,
 	CONSTRAINT "drain_imports_srid_source_check" CHECK ("srid_source" in ('file', 'form')),
-	CONSTRAINT "drain_imports_status_check" CHECK ("status" in ('preparing', 'streets_ready', 'ready', 'applied', 'failed', 'discarded'))
+	CONSTRAINT "drain_imports_status_check" CHECK ("status" in ('preparing', 'ready', 'failed', 'applied', 'discarded', 'expired'))
 );
 --> statement-breakpoint
 CREATE TABLE "drain_revisions" (

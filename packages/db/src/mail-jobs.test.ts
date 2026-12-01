@@ -494,7 +494,7 @@ test("the ready mail goes to whoever uploaded, while the import is ready", async
 test("the ready mail is dropped once the import was applied or discarded", async () => {
   const user = await addUser("Bram");
   const drainImportId = await addDrainImport(user.id);
-  for (const status of ["preparing", "streets_ready", "applied", "discarded", "failed"]) {
+  for (const status of ["preparing", "applied", "discarded", "expired", "failed"]) {
     await setStatus(drainImportId, status);
     expect(await loadMailJobData(t!.db, { kind: "drain-import-ready", drainImportId })).toBeNull();
   }

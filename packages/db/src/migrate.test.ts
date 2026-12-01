@@ -575,6 +575,14 @@ test("the drains migration applies to a database that holds organizations, users
         [organizationId, municipalId, distance, imp.rows[0].id],
       );
     }
+    await old.pool.query("update drain_imports set status = 'expired' where id = $1", [
+      imp.rows[0].id,
+    ]);
+    await expect(
+      old.pool.query("update drain_imports set status = 'streets_ready' where id = $1", [
+        imp.rows[0].id,
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "drain_imports_status_check" });
     const far = await old.pool.query(
       "select municipal_id, far_from_street from drains order by municipal_id",
     );
