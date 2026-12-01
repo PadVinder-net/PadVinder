@@ -5,6 +5,8 @@ export * from "./administration";
 export * from "./audit-log";
 export * from "./auth-client";
 export * from "./auth-gate";
+export * from "./drain-imports";
+export * from "./drains";
 export * from "./error-messages";
 export * from "./gate";
 export * from "./health-live-updates";
