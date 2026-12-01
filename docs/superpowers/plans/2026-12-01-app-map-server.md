@@ -202,6 +202,7 @@ Nothing beyond the usual merge: no migration, no environment variable, no new de
 2. **"Shown" is computed in SQL** in both the drain's list and the transect list from one rule, so the two cannot disagree.
 3. **The hook lives in this plan,** in its own file; wiring it into `useAccessLiveUpdates` is the app plan's, because plan 4b changes that file now.
 4. **No `Cache-Control` header:** the answer changes with every import and route save, and the app refetches on events.
+5. **A platform admin still meets the passkey modal on the portal's Putten page,** through the organization chooser (`GET /api/organizations` decides `admin.listAdministered`, which keeps its window). Left as it is, for now (decided by the maintainer on 1 December 2026).
 
 ## Deviations
 
