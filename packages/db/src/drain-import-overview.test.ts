@@ -11,6 +11,7 @@ import { createDrainImport, getDrainImport } from "./drain-imports";
 import { drainsStamp } from "./drains-lock";
 import type { MailJob } from "./mail-jobs";
 import { drainImportRows, drainImports, drains } from "./schema";
+import { importTestDrains } from "./drains-testing";
 import { cellOf } from "./street-network/cells";
 import { storeStreetNetwork } from "./street-network/store";
 
@@ -314,4 +315,28 @@ test("failDrainImport marks it failed and queues the failed mail once", async ()
   expect(record).toMatchObject({ status: "failed" });
   expect(record.failedAt).toBeInstanceOf(Date);
   expect(jobs).toEqual([{ kind: "drain-import-failed", drainImportId: id }]);
+});
+
+test("another organization's drain with the same municipal ID is not this one's: new, and not missing", async () => {
+  const other = await newOrganization();
+  await importTestDrains(t!.db, {
+    ...other,
+    drains: [{ municipalId: "1", longitude: LON, latitude: south(3) }],
+  });
+  const org = await newOrganization();
+  const id = await upload(org, [{ id: "1", lon: LON, lat: south(3) }]);
+  await buildDrainImportOverview(t!.db, id, { queueMail });
+  const rows = await rowsOf(id);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ municipalId: "1", change: "new", drainId: null });
+  expect((await getDrainImport(t!.db, id))!).toMatchObject({ newCount: 1, missingCount: 0 });
+});
+
+test("with no street segment near, the distance is null and the drain is far from a street", async () => {
+  const org = await newOrganization();
+  const id = await upload(org, [{ id: "1", lon: 6.9, lat: 53.2 }]);
+  await buildDrainImportOverview(t!.db, id, { queueMail });
+  const [row] = await rowsOf(id);
+  expect(row).toMatchObject({ change: "new", street: null, farFromStreet: true });
+  expect(row!.distanceToStreetM).toBeNull();
 });

@@ -3,6 +3,7 @@ import { FAR_FROM_STREET_M, MOVE_THRESHOLD_M } from "@padvinder/contracts";
 import type { Db, DbTransaction } from "./client";
 import { drainsStamp, lockOrganizationDrains } from "./drains-lock";
 import type { QueueMail } from "./mail-jobs";
+import { STREET_MARGIN_M } from "./street-network/cells";
 
 /** The nearest named segment names a drain on a nameless path within this distance, in meters. */
 const NAMED_STREET_RADIUS_M = 50;
@@ -161,6 +162,7 @@ async function findStreetsForNewAndMoved(tx: DbTransaction, drainImportId: strin
           select name, geom from street_segments
           order by geom <-> r2.location limit ${NEAREST_CANDIDATES}
         ) c
+        where st_distance(c.geom::geography, r2.location::geography) <= ${STREET_MARGIN_M}::float8
         order by distance_m limit 1
       ) nearest on true
       left join lateral (

@@ -1,12 +1,24 @@
 import { gunzipSync } from "node:zlib";
 import { count, eq, sql } from "drizzle-orm";
+import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createOrganization } from "./admin";
 import type { DrainImportJob } from "./drain-import-jobs";
-import { createDrainImport, getDrainImport, transformToWgs84 } from "./drain-imports";
+import { buildDrainImportOverview } from "./drain-import-overview";
+import {
+  applyDrainImport,
+  createDrainImport,
+  discardDrainImport,
+  expireDrainImports,
+  getDrainImport,
+  retryDrainImport,
+  transformToWgs84,
+} from "./drain-imports";
+import { liveEventsChannel, notify } from "./notifications";
 import { drainsStamp, organizationExists } from "./drains-lock";
-import { drainImportRows, drainImports } from "./schema";
+import { auditLogEntries, drainImportRows, drainImports, drainRevisions, drains } from "./schema";
+import { importTestDrains } from "./drains-testing";
 
 let t: TestDatabase | undefined;
 let base: { organizationId: string; createdBy: string; fileName: string };
@@ -264,4 +276,324 @@ test("drainsStamp is 0: for none and organizationExists tells", async () => {
   expect(await drainsStamp(t!.db, base.organizationId)).toBe("0:");
   expect(await organizationExists(t!.db, base.organizationId)).toBe(true);
   expect(await organizationExists(t!.db, "0198f9c0-0000-7000-8000-000000000000")).toBe(false);
+});
+
+// Applying, discarding, retrying and expiring.
+
+let orgCounter = 0;
+async function newOrg() {
+  orgCounter += 1;
+  const org = await createOrganization(
+    t!.db,
+    { name: `Apply ${orgCounter}`, adminEmail: `apply-${orgCounter}@example.test` },
+    { kind: "system" },
+  );
+  return { organizationId: org.id, createdBy: org.adminUserId };
+}
+const noMail = async () => {};
+const LON = 5.1;
+const spot = (id: string, meters: number, type = "kolk") =>
+  [id, LON + meters / 70000, 52.1, type] as const;
+
+function file(spots: (readonly [string, number, number, string])[]) {
+  return Buffer.from(
+    JSON.stringify({
+      type: "FeatureCollection",
+      features: spots.map(([id, x, y, type]) => ({
+        type: "Feature",
+        properties: { id, type },
+        geometry: { type: "Point", coordinates: [x, y] },
+      })),
+    }),
+  );
+}
+
+async function readyImport(
+  org: Awaited<ReturnType<typeof newOrg>>,
+  spots: (readonly [string, number, number, string])[],
+) {
+  const created = await createDrainImport(
+    t!.db,
+    { ...org, fileName: "p.geojson", file: file(spots), srid: 4326 },
+    { queueDrainImport },
+  );
+  if (created.outcome !== "created") throw new Error("not created");
+  const id = created.drainImport.id;
+  await buildDrainImportOverview(t!.db, id, { queueMail: noMail });
+  return id;
+}
+
+const apply = (id: string, actor: Parameters<typeof applyDrainImport>[2] = { kind: "system" }) =>
+  applyDrainImport(t!.db, { drainImportId: id }, actor, { queueDrainImport });
+const drainsOf = (organizationId: string) =>
+  t!.db.select().from(drains).where(eq(drains.organizationId, organizationId));
+const auditOf = (id: string) =>
+  t!.db.select().from(auditLogEntries).where(eq(auditLogEntries.subjectId, id));
+
+async function listen() {
+  const listener = new pg.Client({ connectionString: t!.url });
+  await listener.connect();
+  const received: { type: string; organizationId?: string }[] = [];
+  listener.on("notification", (m) => received.push(JSON.parse(m.payload ?? "")));
+  await listener.query(`LISTEN ${liveEventsChannel.name}`);
+  let marker = 0;
+  return {
+    async drain() {
+      const beatAt = new Date(Date.UTC(2027, 3, 1, 12, 0, marker++)).toISOString();
+      await t!.db.transaction((tx) =>
+        notify(tx, liveEventsChannel, { type: "worker-heartbeat", beatAt }),
+      );
+      for (let i = 0; i < 100; i++) {
+        const at = received.findIndex((e) => e.type === "worker-heartbeat");
+        if (at >= 0) {
+          return received.splice(0, at + 1).slice(0, at);
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      throw new Error("marker did not arrive");
+    },
+    close: () => listener.end(),
+  };
+}
+
+test("applying inserts the new drains, writes one audit entry and one event", async () => {
+  const org = await newOrg();
+  const id = await readyImport(org, [spot("1", 0), spot("2", 10)]);
+  const events = await listen();
+  const result = await apply(id, { kind: "user", userId: org.createdBy });
+  expect(result).toMatchObject({
+    outcome: "applied",
+    drainImport: { status: "applied", appliedBy: org.createdBy },
+  });
+  expect(await drainsOf(org.organizationId)).toHaveLength(2);
+  expect(await auditOf(id)).toEqual([
+    expect.objectContaining({
+      action: "drain_import.applied",
+      subjectType: "drain_import",
+      details: { newCount: 2, changedCount: 0, unchangedCount: 0, missingCount: 0 },
+    }),
+  ]);
+  expect(await events.drain()).toEqual([
+    { type: "drains-changed", organizationId: org.organizationId },
+  ]);
+  await events.close();
+});
+
+test("the same file twice: the second import is all unchanged and applying it changes nothing", async () => {
+  const org = await newOrg();
+  await apply(await readyImport(org, [spot("1", 0), spot("2", 10)]));
+  const before = await drainsOf(org.organizationId);
+  const second = await readyImport(org, [spot("1", 0), spot("2", 10)]);
+  const events = await listen();
+  expect(await apply(second)).toMatchObject({
+    outcome: "applied",
+    drainImport: { newCount: 0, changedCount: 0, unchangedCount: 2 },
+  });
+  expect(await auditOf(second)).toEqual([]);
+  expect(await events.drain()).toEqual([]);
+  await events.close();
+  expect(await t!.db.select().from(drainRevisions)).not.toContainEqual(
+    expect.objectContaining({ drainImportId: second }),
+  );
+  expect((await drainsOf(org.organizationId)).map((d) => d.updatedAt.getTime()).sort()).toEqual(
+    before.map((d) => d.updatedAt.getTime()).sort(),
+  );
+});
+
+test("a changed type and a moved drain each get a revision with before and after", async () => {
+  const org = await newOrg();
+  await apply(await readyImport(org, [spot("1", 0), spot("2", 10)]));
+  const stored = await drainsOf(org.organizationId);
+  const moved = await readyImport(org, [spot("1", 0, "nieuw type"), spot("2", 14)]);
+  expect(await apply(moved)).toMatchObject({
+    outcome: "applied",
+    drainImport: { changedCount: 2 },
+  });
+  const revisions = await t!.db
+    .select()
+    .from(drainRevisions)
+    .where(eq(drainRevisions.drainImportId, moved));
+  expect(revisions).toHaveLength(2);
+  const idOf = (m: string) => stored.find((d) => d.municipalId === m)!.id;
+  const typeRev = revisions.find((r) => r.drainId === idOf("1"))!;
+  expect(typeRev.before).toEqual({ type: "kolk" });
+  expect(typeRev.after).toEqual({ type: "nieuw type" });
+  const moveRev = revisions.find((r) => r.drainId === idOf("2"))!;
+  expect(Object.keys(moveRev.before as object).sort()).toEqual(
+    [
+      "distanceToStreetM",
+      "houseNumber",
+      "location",
+      "originalSrid",
+      "originalX",
+      "originalY",
+      "street",
+    ].sort(),
+  );
+  expect((moveRev.after as { location: { longitude: number } }).location.longitude).toBeCloseTo(
+    LON + 14 / 70000,
+    6,
+  );
+  const now = await drainsOf(org.organizationId);
+  expect(now.find((d) => d.municipalId === "1")!.type).toBe("nieuw type");
+  expect(now.find((d) => d.municipalId === "2")!.location.x).toBeCloseTo(LON + 14 / 70000, 6);
+});
+
+test("a drain missing from the file stays", async () => {
+  const org = await newOrg();
+  await apply(await readyImport(org, [spot("1", 0), spot("2", 10)]));
+  const next = await readyImport(org, [spot("1", 0)]);
+  expect(await apply(next)).toMatchObject({ outcome: "applied", drainImport: { missingCount: 1 } });
+  expect(await drainsOf(org.organizationId)).toHaveLength(2);
+});
+
+test("applying an applied import again answers already_applied and changes nothing", async () => {
+  const org = await newOrg();
+  const id = await readyImport(org, [spot("1", 0)]);
+  await apply(id);
+  expect(await apply(id)).toMatchObject({ outcome: "already_applied" });
+  expect(await auditOf(id)).toHaveLength(1);
+  expect(await apply("00000000-0000-7000-8000-000000000000")).toEqual({ outcome: "not_found" });
+});
+
+test("drainsStamp changes after an apply inserts drains and after it updates one", async () => {
+  const org = await newOrg();
+  const empty = await drainsStamp(t!.db, org.organizationId);
+  await apply(await readyImport(org, [spot("1", 0)]));
+  const inserted = await drainsStamp(t!.db, org.organizationId);
+  expect(inserted).not.toBe(empty);
+  await apply(await readyImport(org, [spot("1", 0, "ander type")]));
+  expect(await drainsStamp(t!.db, org.organizationId)).not.toBe(inserted);
+});
+
+test("two imports applied in turn: the second is outdated, goes back to preparing and is queued", async () => {
+  const org = await newOrg();
+  const a = await readyImport(org, [spot("1", 0)]);
+  const b = await readyImport(org, [spot("2", 10)]);
+  await apply(a);
+  jobs.length = 0;
+  const result = await apply(b);
+  expect(result).toMatchObject({
+    outcome: "outdated",
+    drainImport: {
+      status: "preparing",
+      streetsReadyAt: null,
+      newCount: null,
+      overviewDrainsStamp: null,
+    },
+  });
+  expect(jobs).toEqual([{ drainImportId: b }]);
+  expect(await drainsOf(org.organizationId)).toHaveLength(1);
+  await buildDrainImportOverview(t!.db, b, { queueMail: noMail });
+  expect(await apply(b)).toMatchObject({ outcome: "applied" });
+  expect(await drainsOf(org.organizationId)).toHaveLength(2);
+});
+
+test("two applies at the same moment insert the drains once", async () => {
+  const org = await newOrg();
+  const id = await readyImport(org, [spot("1", 0), spot("2", 10)]);
+  const results = await Promise.all([apply(id), apply(id)]);
+  expect(results.map((r) => r.outcome).sort()).toEqual(["already_applied", "applied"]);
+  expect(await drainsOf(org.organizationId)).toHaveLength(2);
+  expect(await auditOf(id)).toHaveLength(1);
+});
+
+test("an import that is not ready cannot be applied; a discarded one is closed", async () => {
+  const org = await newOrg();
+  const created = await createDrainImport(
+    t!.db,
+    { ...org, fileName: "p.geojson", file: file([spot("1", 0)]), srid: 4326 },
+    { queueDrainImport },
+  );
+  if (created.outcome !== "created") throw new Error("not created");
+  const id = created.drainImport.id;
+  expect(await apply(id)).toMatchObject({ outcome: "not_ready" });
+  await t!.db.update(drainImports).set({ status: "failed" }).where(eq(drainImports.id, id));
+  expect(await apply(id)).toMatchObject({ outcome: "not_ready" });
+  await discardDrainImport(t!.db, id);
+  expect(await apply(id)).toMatchObject({ outcome: "closed" });
+  expect(await drainsOf(org.organizationId)).toHaveLength(0);
+});
+
+test("discarding deletes the rows and the file, and is safe to repeat", async () => {
+  const org = await newOrg();
+  const id = await readyImport(org, [spot("1", 0)]);
+  expect(await discardDrainImport(t!.db, id)).toMatchObject({
+    outcome: "discarded",
+    drainImport: { status: "discarded" },
+  });
+  expect(
+    await t!.db.select().from(drainImportRows).where(eq(drainImportRows.drainImportId, id)),
+  ).toEqual([]);
+  const [row] = await t!.db.select().from(drainImports).where(eq(drainImports.id, id));
+  expect(row!.fileGzip).toBeNull();
+  expect(await discardDrainImport(t!.db, id)).toMatchObject({ outcome: "unchanged" });
+  const applied = await readyImport(org, [spot("9", 0)]);
+  await apply(applied);
+  expect(await discardDrainImport(t!.db, applied)).toMatchObject({ outcome: "closed" });
+  expect(await discardDrainImport(t!.db, "00000000-0000-7000-8000-000000000000")).toEqual({
+    outcome: "not_found",
+  });
+});
+
+test("retrying a failed import queues it again", async () => {
+  const org = await newOrg();
+  const id = await readyImport(org, [spot("1", 0)]);
+  const retry = () => retryDrainImport(t!.db, id, { queueDrainImport });
+  jobs.length = 0;
+  expect(await retry()).toMatchObject({ outcome: "unchanged" });
+  await t!.db
+    .update(drainImports)
+    .set({ status: "failed", failedAt: new Date(), streetsReadyAt: new Date() })
+    .where(eq(drainImports.id, id));
+  expect(await retry()).toMatchObject({
+    outcome: "queued",
+    drainImport: { status: "preparing", failedAt: null, streetsReadyAt: null },
+  });
+  expect(jobs).toEqual([{ drainImportId: id }]);
+  expect(await retry()).toMatchObject({ outcome: "unchanged" });
+  await discardDrainImport(t!.db, id);
+  expect(await retry()).toMatchObject({ outcome: "closed" });
+  expect(
+    await retryDrainImport(t!.db, "00000000-0000-7000-8000-000000000000", { queueDrainImport }),
+  ).toEqual({
+    outcome: "not_found",
+  });
+});
+
+test("an overview older than 7 days expires; an applied import never does", async () => {
+  const org = await newOrg();
+  const old = await readyImport(org, [spot("1", 0)]);
+  const fresh = await readyImport(org, [spot("2", 10)]);
+  const kept = await readyImport(org, [spot("3", 20)]);
+  await apply(kept);
+  const eightDays = new Date(Date.now() - 8 * 24 * 3600 * 1000);
+  await t!.db.update(drainImports).set({ readyAt: eightDays }).where(eq(drainImports.id, old));
+  await t!.db.update(drainImports).set({ readyAt: eightDays }).where(eq(drainImports.id, kept));
+  expect(await expireDrainImports(t!.db, new Date())).toBeGreaterThanOrEqual(1);
+  expect((await getDrainImport(t!.db, old))!.status).toBe("expired");
+  expect((await getDrainImport(t!.db, fresh))!.status).toBe("ready");
+  expect((await getDrainImport(t!.db, kept))!.status).toBe("applied");
+  expect(
+    await t!.db.select().from(drainImportRows).where(eq(drainImportRows.drainImportId, old)),
+  ).toEqual([]);
+  const [row] = await t!.db.select().from(drainImports).where(eq(drainImports.id, old));
+  expect(row!.fileGzip).toBeNull();
+  expect(await expireDrainImports(t!.db, new Date())).toBe(0);
+});
+
+test("importTestDrains stores drains through a real import", async () => {
+  const org = await newOrg();
+  const result = await importTestDrains(t!.db, {
+    ...org,
+    drains: [
+      { municipalId: "a", longitude: LON, latitude: 52.1 },
+      { municipalId: "b", longitude: LON + 0.0001, latitude: 52.1, type: "kolk" },
+    ],
+  });
+  expect(result.drainIds).toHaveLength(2);
+  expect((await drainsOf(org.organizationId)).map((d) => d.createdByImportId)).toEqual([
+    result.drainImportId,
+    result.drainImportId,
+  ]);
 });

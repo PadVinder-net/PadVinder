@@ -74,3 +74,14 @@ export async function notifyMembershipRequestsChanged(
     organizationId: group.organizationId,
   });
 }
+
+/**
+ * Tells the apps of the organization that its drains changed (an import was applied). Call it in
+ * the transaction that makes the change, and only when something changed.
+ */
+export async function notifyDrainsChanged(
+  tx: DbTransaction,
+  organizationId: string,
+): Promise<void> {
+  await notify(tx, liveEventsChannel, { type: "drains-changed", organizationId });
+}
