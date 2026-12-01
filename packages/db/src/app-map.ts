@@ -2,6 +2,7 @@ import type { AppMap, AppMapDrain, AppMapTransect } from "@padvinder/contracts";
 import { sql } from "drizzle-orm";
 import type { Access } from "./access";
 import type { Db } from "./client";
+import { parseEwkbLineString } from "./schema/geometry";
 
 export type AppMapAccess = Pick<Access, "memberships" | "adminOfOrganizationIds">;
 
@@ -43,7 +44,7 @@ type TransectRow = {
   working_group_name: string;
   drain_count: number;
   length_m: number;
-  line: { coordinates: number[][] };
+  line: string;
 };
 
 /**
@@ -95,7 +96,7 @@ export async function getAppMap(
       select t.organization_id, t.id, t.name, t.kind, t.color, t.working_group_id,
         wg.name as working_group_name,
         (select count(*)::int from transect_drains td where td.transect_id = t.id) as drain_count,
-        t.length_m, st_asgeojson(t.line::geometry, 15)::jsonb as line
+        t.length_m, t.line
       from transects t
       join working_groups wg on wg.id = t.working_group_id
       where t.organization_id = any(${ids}) and t.active and wg.active
@@ -115,8 +116,8 @@ export async function getAppMap(
           type: d.type,
           street: d.street,
           houseNumber: d.house_number,
-          longitude: Number(d.longitude),
-          latitude: Number(d.latitude),
+          longitude: d.longitude,
+          latitude: d.latitude,
           transects: d.transects,
         })),
       transects: transectRows.rows
@@ -127,12 +128,9 @@ export async function getAppMap(
           kind: t.kind,
           color: t.color,
           workingGroup: { id: t.working_group_id, name: t.working_group_name },
-          drainCount: Number(t.drain_count),
-          lengthM: Number(t.length_m),
-          line: {
-            type: "LineString" as const,
-            coordinates: t.line.coordinates.map(([x, y]) => [x!, y!] as [number, number]),
-          },
+          drainCount: t.drain_count,
+          lengthM: t.length_m,
+          line: parseEwkbLineString(t.line),
         })),
     })),
   };

@@ -100,8 +100,9 @@ async function newOrg(): Promise<Org> {
       },
       user,
     ).then((r) => ({ id: r.transectId }));
-  const a = (await route(noord, "A", [drains["D-1"]!, drains["D-2"]!])).id;
+  // Created in reverse name order, so a sort by creation or ID would fail the order tests.
   const b = (await route(zuid, "B", [drains["D-2"]!])).id;
+  const a = (await route(noord, "A", [drains["D-1"]!, drains["D-2"]!])).id;
   return { id: created.id, name, noord, zuid, drains, a, b, user };
 }
 
@@ -215,4 +216,21 @@ test("a route carries its working group, kind, drain count, length and line", as
   expect(route.lengthM).toBeGreaterThan(0);
   expect(route.line).toEqual((await getTransect(t!.db, o.a))!.line);
   expect(map.organizations[0]!.drains[0]).toMatchObject({ type: "kolk", longitude: 5.1725 });
+});
+
+test("organizations come by name, not by creation order", async () => {
+  counter += 1;
+  const make = (name: string) =>
+    createOrganization(
+      t!.db,
+      { name, adminEmail: `volgorde-${name.split(" ")[0]!.toLowerCase()}-${counter}@example.test` },
+      { kind: "system" },
+    );
+  const zeta = await make(`Zeta ${counter}`);
+  const alfa = await make(`alfa ${counter}`);
+  const map = await getAppMap(t!.db, {
+    access: { memberships: [], adminOfOrganizationIds: [zeta.id, alfa.id] },
+    organizationIds: [zeta.id, alfa.id],
+  });
+  expect(map.organizations.map((o) => o.name)).toEqual([`alfa ${counter}`, `Zeta ${counter}`]);
 });

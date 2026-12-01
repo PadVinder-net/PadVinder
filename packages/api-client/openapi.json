@@ -773,662 +773,6 @@
           "changes"
         ]
       },
-      "TransectKindInput": {
-        "type": "string",
-        "enum": [
-          "drain",
-          "regular"
-        ]
-      },
-      "PositionInput": {
-        "type": "array",
-        "items": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ]
-        },
-        "minItems": 2,
-        "maxItems": 2
-      },
-      "LineStringInput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "LineString"
-            ]
-          },
-          "coordinates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PositionInput"
-            }
-          }
-        },
-        "required": [
-          "type",
-          "coordinates"
-        ]
-      },
-      "MultiPointInput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "MultiPoint"
-            ]
-          },
-          "coordinates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PositionInput"
-            }
-          }
-        },
-        "required": [
-          "type",
-          "coordinates"
-        ]
-      },
-      "TransectRouteInput": {
-        "type": "object",
-        "properties": {
-          "waypoints": {
-            "$ref": "#/components/schemas/MultiPointInput"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineStringInput"
-          },
-          "drainIds": {
-            "maxItems": 200,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        },
-        "required": [
-          "waypoints",
-          "line",
-          "drainIds"
-        ],
-        "additionalProperties": false
-      },
-      "TransectSummaryInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKindInput"
-          },
-          "color": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ]
-          },
-          "drainCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lengthM": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "color",
-          "active",
-          "workingGroup",
-          "drainCount",
-          "lengthM"
-        ]
-      },
-      "TransectListResponseInput": {
-        "type": "object",
-        "properties": {
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectSummaryInput"
-            }
-          },
-          "nextCursor": {
-            "nullable": true,
-            "type": "string"
-          },
-          "matchingCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "transects",
-          "nextCursor",
-          "matchingCount"
-        ]
-      },
-      "TransectMapItemInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKindInput"
-          },
-          "color": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ]
-          },
-          "drainCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lengthM": {
-            "type": "number"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineStringInput"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "color",
-          "active",
-          "workingGroup",
-          "drainCount",
-          "lengthM",
-          "line"
-        ]
-      },
-      "TransectMapResponseInput": {
-        "type": "object",
-        "properties": {
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectMapItemInput"
-            }
-          }
-        },
-        "required": [
-          "transects"
-        ]
-      },
-      "TransectDrainInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "municipalId": {
-            "type": "string"
-          },
-          "street": {
-            "nullable": true,
-            "type": "string"
-          },
-          "houseNumber": {
-            "nullable": true,
-            "type": "string"
-          },
-          "longitude": {
-            "type": "number"
-          },
-          "latitude": {
-            "type": "number"
-          },
-          "position": {
-            "nullable": true,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "alongLine": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "municipalId",
-          "street",
-          "houseNumber",
-          "longitude",
-          "latitude",
-          "position",
-          "alongLine"
-        ]
-      },
-      "TransectInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "organizationId": {
-            "type": "string"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ]
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKindInput"
-          },
-          "name": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "lengthM": {
-            "type": "number"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineStringInput"
-          },
-          "waypoints": {
-            "$ref": "#/components/schemas/MultiPointInput"
-          },
-          "drains": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectDrainInput"
-            }
-          },
-          "alongDrains": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectDrainInput"
-            }
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-          },
-          "mayEdit": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "organizationId",
-          "workingGroup",
-          "kind",
-          "name",
-          "color",
-          "active",
-          "lengthM",
-          "line",
-          "waypoints",
-          "drains",
-          "alongDrains",
-          "updatedAt",
-          "mayEdit"
-        ]
-      },
-      "CreateTransectRequestInput": {
-        "type": "object",
-        "properties": {
-          "workingGroupId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "drain"
-            ]
-          },
-          "active": {
-            "default": true,
-            "type": "boolean"
-          },
-          "route": {
-            "$ref": "#/components/schemas/TransectRouteInput"
-          }
-        },
-        "required": [
-          "workingGroupId",
-          "name",
-          "kind",
-          "route"
-        ],
-        "additionalProperties": false
-      },
-      "UpdateTransectRequestInput": {
-        "type": "object",
-        "properties": {
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "workingGroupId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "route": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TransectRouteInput"
-              }
-            ]
-          }
-        },
-        "required": [
-          "updatedAt"
-        ],
-        "additionalProperties": false
-      },
-      "StreetNetworkInput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "FeatureCollection"
-            ]
-          },
-          "features": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "Feature"
-                  ]
-                },
-                "geometry": {
-                  "$ref": "#/components/schemas/LineStringInput"
-                },
-                "properties": {
-                  "type": "object",
-                  "properties": {
-                    "highway": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "nullable": true,
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "highway",
-                    "name"
-                  ]
-                }
-              },
-              "required": [
-                "type",
-                "geometry",
-                "properties"
-              ]
-            }
-          }
-        },
-        "required": [
-          "type",
-          "features"
-        ]
-      },
-      "AppMapDrainTransectInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          },
-          "workingGroupName": {
-            "type": "string"
-          },
-          "shown": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "color",
-          "workingGroupName",
-          "shown"
-        ]
-      },
-      "AppMapDrainInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "municipalId": {
-            "type": "string"
-          },
-          "type": {
-            "nullable": true,
-            "type": "string"
-          },
-          "street": {
-            "nullable": true,
-            "type": "string"
-          },
-          "houseNumber": {
-            "nullable": true,
-            "type": "string"
-          },
-          "longitude": {
-            "type": "number"
-          },
-          "latitude": {
-            "type": "number"
-          },
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapDrainTransectInput"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "municipalId",
-          "type",
-          "street",
-          "houseNumber",
-          "longitude",
-          "latitude",
-          "transects"
-        ]
-      },
-      "AppMapTransectInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKindInput"
-          },
-          "color": {
-            "type": "string"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ]
-          },
-          "drainCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lengthM": {
-            "type": "number"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineStringInput"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "color",
-          "workingGroup",
-          "drainCount",
-          "lengthM",
-          "line"
-        ]
-      },
-      "AppMapOrganizationInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "drains": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapDrainInput"
-            }
-          },
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapTransectInput"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "drains",
-          "transects"
-        ]
-      },
-      "AppMapInput": {
-        "type": "object",
-        "properties": {
-          "organizations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapOrganizationInput"
-            }
-          }
-        },
-        "required": [
-          "organizations"
-        ]
-      },
       "DrainInput": {
         "type": "object",
         "properties": {
@@ -2532,6 +1876,494 @@
         },
         "additionalProperties": false
       },
+      "TransectKindInput": {
+        "type": "string",
+        "enum": [
+          "drain",
+          "regular"
+        ]
+      },
+      "PositionInput": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "LineStringInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LineString"
+            ]
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PositionInput"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ]
+      },
+      "MultiPointInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MultiPoint"
+            ]
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PositionInput"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ]
+      },
+      "TransectRouteInput": {
+        "type": "object",
+        "properties": {
+          "waypoints": {
+            "$ref": "#/components/schemas/MultiPointInput"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineStringInput"
+          },
+          "drainIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "waypoints",
+          "line",
+          "drainIds"
+        ],
+        "additionalProperties": false
+      },
+      "TransectSummaryInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKindInput"
+          },
+          "color": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "active",
+          "workingGroup",
+          "drainCount",
+          "lengthM"
+        ]
+      },
+      "TransectListResponseInput": {
+        "type": "object",
+        "properties": {
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectSummaryInput"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          },
+          "matchingCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "transects",
+          "nextCursor",
+          "matchingCount"
+        ]
+      },
+      "TransectMapItemInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKindInput"
+          },
+          "color": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineStringInput"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "active",
+          "workingGroup",
+          "drainCount",
+          "lengthM",
+          "line"
+        ]
+      },
+      "TransectMapResponseInput": {
+        "type": "object",
+        "properties": {
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectMapItemInput"
+            }
+          }
+        },
+        "required": [
+          "transects"
+        ]
+      },
+      "TransectDrainInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "position": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "alongLine": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "street",
+          "houseNumber",
+          "longitude",
+          "latitude",
+          "position",
+          "alongLine"
+        ]
+      },
+      "TransectInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKindInput"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineStringInput"
+          },
+          "waypoints": {
+            "$ref": "#/components/schemas/MultiPointInput"
+          },
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectDrainInput"
+            }
+          },
+          "alongDrains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectDrainInput"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "mayEdit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "workingGroup",
+          "kind",
+          "name",
+          "color",
+          "active",
+          "lengthM",
+          "line",
+          "waypoints",
+          "drains",
+          "alongDrains",
+          "updatedAt",
+          "mayEdit"
+        ]
+      },
+      "CreateTransectRequestInput": {
+        "type": "object",
+        "properties": {
+          "workingGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "drain"
+            ]
+          },
+          "active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "route": {
+            "$ref": "#/components/schemas/TransectRouteInput"
+          }
+        },
+        "required": [
+          "workingGroupId",
+          "name",
+          "kind",
+          "route"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateTransectRequestInput": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "workingGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "route": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransectRouteInput"
+              }
+            ]
+          }
+        },
+        "required": [
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "StreetNetworkInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FeatureCollection"
+            ]
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "Feature"
+                  ]
+                },
+                "geometry": {
+                  "$ref": "#/components/schemas/LineStringInput"
+                },
+                "properties": {
+                  "type": "object",
+                  "properties": {
+                    "highway": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "highway",
+                    "name"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "geometry",
+                "properties"
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ]
+      },
       "VersionResponseInput": {
         "type": "object",
         "properties": {
@@ -2546,6 +2378,174 @@
         "required": [
           "minimumAppVersion",
           "commit"
+        ]
+      },
+      "AppMapDrainTransectInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroupName": {
+            "type": "string"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "workingGroupName",
+          "shown"
+        ]
+      },
+      "AppMapDrainInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrainTransectInput"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "type",
+          "street",
+          "houseNumber",
+          "longitude",
+          "latitude",
+          "transects"
+        ]
+      },
+      "AppMapTransectInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKindInput"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineStringInput"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "workingGroup",
+          "drainCount",
+          "lengthM",
+          "line"
+        ]
+      },
+      "AppMapOrganizationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrainInput"
+            }
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapTransectInput"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "drains",
+          "transects"
+        ]
+      },
+      "AppMapInput": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapOrganizationInput"
+            }
+          }
+        },
+        "required": [
+          "organizations"
         ]
       },
       "AccountSummary": {
@@ -3341,683 +3341,6 @@
         },
         "required": [
           "changes"
-        ],
-        "additionalProperties": false
-      },
-      "TransectKind": {
-        "type": "string",
-        "enum": [
-          "drain",
-          "regular"
-        ]
-      },
-      "Position": {
-        "type": "array",
-        "items": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "number"
-            }
-          ]
-        },
-        "minItems": 2,
-        "maxItems": 2
-      },
-      "LineString": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "LineString"
-            ]
-          },
-          "coordinates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Position"
-            }
-          }
-        },
-        "required": [
-          "type",
-          "coordinates"
-        ],
-        "additionalProperties": false
-      },
-      "MultiPoint": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "MultiPoint"
-            ]
-          },
-          "coordinates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Position"
-            }
-          }
-        },
-        "required": [
-          "type",
-          "coordinates"
-        ],
-        "additionalProperties": false
-      },
-      "TransectRoute": {
-        "type": "object",
-        "properties": {
-          "waypoints": {
-            "$ref": "#/components/schemas/MultiPoint"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineString"
-          },
-          "drainIds": {
-            "maxItems": 200,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        },
-        "required": [
-          "waypoints",
-          "line",
-          "drainIds"
-        ],
-        "additionalProperties": false
-      },
-      "TransectSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKind"
-          },
-          "color": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "drainCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lengthM": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "color",
-          "active",
-          "workingGroup",
-          "drainCount",
-          "lengthM"
-        ],
-        "additionalProperties": false
-      },
-      "TransectListResponse": {
-        "type": "object",
-        "properties": {
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectSummary"
-            }
-          },
-          "nextCursor": {
-            "nullable": true,
-            "type": "string"
-          },
-          "matchingCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "transects",
-          "nextCursor",
-          "matchingCount"
-        ],
-        "additionalProperties": false
-      },
-      "TransectMapItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKind"
-          },
-          "color": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "drainCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lengthM": {
-            "type": "number"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineString"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "color",
-          "active",
-          "workingGroup",
-          "drainCount",
-          "lengthM",
-          "line"
-        ],
-        "additionalProperties": false
-      },
-      "TransectMapResponse": {
-        "type": "object",
-        "properties": {
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectMapItem"
-            }
-          }
-        },
-        "required": [
-          "transects"
-        ],
-        "additionalProperties": false
-      },
-      "TransectDrain": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "municipalId": {
-            "type": "string"
-          },
-          "street": {
-            "nullable": true,
-            "type": "string"
-          },
-          "houseNumber": {
-            "nullable": true,
-            "type": "string"
-          },
-          "longitude": {
-            "type": "number"
-          },
-          "latitude": {
-            "type": "number"
-          },
-          "position": {
-            "nullable": true,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "alongLine": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "municipalId",
-          "street",
-          "houseNumber",
-          "longitude",
-          "latitude",
-          "position",
-          "alongLine"
-        ],
-        "additionalProperties": false
-      },
-      "Transect": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "organizationId": {
-            "type": "string"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKind"
-          },
-          "name": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "lengthM": {
-            "type": "number"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineString"
-          },
-          "waypoints": {
-            "$ref": "#/components/schemas/MultiPoint"
-          },
-          "drains": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectDrain"
-            }
-          },
-          "alongDrains": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TransectDrain"
-            }
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-          },
-          "mayEdit": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "organizationId",
-          "workingGroup",
-          "kind",
-          "name",
-          "color",
-          "active",
-          "lengthM",
-          "line",
-          "waypoints",
-          "drains",
-          "alongDrains",
-          "updatedAt",
-          "mayEdit"
-        ],
-        "additionalProperties": false
-      },
-      "CreateTransectRequest": {
-        "type": "object",
-        "properties": {
-          "workingGroupId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "drain"
-            ]
-          },
-          "active": {
-            "default": true,
-            "type": "boolean"
-          },
-          "route": {
-            "$ref": "#/components/schemas/TransectRoute"
-          }
-        },
-        "required": [
-          "workingGroupId",
-          "name",
-          "kind",
-          "active",
-          "route"
-        ],
-        "additionalProperties": false
-      },
-      "UpdateTransectRequest": {
-        "type": "object",
-        "properties": {
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "workingGroupId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "route": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TransectRoute"
-              }
-            ]
-          }
-        },
-        "required": [
-          "updatedAt"
-        ],
-        "additionalProperties": false
-      },
-      "StreetNetwork": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "FeatureCollection"
-            ]
-          },
-          "features": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "Feature"
-                  ]
-                },
-                "geometry": {
-                  "$ref": "#/components/schemas/LineString"
-                },
-                "properties": {
-                  "type": "object",
-                  "properties": {
-                    "highway": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "nullable": true,
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "highway",
-                    "name"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "type",
-                "geometry",
-                "properties"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "type",
-          "features"
-        ],
-        "additionalProperties": false
-      },
-      "AppMapDrainTransect": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          },
-          "workingGroupName": {
-            "type": "string"
-          },
-          "shown": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "color",
-          "workingGroupName",
-          "shown"
-        ],
-        "additionalProperties": false
-      },
-      "AppMapDrain": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "municipalId": {
-            "type": "string"
-          },
-          "type": {
-            "nullable": true,
-            "type": "string"
-          },
-          "street": {
-            "nullable": true,
-            "type": "string"
-          },
-          "houseNumber": {
-            "nullable": true,
-            "type": "string"
-          },
-          "longitude": {
-            "type": "number"
-          },
-          "latitude": {
-            "type": "number"
-          },
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapDrainTransect"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "municipalId",
-          "type",
-          "street",
-          "houseNumber",
-          "longitude",
-          "latitude",
-          "transects"
-        ],
-        "additionalProperties": false
-      },
-      "AppMapTransect": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TransectKind"
-          },
-          "color": {
-            "type": "string"
-          },
-          "workingGroup": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ],
-            "additionalProperties": false
-          },
-          "drainCount": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lengthM": {
-            "type": "number"
-          },
-          "line": {
-            "$ref": "#/components/schemas/LineString"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "color",
-          "workingGroup",
-          "drainCount",
-          "lengthM",
-          "line"
-        ],
-        "additionalProperties": false
-      },
-      "AppMapOrganization": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "drains": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapDrain"
-            }
-          },
-          "transects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapTransect"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "drains",
-          "transects"
-        ],
-        "additionalProperties": false
-      },
-      "AppMap": {
-        "type": "object",
-        "properties": {
-          "organizations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppMapOrganization"
-            }
-          }
-        },
-        "required": [
-          "organizations"
         ],
         "additionalProperties": false
       },
@@ -5178,6 +4501,509 @@
         },
         "additionalProperties": false
       },
+      "TransectKind": {
+        "type": "string",
+        "enum": [
+          "drain",
+          "regular"
+        ]
+      },
+      "Position": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "LineString": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LineString"
+            ]
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "additionalProperties": false
+      },
+      "MultiPoint": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MultiPoint"
+            ]
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "additionalProperties": false
+      },
+      "TransectRoute": {
+        "type": "object",
+        "properties": {
+          "waypoints": {
+            "$ref": "#/components/schemas/MultiPoint"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineString"
+          },
+          "drainIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "waypoints",
+          "line",
+          "drainIds"
+        ],
+        "additionalProperties": false
+      },
+      "TransectSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKind"
+          },
+          "color": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "active",
+          "workingGroup",
+          "drainCount",
+          "lengthM"
+        ],
+        "additionalProperties": false
+      },
+      "TransectListResponse": {
+        "type": "object",
+        "properties": {
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectSummary"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          },
+          "matchingCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "transects",
+          "nextCursor",
+          "matchingCount"
+        ],
+        "additionalProperties": false
+      },
+      "TransectMapItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKind"
+          },
+          "color": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineString"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "active",
+          "workingGroup",
+          "drainCount",
+          "lengthM",
+          "line"
+        ],
+        "additionalProperties": false
+      },
+      "TransectMapResponse": {
+        "type": "object",
+        "properties": {
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectMapItem"
+            }
+          }
+        },
+        "required": [
+          "transects"
+        ],
+        "additionalProperties": false
+      },
+      "TransectDrain": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "position": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "alongLine": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "street",
+          "houseNumber",
+          "longitude",
+          "latitude",
+          "position",
+          "alongLine"
+        ],
+        "additionalProperties": false
+      },
+      "Transect": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineString"
+          },
+          "waypoints": {
+            "$ref": "#/components/schemas/MultiPoint"
+          },
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectDrain"
+            }
+          },
+          "alongDrains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransectDrain"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "mayEdit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "workingGroup",
+          "kind",
+          "name",
+          "color",
+          "active",
+          "lengthM",
+          "line",
+          "waypoints",
+          "drains",
+          "alongDrains",
+          "updatedAt",
+          "mayEdit"
+        ],
+        "additionalProperties": false
+      },
+      "CreateTransectRequest": {
+        "type": "object",
+        "properties": {
+          "workingGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "drain"
+            ]
+          },
+          "active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "route": {
+            "$ref": "#/components/schemas/TransectRoute"
+          }
+        },
+        "required": [
+          "workingGroupId",
+          "name",
+          "kind",
+          "active",
+          "route"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateTransectRequest": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "workingGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "route": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransectRoute"
+              }
+            ]
+          }
+        },
+        "required": [
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "StreetNetwork": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FeatureCollection"
+            ]
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "Feature"
+                  ]
+                },
+                "geometry": {
+                  "$ref": "#/components/schemas/LineString"
+                },
+                "properties": {
+                  "type": "object",
+                  "properties": {
+                    "highway": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "highway",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "type",
+                "geometry",
+                "properties"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "additionalProperties": false
+      },
       "VersionResponse": {
         "type": "object",
         "properties": {
@@ -5192,6 +5018,180 @@
         "required": [
           "minimumAppVersion",
           "commit"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapDrainTransect": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroupName": {
+            "type": "string"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "workingGroupName",
+          "shown"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapDrain": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrainTransect"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "type",
+          "street",
+          "houseNumber",
+          "longitude",
+          "latitude",
+          "transects"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapTransect": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKind"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineString"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "workingGroup",
+          "drainCount",
+          "lengthM",
+          "line"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapOrganization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrain"
+            }
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapTransect"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "drains",
+          "transects"
+        ],
+        "additionalProperties": false
+      },
+      "AppMap": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapOrganization"
+            }
+          }
+        },
+        "required": [
+          "organizations"
         ],
         "additionalProperties": false
       }
