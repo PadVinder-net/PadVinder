@@ -74,7 +74,9 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
       const search = url.searchParams.get("search");
       const matching = own.filter(
         (candidate) =>
-          (!search || candidate.street === search || candidate.municipalId.includes(search)) &&
+          (!search ||
+            candidate.street?.includes(search) ||
+            candidate.municipalId.includes(search)) &&
           (url.searchParams.get("filter") !== "farFromStreet" || candidate.farFromStreet),
       );
       if (url.pathname.endsWith("/map")) {
@@ -228,6 +230,32 @@ test("search and filter go into the address and to the server", async () => {
   await waitFor(() =>
     expect(new URLSearchParams(router.state.location.search).has("filter")).toBe(false),
   );
+});
+
+test("searching while typing keeps the search box, the filters and the map mounted", async () => {
+  fakeApi(coordinatorMeFixture);
+  const user = userEvent.setup();
+  const { router } = renderPortal("/drains");
+  await screen.findByRole("row", { name: /VBS-001/ });
+  const box = screen.getByRole("searchbox", { name: "Zoek op putnummer of straat" });
+  const mount = screen.getByTestId("map-view-stub").getAttribute("data-mount");
+  await user.type(box, "Esd");
+  await waitFor(() =>
+    expect(new URLSearchParams(router.state.location.search).get("search")).toBe("Esd"),
+  );
+  // The new list is loading or loaded; either way the controls stayed.
+  expect(screen.getByRole("searchbox", { name: "Zoek op putnummer of straat" })).toBe(box);
+  expect(box).toHaveFocus();
+  await user.type(box, "oorn");
+  expect(box).toHaveValue("Esdoorn");
+  expect(screen.getByRole("radio", { name: "Alles" })).toBeInTheDocument();
+  expect(screen.getByTestId("map-view-stub")).toHaveAttribute("data-mount", mount!);
+  await waitFor(() =>
+    expect(new URLSearchParams(router.state.location.search).get("search")).toBe("Esdoorn"),
+  );
+  expect(await screen.findByRole("row", { name: /VBS-001/ })).toBeInTheDocument();
+  expect(box).toHaveFocus();
+  expect(screen.getByTestId("map-view-stub")).toHaveAttribute("data-mount", mount!);
 });
 
 test("a link to a drain of another organization switches to that organization", async () => {

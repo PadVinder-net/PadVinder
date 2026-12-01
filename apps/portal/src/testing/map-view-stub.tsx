@@ -1,9 +1,11 @@
 import type { MapRef, MapTarget, MapViewProps } from "@padvinder/ui/map";
-import { useImperativeHandle, type ReactNode } from "react";
+import { useImperativeHandle, useState, type ReactNode } from "react";
 import { vi } from "vitest";
 
 /** Every `easeTo` call of a stub map, so a test can see the map moved to a drain. */
 export const stubEaseTo = vi.fn();
+
+let mounts = 0;
 
 const key = (target: MapTarget | null | undefined) =>
   target ? `${target.kind}:${target.id}` : undefined;
@@ -24,6 +26,8 @@ export function MapViewStub({
   ref,
   ariaLabel,
 }: MapViewProps) {
+  // Which mount this is, so a test can tell a remount from a re-render.
+  const [mountId] = useState(() => ++mounts);
   useImperativeHandle(
     ref,
     () => ({ easeTo: stubEaseTo, getZoom: () => 14 }) as unknown as MapRef,
@@ -44,6 +48,7 @@ export function MapViewStub({
       role="region"
       aria-label={ariaLabel}
       data-testid="map-view-stub"
+      data-mount={mountId}
       data-hovered={key(hovered)}
       data-selected={key(selected)}
     >

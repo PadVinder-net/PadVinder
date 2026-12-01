@@ -278,10 +278,8 @@ function Drains({
           </div>
         ) : null}
       </div>
-      {list.error ? (
+      {list.error && !mapReady ? (
         <LoadError onRetry={list.refetch} />
-      ) : list.isPending ? (
-        <p className="text-lg">Putten laden…</p>
       ) : (
         <>
           <div className="mb-4 flex flex-col gap-4">
@@ -303,7 +301,11 @@ function Drains({
           <MapSplitLayout
             table={
               <div className="flex flex-col items-start gap-4">
-                {rows.length === 0 ? (
+                {list.error ? (
+                  <LoadError onRetry={list.refetch} />
+                ) : list.isPending ? (
+                  <p className="text-lg">Putten laden…</p>
+                ) : rows.length === 0 ? (
                   <p className="text-lg">
                     {list.organizationCount === 0
                       ? mayAdminister
