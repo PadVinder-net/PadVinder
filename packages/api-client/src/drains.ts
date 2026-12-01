@@ -82,7 +82,7 @@ function downloadFileName(response: Response): string {
  * Downloads the organization's drains as a CSV file. The generated call describes the answer as
  * JSON, so this uses `fetch`; a refusal throws the error body, like a generated call.
  */
-export function useDownloadDrains() {
+export function useDownloadDrains(options: { onError?(error: unknown): void } = {}) {
   return useMutation({
     mutationFn: async (organizationId: string) => {
       const response = await requestApi(`/api/organizations/${organizationId}/drains/download`, {
@@ -99,9 +99,11 @@ export function useDownloadDrains() {
         link.click();
         link.remove();
       } finally {
-        URL.revokeObjectURL(url);
+        // Not at once: Safari can cancel a download whose object URL is gone.
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
       }
     },
+    onError: (error) => options.onError?.(error),
   });
 }
 

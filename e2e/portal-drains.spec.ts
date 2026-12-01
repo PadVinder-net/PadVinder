@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { confirmSession } from "./helpers/database.ts";
-import { readMail } from "./helpers/mailpit.ts";
+import { newAddress, readMail } from "./helpers/mailpit.ts";
 import { createSession } from "./helpers/session.ts";
 import { createWorkingGroup, makeCoordinator } from "./helpers/working-groups.ts";
-import { newAddress } from "./helpers/mailpit.ts";
 
 // The five drains of the fixture are made up, in WGS84, near named ways of the recorded street
 // network; the seed stores the cells they need, so the worker never calls Overpass.

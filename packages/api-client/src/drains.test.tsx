@@ -122,10 +122,18 @@ test("useDownloadDrains saves the CSV under the name the server gave", async () 
     clicked.push(this.download);
   });
   const { result } = setup(() => useDownloadDrains(), undefined);
-  await act(async () => {
-    await result.current.mutateAsync(organizationId);
-  });
-  expect(urls[0]?.pathname).toBe(`/api/organizations/${organizationId}/drains/download`);
-  expect(clicked).toEqual(["putten-voorbeeldstad-2026-12-01.csv"]);
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:x");
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    await act(async () => {
+      await result.current.mutateAsync(organizationId);
+    });
+    expect(urls[0]?.pathname).toBe(`/api/organizations/${organizationId}/drains/download`);
+    expect(clicked).toEqual(["putten-voorbeeldstad-2026-12-01.csv"]);
+    // Not right after the click: Safari can cancel the download.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10_000);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:x");
+  } finally {
+    vi.useRealTimers();
+  }
 });

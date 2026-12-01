@@ -168,7 +168,13 @@ function Drains({
     params.get("filter") === "farFromStreet" ? "farFromStreet" : "all";
   const list = useDrains(organizationId, { search, filter });
   const map = useDrainMap(organizationId, { search, filter });
-  const download = useDownloadDrains();
+  const download = useDownloadDrains({
+    onError: (error) => {
+      // A missing confirmation opens the passkey modal and resends; no toast on top of it.
+      const code = apiErrorCode(error);
+      if (code !== "passkey_required") showToast(apiErrorMessage(code));
+    },
+  });
   const mayAdminister = me.user.isPlatformAdmin || administersOrganization(me, organizationId);
 
   // The search field is typed in at once and reaches the address after a pause.
@@ -264,11 +270,7 @@ function Drains({
               size="lg"
               variant="outline"
               disabled={download.isPending}
-              onClick={() =>
-                download.mutate(organizationId, {
-                  onError: (error) => showToast(apiErrorMessage(apiErrorCode(error))),
-                })
-              }
+              onClick={() => download.mutate(organizationId)}
             >
               Download putten
             </Button>

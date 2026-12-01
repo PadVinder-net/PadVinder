@@ -24,6 +24,8 @@ export type DrainImportUploadFormProps = {
   error: string | null;
   issues: { path: string; code?: string }[];
   onSubmit(input: { file: File; srid?: DrainSrid }): void;
+  /** Called when another file is chosen, so the page can drop the answer about the last one. */
+  onFileChange?(): void;
   /** For stories only: a file read on mount. */
   defaultFile?: File;
 };
@@ -36,6 +38,7 @@ export function DrainImportUploadForm({
   error,
   issues,
   onSubmit,
+  onFileChange,
   defaultFile,
 }: DrainImportUploadFormProps) {
   const [file, setFile] = useState<File | null>(null);
@@ -48,6 +51,7 @@ export function DrainImportUploadForm({
 
   async function choose(next: File) {
     const ticket = ++latest.current;
+    onFileChange?.();
     setFile(next);
     setChosen(null);
     setMissingSystem(false);
@@ -139,6 +143,8 @@ export function DrainImportUploadForm({
             className="sr-only"
             onChange={(event) => {
               const picked = event.target.files?.[0];
+              // Emptied, so picking the same file again fires another change.
+              event.target.value = "";
               if (picked) void choose(picked);
             }}
           />

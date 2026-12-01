@@ -1,3 +1,4 @@
+import { createQueryClient } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import type { Drain, DrainListResponse, DrainMapResponse, MeResponse } from "@padvinder/contracts";
 import {
@@ -18,6 +19,12 @@ import { answerRequests, errorResponse, recordRequests } from "../testing/reques
 vi.mock("@padvinder/ui/map", async () =>
   (await import("../testing/map-view-stub")).mapModuleWithStub(),
 );
+
+vi.mock("@simplewebauthn/browser", () => ({
+  browserSupportsWebAuthn: vi.fn(() => true),
+  startAuthentication: vi.fn(),
+  startRegistration: vi.fn(),
+}));
 
 const voorbeeldstad = "0192f3c0-0000-7000-8000-0000000000a1";
 const overstad = "0192f3c0-0000-7000-8000-0000000000a2";
@@ -158,6 +165,23 @@ test("Download putten asks for the file, and a refusal shows its Dutch text", as
     expect(requests.some((request) => request.path.endsWith("/drains/download"))).toBe(true),
   );
   expect(await screen.findByText("Dit mag je niet doen.")).toBeInTheDocument();
+});
+
+test("a download that needs a passkey opens the confirmation and shows no error toast", async () => {
+  fakeApi({
+    ...organizationAdminMe,
+    user: { ...organizationAdminMe.user, hasPasskey: true },
+    adminConfirmedUntil: null,
+  });
+  const user = userEvent.setup();
+  answerRequests(
+    (url) => url.pathname.endsWith("/drains/download"),
+    () => errorResponse(403, "passkey_required"),
+  );
+  renderPortal("/drains", createQueryClient());
+  await user.click(await screen.findByRole("button", { name: "Download putten" }));
+  expect(await screen.findByRole("dialog", { name: "Bevestig dat jij het bent" })).toBeVisible();
+  expect(screen.queryByText("Bevestig eerst met je toegangssleutel.")).toBeNull();
 });
 
 test("hovering a row accents the drain on the map, and hovering the drain accents the row", async () => {

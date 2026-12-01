@@ -165,3 +165,20 @@ test("issues show one line per row, and the note at 200", () => {
   expect(screen.getByText("Rij 1: geen putnummer (id).")).toBeVisible();
   expect(screen.getByText("Dit zijn de eerste 200 fouten.")).toBeVisible();
 });
+
+test("the file input is emptied after a pick, so the same file can be picked again", async () => {
+  const user = userEvent.setup();
+  setup();
+  const input = screen.getByLabelText<HTMLInputElement>("Bestand");
+  await user.upload(input, new File([geojson(2, true)], "putten.geojson"));
+  await screen.findByText("putten.geojson · 2 putten gevonden");
+  expect(input.value).toBe("");
+});
+
+test("onFileChange is called when a file is chosen", async () => {
+  const user = userEvent.setup();
+  const onFileChange = vi.fn();
+  setup({ onFileChange });
+  await user.upload(screen.getByLabelText("Bestand"), new File([geojson(2, true)], "a.geojson"));
+  expect(onFileChange).toHaveBeenCalledTimes(1);
+});

@@ -38,5 +38,5 @@ export function drainsCsv(rows: readonly DrainDownloadRow[]): string {
       text(row.transectNames.join(", ")),
     ].join(";"),
   );
-  return "﻿" + [HEADER.join(";"), ...lines].map((line) => `${line}\r\n`).join("");
+  return "\uFEFF" + [HEADER.join(";"), ...lines].map((line) => `${line}\r\n`).join("");
 }

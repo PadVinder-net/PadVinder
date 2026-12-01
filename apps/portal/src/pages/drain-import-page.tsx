@@ -52,7 +52,9 @@ function AllOrganizations() {
 function Upload({ organizations }: { organizations: Choice[] }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const upload = useUploadDrainImport();
+  const upload = useUploadDrainImport({
+    onUploaded: (drainImport) => void navigate(`/drains/imports/${drainImport.id}`),
+  });
   const requested = params.get("organization");
   const organizationId = organizations.some((organization) => organization.id === requested)
     ? requested!
@@ -80,12 +82,8 @@ function Upload({ organizations }: { organizations: Choice[] }) {
         pending={upload.isPending}
         error={upload.error && code !== "invalid_drain_file" ? apiErrorMessage(code) : null}
         issues={issues}
-        onSubmit={({ file, srid }) =>
-          upload.mutate(
-            { organizationId, file, srid },
-            { onSuccess: (drainImport) => void navigate(`/drains/imports/${drainImport.id}`) },
-          )
-        }
+        onFileChange={() => upload.reset()}
+        onSubmit={({ file, srid }) => upload.mutate({ organizationId, file, srid })}
       />
     </main>
   );

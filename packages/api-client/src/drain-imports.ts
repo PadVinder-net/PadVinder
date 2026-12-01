@@ -32,7 +32,9 @@ const notFoundIsFinal = (failureCount: number, error: unknown) =>
  * `fetch`; `srid` goes before `file`, so the server knows the coordinate system when it reads the
  * file. A refusal throws the error body, with its `issues` (`apiErrorIssues`).
  */
-export function useUploadDrainImport() {
+export function useUploadDrainImport(
+  options: { onUploaded?(drainImport: DrainImport): void } = {},
+) {
   return useMutation({
     mutationFn: async ({
       organizationId,
@@ -53,6 +55,7 @@ export function useUploadDrainImport() {
       if (!response.ok) await throwApiError(response);
       return drainImportSchema.parse(await response.json());
     },
+    onSuccess: (drainImport) => options.onUploaded?.(drainImport),
   });
 }
 

@@ -17,7 +17,7 @@ const row: DrainDownloadRow = {
 
 test("the header and one row, for Dutch Excel", () => {
   expect(drainsCsv([row])).toBe(
-    "﻿Putnummer;Type;Straat;Huisnummer;Lengtegraad;Breedtegraad;Originele X;Originele Y;Origineel stelsel;Trajecten\r\n" +
+    "\uFEFFPutnummer;Type;Straat;Huisnummer;Lengtegraad;Breedtegraad;Originele X;Originele Y;Origineel stelsel;Trajecten\r\n" +
       "VBS-001;kolk rond;Esdoornlaan;14;5,1741234;52,0320001;136912,34;453711,08;EPSG:28992;\r\n",
   );
 });
