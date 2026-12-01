@@ -19,7 +19,8 @@ import type { FastifyInstance } from "fastify";
 import { v7 as uuidv7 } from "uuid";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { startNotificationHub, type NotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import { openEvents } from "../test-open-events";
@@ -46,8 +47,16 @@ beforeEach(async () => {
     notifications: hub,
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
-  ctx = { app, mailer, mailQueue, t, close: async () => {} };
+  ctx = {
+    app,
+    mailer,
+    mailQueue,
+    drainImportQueue: createMemoryDrainImportQueue(),
+    t,
+    close: async () => {},
+  };
   cast = await createCast(ctx);
   baseUrl = await app.listen({ port: 0, host: "127.0.0.1" });
 });

@@ -35,6 +35,10 @@ export type Permission =
   | { action: "organization.rename"; target: OrganizationTarget }
   | { action: "organization.manageAdmins"; target: OrganizationTarget }
   | { action: "organization.createWorkingGroup"; target: OrganizationTarget }
+  | { action: "drain.view"; target: OrganizationTarget }
+  | { action: "drain.import"; target: OrganizationTarget; apply: boolean }
+  | { action: "drain.download"; target: OrganizationTarget }
+  | { action: "streetNetwork.view"; target: OrganizationTarget }
   | {
       action: "organization.resetAdminPasskeys";
       target: OrganizationTarget;
@@ -78,6 +82,12 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
       return "recent";
     case "passkeys.add":
       return permission.hasPasskey ? "recent" : "none";
+    case "drain.import":
+      return permission.apply ? "recent" : "confirmed";
+    case "drain.view":
+    case "drain.download":
+    case "streetNetwork.view":
+      return "confirmed";
     case "passkeys.listOwn":
     case "system.viewDatabaseDetails":
     case "system.triggerTestError":
@@ -124,6 +134,20 @@ export function organizationRelationTo(
   if (actor.isPlatformAdmin) return "platformAdmin";
   if (actor.adminOfOrganizationIds.includes(target.organizationId)) return "organizationAdmin";
   return "outsider";
+}
+
+/** The strongest relation the actor has to an organization, counting memberships of its active working groups. */
+export function memberRelationTo(
+  actor: Actor,
+  target: OrganizationTarget,
+): "platformAdmin" | "organizationAdmin" | "coordinator" | "volunteer" | "outsider" {
+  const admin = organizationRelationTo(actor, target);
+  if (admin !== "outsider") return admin;
+  const inOrganization = actor.memberships.filter(
+    (m) => m.organizationId === target.organizationId,
+  );
+  if (inOrganization.some((m) => m.isCoordinator)) return "coordinator";
+  return inOrganization.length > 0 ? "volunteer" : "outsider";
 }
 
 const staff: readonly Relation[] = ["platformAdmin", "organizationAdmin", "coordinator"];
@@ -182,6 +206,27 @@ function decideByRoles(actor: Actor, permission: Permission): Exclude<Decision, 
           return "forbidden";
         default: {
           // A new organization action without a rule is a type error here, never a silent "allowed".
+          const unreachable: never = permission;
+          throw new Error(`No rule for ${JSON.stringify(unreachable)}`);
+        }
+      }
+    }
+    case "drain.view":
+    case "drain.import":
+    case "drain.download":
+    case "streetNetwork.view": {
+      const relation = memberRelationTo(actor, permission.target);
+      if (relation === "outsider") return "hidden";
+      const isAdmin = relation === "platformAdmin" || relation === "organizationAdmin";
+      switch (permission.action) {
+        case "drain.view":
+          return "allowed";
+        case "drain.import":
+        case "drain.download":
+          return isAdmin ? "allowed" : "forbidden";
+        case "streetNetwork.view":
+          return isAdmin || relation === "coordinator" ? "allowed" : "forbidden";
+        default: {
           const unreachable: never = permission;
           throw new Error(`No rule for ${JSON.stringify(unreachable)}`);
         }

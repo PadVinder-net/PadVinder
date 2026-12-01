@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { loadWorkerEnv } from "./env";
+import { DEFAULT_OVERPASS_ENDPOINTS } from "./jobs/overpass-client";
 
 const valid = {
   DATABASE_URL: "postgres://x",
@@ -21,6 +22,7 @@ test("parses a valid environment and defaults LOG_LEVEL to info", () =>
     SMTP_HOST: "localhost",
     SMTP_PORT: 54325,
     MAIL_FROM: "PadVinder <noreply@padvinder.test>",
+    OVERPASS_ENDPOINTS: DEFAULT_OVERPASS_ENDPOINTS,
   }));
 
 test("rejects an unknown LOG_LEVEL", () =>
@@ -89,4 +91,22 @@ test("reads PADVINDER_ENVIRONMENT; an empty one is the default, development", ()
 test("rejects an unknown PADVINDER_ENVIRONMENT", () =>
   expect(() => loadWorkerEnv({ ...valid, PADVINDER_ENVIRONMENT: "prod" })).toThrow(
     /PADVINDER_ENVIRONMENT/,
+  ));
+
+test.each([
+  [undefined, DEFAULT_OVERPASS_ENDPOINTS],
+  ["none", []],
+  [
+    "https://a.test/api/interpreter,https://b.test/x",
+    ["https://a.test/api/interpreter", "https://b.test/x"],
+  ],
+])("OVERPASS_ENDPOINTS %j", (value, expected) =>
+  expect(loadWorkerEnv({ ...valid, OVERPASS_ENDPOINTS: value }).OVERPASS_ENDPOINTS).toEqual(
+    expected,
+  ),
+);
+
+test("an http Overpass address is refused", () =>
+  expect(() => loadWorkerEnv({ ...valid, OVERPASS_ENDPOINTS: "http://a.test/x" })).toThrow(
+    /OVERPASS_ENDPOINTS/,
   ));

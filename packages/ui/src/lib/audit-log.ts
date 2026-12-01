@@ -27,6 +27,7 @@ export const auditActionGroupLabels: Record<AuditActionGroup, string> = {
   membership: "Leden en aanmeldingen",
   account: "Accounts",
   species: "Soorten",
+  drains: "Putten",
 };
 
 const person = (entry: AuditLogEntry) =>
@@ -39,6 +40,12 @@ const species = (entry: AuditLogEntry) => entry.species?.dutchName ?? "een soort
 function detailText(entry: AuditLogEntry, key: string): string | undefined {
   const value = entry.details[key];
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+/** A number of `details`; `0` when absent or not a number. */
+function count(entry: AuditLogEntry, key: string): number {
+  const value = entry.details[key];
+  return typeof value === "number" ? value : 0;
 }
 
 /** `{from} wordt {to}` when the entry holds both, prefixed with `label` when given. */
@@ -111,6 +118,8 @@ const sentences: Record<AuditAction, (entry: AuditLogEntry) => string> = {
     )}`,
   "species.deactivated": (entry) => `Soort uitgezet: ${species(entry)}`,
   "species.activated": (entry) => `Soort aangezet: ${species(entry)}`,
+  "drain_import.applied": (entry) =>
+    `Putten geïmporteerd: ${count(entry, "newCount")} nieuw, ${count(entry, "changedCount")} gewijzigd`,
 };
 
 function isKnownAction(action: string): action is AuditAction {

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { MailJob } from "@padvinder/db";
 import { createTestDatabase, startStallingProxy, type TestDatabase } from "@padvinder/db/testing";
-import { MAIL_QUEUE } from "@padvinder/mail";
+import { DRAIN_IMPORT_QUEUE, MAIL_QUEUE } from "@padvinder/queues";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { startMailQueue } from "./mail-queue";
+import { startJobQueue } from "./job-queue";
 
 const job: MailJob = {
   kind: "organization-admin",
@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 function queueFor(url: string) {
-  const queue = startMailQueue({ DATABASE_URL: url }, { onError: (error) => console.error(error) });
+  const queue = startJobQueue({ DATABASE_URL: url }, { onError: (error) => console.error(error) });
   stops.push(() => queue.stop());
   return queue;
 }
@@ -64,6 +64,24 @@ test("the API's queue starts on first use and a job sent through it reaches the 
     });
   });
   expect(await received).toEqual(job);
+});
+
+test("a drain import job goes in its own queue, and rolls back with its transaction", async () => {
+  const queue = queueFor(t!.url);
+  const drainImportId = randomUUID();
+  await expect(
+    t!.db.transaction(async (tx) => {
+      await queue.queueDrainImport(tx, { drainImportId });
+      throw new Error("rolled back");
+    }),
+  ).rejects.toThrow("rolled back");
+  const boss = await reader();
+  expect(await boss.fetch(DRAIN_IMPORT_QUEUE)).toEqual([]);
+
+  await t!.db.transaction((tx) => queue.queueDrainImport(tx, { drainImportId }));
+  const [found] = await boss.fetch(DRAIN_IMPORT_QUEUE);
+  expect(found?.data).toEqual({ drainImportId });
+  expect(await boss.fetch(MAIL_QUEUE)).toEqual([]);
 });
 
 test("a job queued in a transaction that rolls back is gone with it", async () => {
@@ -134,7 +152,7 @@ test("a first use against a hung database gives up soon, and the next use works"
 }, 15_000);
 
 test("stop before any use opens nothing, and a stopped queue refuses", async () => {
-  const queue = startMailQueue({ DATABASE_URL: "postgres://padvinder:padvinder@127.0.0.1:1/none" });
+  const queue = startJobQueue({ DATABASE_URL: "postgres://padvinder:padvinder@127.0.0.1:1/none" });
   await queue.stop();
   await expect(t!.db.transaction((tx) => queue.queueMail(tx, job))).rejects.toThrow(/stopped/);
 });

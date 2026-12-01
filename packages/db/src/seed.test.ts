@@ -10,6 +10,10 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { listDrains } from "./drains";
+import { seedDrainPositions } from "./seed-drains";
+import { cellsAround, missingStreetCells, STREET_MARGIN_M } from "./street-network/cells";
+import { sql } from "drizzle-orm";
 import { assertLocalSeed, seed, SEED_MEMBERSHIP_REQUEST_ID } from "./seed";
 import { createTestDatabase, type TestDatabase } from "./testing";
 
@@ -204,4 +208,31 @@ test("the seed refuses an https origin", () => {
   );
   expect(() => assertLocalSeed("http://localhost:4101")).not.toThrow();
   expect(() => assertLocalSeed(undefined)).not.toThrow();
+});
+
+const voorbeeldstadId = async () =>
+  (await listOrganizations(t!.db)).find((o) => o.name === "Paddentrek Voorbeeldstad")!.id;
+
+test("the seed gives Voorbeeldstad 24 drains with streets, and a second run changes nothing", async () => {
+  await seed(t!.db);
+  const organizationId = await voorbeeldstadId();
+  const first = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50 });
+  await seed(t!.db);
+  const drains = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50 });
+  expect(drains).toEqual(first);
+  expect(drains.matchingCount).toBe(24);
+  expect(drains.drains.filter((d) => d.street !== null).length).toBeGreaterThanOrEqual(23);
+  const far = await listDrains(t!.db, { organizationId, filter: "farFromStreet", pageSize: 50 });
+  expect(far.matchingCount).toBe(1);
+  const positions = await seedDrainPositions(t!.db);
+  expect(await missingStreetCells(t!.db, cellsAround(positions, STREET_MARGIN_M))).toEqual([]);
+});
+
+test("the seed queues no mail and no job", async () => {
+  await seed(t!.db);
+  // The seed has no queue: the pg-boss tables are not even there.
+  const result = await t!.db.execute<{ found: string | null }>(
+    sql`select to_regclass('pgboss.job')::text as found`,
+  );
+  expect(result.rows[0]?.found).toBeNull();
 });

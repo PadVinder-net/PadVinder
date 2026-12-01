@@ -17,7 +17,8 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { buildApp } from "../app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { startNotificationHub, type NotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import { createCast, type Cast } from "../testing/cast";
@@ -82,10 +83,18 @@ beforeAll(async () => {
     notifications: hub,
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     sessionRecheckMs: RECHECK_MS,
     logger: log.logger,
   });
-  ctx = { app, mailer, mailQueue, t, close: async () => {} };
+  ctx = {
+    app,
+    mailer,
+    mailQueue,
+    drainImportQueue: createMemoryDrainImportQueue(),
+    t,
+    close: async () => {},
+  };
   cast = await createCast(ctx);
   admin = cast.members.platformAdmin.headers;
   baseUrl = await app.listen({ port: 0, host: "127.0.0.1" });
@@ -96,6 +105,7 @@ beforeAll(async () => {
     notifications: hub,
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     sessionRecheckMs: STEADY_RECHECK_MS,
     logger: log.logger,
   });
@@ -233,12 +243,14 @@ test("app.close() ends open streams promptly", async () => {
     notifications: hub2,
     mailer: mailer2,
     queueMail: mailQueue2.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
   const url = await app2.listen({ port: 0, host: "127.0.0.1" });
   const ctx2: TestApp = {
     app: app2,
     mailer: mailer2,
     mailQueue: mailQueue2,
+    drainImportQueue: createMemoryDrainImportQueue(),
     t: t2,
     close: async () => {},
   };

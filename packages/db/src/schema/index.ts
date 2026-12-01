@@ -5,3 +5,6 @@ export * from "./worker-heartbeats";
 export * from "./audit-log";
 export * from "./membership-requests";
 export * from "./species";
+export * from "./drains";
+export * from "./geometry";
+export * from "./street-network";

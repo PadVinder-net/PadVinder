@@ -8,7 +8,14 @@ export type AuditActor = { kind: "user"; userId: string } | { kind: "system" };
 export type { AuditAction };
 
 export type AuditSubject = {
-  type: "user" | "organization" | "working_group" | "membership" | "membership_request" | "species";
+  type:
+    | "user"
+    | "organization"
+    | "working_group"
+    | "membership"
+    | "membership_request"
+    | "species"
+    | "drain_import";
   id: string;
 };
 

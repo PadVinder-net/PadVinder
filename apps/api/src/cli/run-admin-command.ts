@@ -7,6 +7,7 @@ import {
   createWorkingGroup,
   grantCoordinator,
   grantOrganizationAdmin,
+  getDrainImportErrorLog,
   grantPlatformAdmin,
   listOrganizations,
   normalizeEmail,
@@ -60,6 +61,8 @@ const helpLines = [
   "  revoke-organization-admin --email <address> --organization <id>",
   "  grant-coordinator --email <address> --working-group <id>",
   "  revoke-coordinator --email <address> --working-group <id>",
+  "  drain-import-error-log --id <id>                  Prints the log of the run that failed a drain",
+  "                                                    import, or 'no error log'; fails for an unknown ID",
   "",
   "An organization always has an admin, and an active working group a coordinator: the last one",
   "cannot be revoked. list marks data from before that rule with [no admin] or [no coordinator].",
@@ -71,7 +74,8 @@ type Handler = {
   options: readonly string[];
   /** Options that may be left out. */
   optional?: readonly string[];
-  run(values: Record<string, string | undefined>, deps: AdminDeps): Promise<void>;
+  /** Resolves to an exit code when the command fails by itself; otherwise 0. */
+  run(values: Record<string, string | undefined>, deps: AdminDeps): Promise<void | number>;
 };
 
 const printChange = (deps: AdminDeps, result: RoleChange, email: string) => {
@@ -80,7 +84,7 @@ const printChange = (deps: AdminDeps, result: RoleChange, email: string) => {
 };
 
 /** Options that hold an ID; a typo gets one clear line instead of a database error. */
-const idOptions = new Set(["organization", "working-group"]);
+const idOptions = new Set(["organization", "working-group", "id"]);
 
 const commands: Record<string, Handler> = {
   list: {
@@ -164,6 +168,17 @@ const commands: Record<string, Handler> = {
       printChange(deps, await grantCoordinator(deps.db, input, system), v.email!);
     },
   },
+  "drain-import-error-log": {
+    options: ["id"],
+    async run(v, { db, out, err }) {
+      const log = await getDrainImportErrorLog(db, v.id!);
+      if (log === undefined) {
+        err("drain-import-error-log: There is no drain import with that ID.");
+        return 1;
+      }
+      out(log === null ? "no error log" : log.trimEnd());
+    },
+  },
   "revoke-coordinator": {
     options: ["email", "working-group"],
     async run(v, deps) {
@@ -210,8 +225,7 @@ export async function runAdminCommand(argv: string[], deps: AdminDeps): Promise<
         return 1;
       }
     }
-    await handler.run(given, deps);
-    return 0;
+    return (await handler.run(given, deps)) ?? 0;
   } catch (error) {
     if (error instanceof AdminError) {
       deps.err(`${command}: ${adminErrorText[error.code]}`);

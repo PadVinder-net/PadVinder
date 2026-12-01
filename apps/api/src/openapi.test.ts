@@ -1,7 +1,8 @@
 import { createDb } from "@padvinder/db";
 import { expect, test } from "vitest";
 import { buildApp } from "./app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { createNoopNotificationHub } from "./realtime/notification-hub";
 import { testEnv } from "./test-env";
 
@@ -13,6 +14,7 @@ test("documents getHealth and getVersion with named components", async () => {
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
   await app.ready();
   const doc = app.swagger();
@@ -36,6 +38,7 @@ test("documents getMe and updateMe with their error responses as ApiError", asyn
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
   await app.ready();
   const doc = app.swagger();
@@ -63,6 +66,7 @@ test("leaves the Sentry tunnel out: the browser SDK is its only caller", async (
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
   await app.ready();
   const doc = app.swagger();

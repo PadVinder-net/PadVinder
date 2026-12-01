@@ -6,7 +6,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildApp } from "../app";
 import type { ApiEnv } from "../env";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 
@@ -24,6 +25,7 @@ async function makeApp(env: ApiEnv) {
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
   return { app, close: async () => (await app.close(), await pool.end()) };
 }

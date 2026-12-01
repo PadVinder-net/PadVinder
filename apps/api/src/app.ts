@@ -1,5 +1,5 @@
 import swagger from "@fastify/swagger";
-import type { Db, QueueMail } from "@padvinder/db";
+import type { Db, QueueDrainImport, QueueMail } from "@padvinder/db";
 import type { Logger } from "@padvinder/logging";
 import type { MonitoringSettings } from "@padvinder/monitoring";
 import Fastify, {
@@ -34,6 +34,8 @@ import { organizationRoutes } from "./routes/organizations";
 import { passkeyRoutes } from "./routes/passkeys";
 import { platformAdminRoutes } from "./routes/platform-admins";
 import { problemReportRoutes } from "./routes/problem-reports";
+import { drainImportRoutes } from "./routes/drain-imports";
+import { drainRoutes } from "./routes/drains";
 import { speciesRoutes } from "./routes/species";
 import { sentryTunnelRoutes } from "./routes/sentry-tunnel";
 import { systemRoutes } from "./routes/system";
@@ -52,6 +54,11 @@ export type AppDeps = {
    * pass the memory queue.
    */
   queueMail: QueueMail;
+  /**
+   * Queues the preparation of a drain import, in the transaction that stores it; the worker
+   * fetches the streets. Tests pass the memory queue.
+   */
+  queueDrainImport: QueueDrainImport;
   /** The logger of the app and its requests. Absent means no logging (most tests). */
   logger?: Logger;
   /**
@@ -144,6 +151,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       await api.register(passkeyRoutes, { db: deps.db, queueMail: deps.queueMail });
       await api.register(userRoutes, { db: deps.db });
       await api.register(speciesRoutes, { db: deps.db });
+      await api.register(drainRoutes, { db: deps.db });
+      await api.register(drainImportRoutes, {
+        db: deps.db,
+        queueDrainImport: deps.queueDrainImport,
+      });
       await api.register(auditLogRoutes, { db: deps.db });
       await api.register(systemRoutes, { db: deps.db });
       await api.register(membershipRequestRoutes, {

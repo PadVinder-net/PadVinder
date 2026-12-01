@@ -1,6 +1,9 @@
+import { gzipSync } from "node:zlib";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
+  createOrganization,
+  drainImports,
   organizationAdmins,
   organizations,
   users,
@@ -343,4 +346,46 @@ test("an ID option that is not a UUID exits 1 with one line", async () => {
 test("--help warns that grants create accounts", async () => {
   await run("--help");
   expect(out.join("\n")).toMatch(/create the account/);
+});
+
+test("drain-import-error-log prints the log, says when there is none, and fails for an unknown ID", async () => {
+  const org = await createOrganization(
+    t!.db,
+    { name: "Putten", adminEmail: "putten@example.test" },
+    { kind: "system" },
+  );
+  const make = (errorLogGzip: Buffer | null) =>
+    t!.db
+      .insert(drainImports)
+      .values({
+        organizationId: org.id,
+        createdBy: org.adminUserId,
+        fileName: "p.geojson",
+        fileSizeBytes: 1,
+        srid: 4326,
+        sridSource: "form",
+        status: "failed",
+        rowCount: 1,
+        errorLogGzip,
+      })
+      .returning({ id: drainImports.id })
+      .then(([row]) => row!.id);
+
+  const withLog = await make(gzipSync('{"msg":"one"}\n{"msg":"two"}\n'));
+  expect(await run("drain-import-error-log", "--id", withLog)).toBe(0);
+  expect(out).toEqual(['{"msg":"one"}\n{"msg":"two"}']);
+
+  out.length = 0;
+  expect(await run("drain-import-error-log", "--id", await make(null))).toBe(0);
+  expect(out).toEqual(["no error log"]);
+
+  out.length = 0;
+  expect(await run("drain-import-error-log", "--id", "01a23312-7cb2-7ba6-a777-65b1459a79a2")).toBe(
+    1,
+  );
+  expect(err).toEqual([expect.stringContaining("no drain import")]);
+  expect(out).toEqual([]);
+  expect(await run("drain-import-error-log", "--id", "nope")).toBe(1);
+  expect(await run("--help")).toBe(0);
+  expect(out.join("\n")).toContain("drain-import-error-log --id <id>");
 });

@@ -50,6 +50,7 @@ export type ApiErrorInput = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
 };
 
@@ -68,11 +69,12 @@ export type AccountDeletionBlockedInput = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
     blockers?: Array<AccountDeletionBlockerInput>;
 };
 
-export type AuditActionGroupInput = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species';
+export type AuditActionGroupInput = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains';
 
 export type AuditLogPersonInput = {
     kind: 'named' | 'former_member' | 'deleted_account' | 'platform_admin' | 'system';
@@ -106,6 +108,114 @@ export type AuditLogEntryInput = {
 export type AuditLogPageInput = {
     entries: Array<AuditLogEntryInput>;
     nextCursor: string | null;
+};
+
+export type DrainImportStatusInput = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
+
+export type DrainImportStageInput = 'fetching_streets' | 'building_overview';
+
+export type DrainImportChangeInput = 'new' | 'changed' | 'unchanged' | 'missing';
+
+export type DrainImportCountsInput = {
+    all: number;
+    new: number;
+    changed: number;
+    unchanged: number;
+    missing: number;
+    farFromStreet: number;
+};
+
+export type DrainImportInput = {
+    id: string;
+    organizationId: string;
+    fileName: string;
+    rowCount: number;
+    srid: 28992 | 4326 | 4258;
+    sridSource: 'file' | 'form';
+    status: DrainImportStatusInput;
+    stage: DrainImportStageInput | null;
+    createdAt: string;
+    readyAt: string | null;
+    appliedAt: string | null;
+    counts: DrainImportCountsInput | null;
+};
+
+export type DrainImportRowFilterInput = 'all' | 'new' | 'changed' | 'unchanged' | 'missing' | 'farFromStreet';
+
+export type DrainImportRowInput = {
+    id: string;
+    municipalId: string;
+    change: DrainImportChangeInput;
+    typeFrom: string | null;
+    typeTo: string | null;
+    typeChanged: boolean;
+    movedM: number | null;
+    street: string | null;
+    houseNumber: string | null;
+    farFromStreet: boolean;
+};
+
+export type DrainImportRowsResponseInput = {
+    rows: Array<DrainImportRowInput>;
+    nextCursor: string | null;
+};
+
+export type DrainImportMapChangeInput = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    change: DrainImportChangeInput;
+    previous: {
+        longitude: number;
+        latitude: number;
+    } | null;
+};
+
+export type DrainImportMapResponseInput = {
+    changes: Array<DrainImportMapChangeInput>;
+};
+
+export type DrainInput = {
+    id: string;
+    organizationId: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    location: {
+        longitude: number;
+        latitude: number;
+    };
+    distanceToStreetM: number | null;
+    farFromStreet: boolean;
+    transects: Array<{
+        id: string;
+        name: string;
+        color: string;
+    }>;
+};
+
+export type DrainListFilterInput = 'all' | 'farFromStreet';
+
+export type DrainListResponseInput = {
+    drains: Array<DrainInput>;
+    nextCursor: string | null;
+    matchingCount: number;
+    organizationCount: number;
+};
+
+export type DrainMapPointInput = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    farFromStreet: boolean;
+    transectColor: string | null;
+};
+
+export type DrainMapResponseInput = {
+    drains: Array<DrainMapPointInput>;
 };
 
 export type HealthResponseInput = {
@@ -403,6 +513,7 @@ export type ApiError = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
 };
 
@@ -421,11 +532,12 @@ export type AccountDeletionBlocked = {
     issues?: Array<{
         path: string;
         message: string;
+        code?: string;
     }>;
     blockers?: Array<AccountDeletionBlocker>;
 };
 
-export type AuditActionGroup = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species';
+export type AuditActionGroup = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains';
 
 export type AuditLogPerson = {
     kind: 'named' | 'former_member' | 'deleted_account' | 'platform_admin' | 'system';
@@ -459,6 +571,114 @@ export type AuditLogEntry = {
 export type AuditLogPage = {
     entries: Array<AuditLogEntry>;
     nextCursor: string | null;
+};
+
+export type DrainImportStatus = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
+
+export type DrainImportStage = 'fetching_streets' | 'building_overview';
+
+export type DrainImportChange = 'new' | 'changed' | 'unchanged' | 'missing';
+
+export type DrainImportCounts = {
+    all: number;
+    new: number;
+    changed: number;
+    unchanged: number;
+    missing: number;
+    farFromStreet: number;
+};
+
+export type DrainImport = {
+    id: string;
+    organizationId: string;
+    fileName: string;
+    rowCount: number;
+    srid: 28992 | 4326 | 4258;
+    sridSource: 'file' | 'form';
+    status: DrainImportStatus;
+    stage: DrainImportStage | null;
+    createdAt: string;
+    readyAt: string | null;
+    appliedAt: string | null;
+    counts: DrainImportCounts | null;
+};
+
+export type DrainImportRowFilter = 'all' | 'new' | 'changed' | 'unchanged' | 'missing' | 'farFromStreet';
+
+export type DrainImportRow = {
+    id: string;
+    municipalId: string;
+    change: DrainImportChange;
+    typeFrom: string | null;
+    typeTo: string | null;
+    typeChanged: boolean;
+    movedM: number | null;
+    street: string | null;
+    houseNumber: string | null;
+    farFromStreet: boolean;
+};
+
+export type DrainImportRowsResponse = {
+    rows: Array<DrainImportRow>;
+    nextCursor: string | null;
+};
+
+export type DrainImportMapChange = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    change: DrainImportChange;
+    previous: {
+        longitude: number;
+        latitude: number;
+    } | null;
+};
+
+export type DrainImportMapResponse = {
+    changes: Array<DrainImportMapChange>;
+};
+
+export type Drain = {
+    id: string;
+    organizationId: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    location: {
+        longitude: number;
+        latitude: number;
+    };
+    distanceToStreetM: number | null;
+    farFromStreet: boolean;
+    transects: Array<{
+        id: string;
+        name: string;
+        color: string;
+    }>;
+};
+
+export type DrainListFilter = 'all' | 'farFromStreet';
+
+export type DrainListResponse = {
+    drains: Array<Drain>;
+    nextCursor: string | null;
+    matchingCount: number;
+    organizationCount: number;
+};
+
+export type DrainMapPoint = {
+    id: string;
+    municipalId: string;
+    longitude: number;
+    latitude: number;
+    farFromStreet: boolean;
+    transectColor: string | null;
+};
+
+export type DrainMapResponse = {
+    drains: Array<DrainMapPoint>;
 };
 
 export type HealthResponse = {
@@ -1856,6 +2076,424 @@ export type UpdateSpeciesResponses = {
 };
 
 export type UpdateSpeciesResponse = UpdateSpeciesResponses[keyof UpdateSpeciesResponses];
+
+export type ListDrainsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        search?: string;
+        filter?: DrainListFilterInput;
+        cursor?: string;
+    };
+    url: '/api/organizations/{organizationId}/drains';
+};
+
+export type ListDrainsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainsError = ListDrainsErrors[keyof ListDrainsErrors];
+
+export type ListDrainsResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainListResponse;
+};
+
+export type ListDrainsResponse = ListDrainsResponses[keyof ListDrainsResponses];
+
+export type ListDrainMapPointsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        search?: string;
+        filter?: DrainListFilterInput;
+    };
+    url: '/api/organizations/{organizationId}/drains/map';
+};
+
+export type ListDrainMapPointsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainMapPointsError = ListDrainMapPointsErrors[keyof ListDrainMapPointsErrors];
+
+export type ListDrainMapPointsResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainMapResponse;
+};
+
+export type ListDrainMapPointsResponse = ListDrainMapPointsResponses[keyof ListDrainMapPointsResponses];
+
+export type GetDrainData = {
+    body?: never;
+    path: {
+        drainId: string;
+    };
+    query?: never;
+    url: '/api/drains/{drainId}';
+};
+
+export type GetDrainErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetDrainError = GetDrainErrors[keyof GetDrainErrors];
+
+export type GetDrainResponses = {
+    /**
+     * Default Response
+     */
+    200: Drain;
+};
+
+export type GetDrainResponse = GetDrainResponses[keyof GetDrainResponses];
+
+export type CreateDrainImportData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organizationId}/drain-imports';
+};
+
+export type CreateDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    413: ApiError;
+};
+
+export type CreateDrainImportError = CreateDrainImportErrors[keyof CreateDrainImportErrors];
+
+export type CreateDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    201: DrainImport;
+};
+
+export type CreateDrainImportResponse = CreateDrainImportResponses[keyof CreateDrainImportResponses];
+
+export type GetDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}';
+};
+
+export type GetDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetDrainImportError = GetDrainImportErrors[keyof GetDrainImportErrors];
+
+export type GetDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type GetDrainImportResponse = GetDrainImportResponses[keyof GetDrainImportResponses];
+
+export type ListDrainImportRowsData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: {
+        filter?: DrainImportRowFilterInput;
+        cursor?: string;
+    };
+    url: '/api/drain-imports/{drainImportId}/rows';
+};
+
+export type ListDrainImportRowsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainImportRowsError = ListDrainImportRowsErrors[keyof ListDrainImportRowsErrors];
+
+export type ListDrainImportRowsResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImportRowsResponse;
+};
+
+export type ListDrainImportRowsResponse = ListDrainImportRowsResponses[keyof ListDrainImportRowsResponses];
+
+export type ListDrainImportMapData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: {
+        filter?: DrainImportRowFilterInput;
+    };
+    url: '/api/drain-imports/{drainImportId}/map';
+};
+
+export type ListDrainImportMapErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainImportMapError = ListDrainImportMapErrors[keyof ListDrainImportMapErrors];
+
+export type ListDrainImportMapResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImportMapResponse;
+};
+
+export type ListDrainImportMapResponse = ListDrainImportMapResponses[keyof ListDrainImportMapResponses];
+
+export type RetryDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}/retry';
+};
+
+export type RetryDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type RetryDrainImportError = RetryDrainImportErrors[keyof RetryDrainImportErrors];
+
+export type RetryDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type RetryDrainImportResponse = RetryDrainImportResponses[keyof RetryDrainImportResponses];
+
+export type DiscardDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}/discard';
+};
+
+export type DiscardDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type DiscardDrainImportError = DiscardDrainImportErrors[keyof DiscardDrainImportErrors];
+
+export type DiscardDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type DiscardDrainImportResponse = DiscardDrainImportResponses[keyof DiscardDrainImportResponses];
+
+export type ApplyDrainImportData = {
+    body?: never;
+    path: {
+        drainImportId: string;
+    };
+    query?: never;
+    url: '/api/drain-imports/{drainImportId}/apply';
+};
+
+export type ApplyDrainImportErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type ApplyDrainImportError = ApplyDrainImportErrors[keyof ApplyDrainImportErrors];
+
+export type ApplyDrainImportResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainImport;
+};
+
+export type ApplyDrainImportResponse = ApplyDrainImportResponses[keyof ApplyDrainImportResponses];
 
 export type ListAuditLogEntriesData = {
     body?: never;

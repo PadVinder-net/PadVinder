@@ -50,6 +50,28 @@ test.each<{ data: MailJobData; subject: string; link: string }>([
     subject: "Je bent beheerder van Org",
     link: "https://padvinder.test/",
   },
+  {
+    data: {
+      kind: "drain-import-ready",
+      to: "noor@example.test",
+      recipientName: "Noor",
+      fileName: "putten.geojson",
+      drainImportId: "0193",
+    },
+    subject: "Het overzicht van je import staat klaar",
+    link: "https://padvinder.test/drains/imports/0193",
+  },
+  {
+    data: {
+      kind: "drain-import-failed",
+      to: "noor@example.test",
+      recipientName: "Noor",
+      fileName: "putten.geojson",
+      drainImportId: "0193",
+    },
+    subject: "Je import van putten is niet gelukt",
+    link: "https://padvinder.test/drains/imports/0193",
+  },
 ])(
   "$data.kind picks its mail, with the link built from the public origin",
   ({ data, subject, link }) => {

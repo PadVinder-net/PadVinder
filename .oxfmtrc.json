@@ -8,6 +8,7 @@
     "packages/api-client/openapi.json",
     "packages/api-client/src/generated/**",
     "packages/db/drizzle/**",
-    "packages/ui/map-fixture/**/*.json"
+    "packages/ui/map-fixture/**/*.json",
+    "packages/db/src/street-network/fixtures/*.json"
   ]
 }

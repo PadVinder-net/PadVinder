@@ -790,4 +790,31 @@ Author's calls, in the spirit of the design:
 
 ## Deviations
 
-Recorded while building. One line each: what, and why.
+Recorded on 1 December 2026 while building.
+
+- The overview's nearest-street lookup ignores segments more than `STREET_MARGIN_M` (500 m) away; with none nearer, `distance_to_street_m` is null (far from a street). The network is only loaded 500 m around drains, so a larger distance would be an accident of what other drains loaded.
+- `drain_import_rows.type_from` stores the type the drain had when the overview was made; `typeFrom` reads it. A live join showed the new type after applying.
+- A dead-letter queue `drain-import-dead` fails an import whose job died without running its last-try handler (worker killed, deploy restart), so no import stays `preparing` without a mail.
+- `parseDrainFile` refuses an ID with a control character or longer than 100 characters with the new issue code `invalid_id`, and cleans control characters from `type`: PostgreSQL refuses NUL in text, and a long ID made a cursor longer than the query schema allows. Plan 3b needs a Dutch text for `invalid_id`.
+- `applyDrainImport` also clears `ready_at` and `far_from_street_count` when the overview is outdated.
+- The import row and map reads live in `packages/db/src/drain-import-rows.ts` and the cursor helpers (`encodeOrderCursor`, `decodeOrderCursor`, `InvalidCursorError`, `escapeLike`) in `packages/db/src/order-cursor.ts`, to keep `drain-imports.ts` readable; the exported names are unchanged.
+- `pageSize` of `listDrains` and `listDrainImportRows` is optional and defaults to the contract's page size.
+- Extra export `drainSridSchema` in `packages/contracts/src/drain-imports.ts`; the database's status check is built from `drainImportStatusSchema`.
+- 400 `coordinate_system_required` carries an issue at `srid`, so the form can point at the field.
+- `storeStreetNetwork` drops doubled addresses of one response before the upsert (PostgreSQL refuses to touch a row twice in one `ON CONFLICT`).
+- `scripts/record-overpass-fixture.ts` sends the query as a `POST` form body, like the worker's client. Recording the fixture took two calls: the first answered 502.
+- `compose` and `Block` are exported from `packages/mail/src/appointment-mails.ts` for the two new mails.
+- `seedDrainPositions(db)` is async and takes the database, because conversion only goes through PostGIS.
+- Task 1 also changed the audit log fixture and three tests that count actions or list filter options, and ran `pnpm api:generate` (`AuditActionGroup` gained `drains`).
+- Review Focus 1's test is in Task 10 (the Overpass client), not Task 9.
+- Task 13 did not push or open the pull request; the orchestrating session did, with base `martijnthe/map-component` (stacked on #62).
+- The dead-letter queue retries its own handler twice (`retryLimit: 2`), so a database failure there does not lose the job.
+- `e2e/portal-audit-log-and-accounts.spec.ts` expects "Putten" in an organization admin's Actie filter, and the two audit log table screenshots were remade: the audit log fixture gained a `drain_import.applied` entry (Task 1, step 4 says the option is intended).
+
+After the maintainer's review of the pull request (1 December 2026):
+
+- `@padvinder/queues` (`packages/queues`) holds both pg-boss queues, the mail queue and the drain import queue; the plan's "What later plans use" lists them under `packages/mail`. The names are unchanged. The API's `startMailQueue` is now `startJobQueue` in `apps/api/src/queues/job-queue.ts`, and its type `JobQueue`.
+- `drain_import_rows.type_changed`, `moved_m` and `far_from_street` are generated columns (`previous_location` stays written, set only for a move); the overview no longer writes them, and a new row with no street within 500 m is far from a street also in tests that insert rows by hand.
+- `drain_imports.error_log_gzip` holds the gzipped log lines of the run that failed an import, only while it is `failed`, read with `pnpm admin drain-import-error-log --id <id>`; never in an API answer.
+- One logger per job: `DrainImportDeps` holds what lives as long as the worker, each handler makes one job logger with `collectLines` (`@padvinder/logging`) and passes it down (`runDrainImport(deps, id, logger)`); the Overpass client takes the logger per call, `fetchBox(bounds, logger)`, and has no `logger` option.
+- A `pg_dump`/`pg_restore` round trip of a database with a moved import row was tried on 1 December 2026 and recomputes `moved_m` identically.

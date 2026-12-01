@@ -3,10 +3,10 @@ import { escapeHtml } from "./html";
 import type { Mail } from "./mailer";
 
 /** A paragraph of text, or a sentence with the link on the next line. */
-type Block = string | { lead: string; url: string };
+export type Block = string | { lead: string; url: string };
 
 /** The greeting, then the blocks, each block a paragraph separated by an empty line. */
-function compose(input: {
+export function compose(input: {
   kind: string;
   to: string;
   recipientName: string;

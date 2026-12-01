@@ -7,15 +7,13 @@ import {
   type MailJob,
 } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
+import { createMemoryMailer, type Mail, type Mailer } from "@padvinder/mail";
 import {
-  createMemoryMailer,
   createQueueMail,
   ensureMailQueue,
   MAIL_QUEUE,
   MAIL_QUEUE_OPTIONS,
-  type Mail,
-  type Mailer,
-} from "@padvinder/mail";
+} from "@padvinder/queues";
 import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, expect, test } from "vitest";

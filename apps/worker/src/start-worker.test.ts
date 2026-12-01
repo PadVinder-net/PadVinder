@@ -7,7 +7,7 @@ import {
 } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
-import { createQueueMail, ensureMailQueue } from "@padvinder/mail";
+import { createQueueMail, ensureMailQueue } from "@padvinder/queues";
 import nodemailer from "nodemailer";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
@@ -38,6 +38,7 @@ test("logs and rejects when the database is unreachable", async () => {
         LOG_LEVEL: "info",
         GIT_COMMIT: "dev",
         PADVINDER_ENVIRONMENT: "development",
+        OVERPASS_ENDPOINTS: [],
         ...mailSettings,
       },
       logger,
@@ -96,6 +97,7 @@ test("with MAIL_SUBJECT_PREFIX the worker's mails start with it", async () => {
     LOG_LEVEL: "info",
     GIT_COMMIT: "dev",
     PADVINDER_ENVIRONMENT: "development",
+    OVERPASS_ENDPOINTS: [],
     ...mailSettings,
     MAIL_SUBJECT_PREFIX: "[STAGING]",
   };

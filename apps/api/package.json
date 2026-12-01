@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.27",
+    "@fastify/multipart": "^10.1.9",
     "@fastify/static": "^10.1.12",
     "@fastify/swagger": "^9.9.5",
     "@sentry/node": "11.18.0",
@@ -33,6 +34,7 @@
     "@padvinder/logging": "workspace:*",
     "@padvinder/mail": "workspace:*",
     "@padvinder/monitoring": "workspace:*",
+    "@padvinder/queues": "workspace:*",
     "@simplewebauthn/server": "14.1.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.0",

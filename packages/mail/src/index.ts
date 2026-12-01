@@ -4,6 +4,7 @@ export {
   buildInvitedMail,
   buildOrganizationAdminMail,
 } from "./appointment-mails";
+export { buildDrainImportFailedMail, buildDrainImportReadyMail } from "./drain-import-mails";
 export { greeting } from "./greeting";
 export { escapeHtml, paragraphsToHtml } from "./html";
 export { buildMailForJob } from "./job-mail";
@@ -20,10 +21,3 @@ export {
 } from "./mailer";
 export { buildApprovedMail, buildNewRequestMail, buildRejectedMail } from "./membership-mails";
 export { buildPasskeyAddedMail, buildPasskeysRemovedMail } from "./passkey-mails";
-export {
-  createMemoryMailQueue,
-  createQueueMail,
-  ensureMailQueue,
-  MAIL_QUEUE,
-  MAIL_QUEUE_OPTIONS,
-} from "./queue";

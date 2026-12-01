@@ -43,6 +43,16 @@ export const apiErrorCodes = {
   reportNotSent: "report_not_sent",
   /** The user sent more problem reports in the last hour than the limit allows. */
   tooManyReports: "too_many_reports",
+  /** The uploaded drain file cannot be read (`issues` say which rows). */
+  invalidDrainFile: "invalid_drain_file",
+  /** The file names no coordinate system and the form did not give one. */
+  coordinateSystemRequired: "coordinate_system_required",
+  /** The drains changed since the overview was made: make a new import. */
+  importOutdated: "import_outdated",
+  /** The overview is not ready yet (or failed), so it cannot be applied. */
+  importNotReady: "import_not_ready",
+  /** The import is applied, discarded or expired. */
+  importClosed: "import_closed",
   internalError: "internal_error",
 } as const;
 export type ApiErrorCode = (typeof apiErrorCodes)[keyof typeof apiErrorCodes];
@@ -54,7 +64,9 @@ export const apiErrorSchema = z
     error: z.string(),
     message: z.string(),
     code: z.string(),
-    issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+    issues: z
+      .array(z.object({ path: z.string(), message: z.string(), code: z.string().optional() }))
+      .optional(),
   })
   .meta({ id: "ApiError" });
 export type ApiErrorBody = z.infer<typeof apiErrorSchema>;
