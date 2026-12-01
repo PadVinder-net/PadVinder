@@ -581,3 +581,4 @@ Recorded while building. One line each: what, and why.
 - 1 December 2026: `Switch` (`packages/ui/src/components/ui/switch.tsx`) is written by hand in shadcn style (radix-ui, `cn` from `../../lib/utils`); `shadcn add switch` was not run.
 - 1 December 2026: `TransectFields` has an extra optional prop `initialInfoOpen`, so the `InfoOpen` story can show the open ⓘ text (the visual tests run no play functions).
 - 1 December 2026: the Puttenroute cell of `TransectTable` shows ✓ (screen readers: ja) for a drain route and stays empty for a regular transect.
+- 1 December 2026, Task 7: `notFoundIsFinal` in `packages/api-client/src/transects.ts` also stops retrying on a 403 (`not_allowed`), so the transect page shows the not-found page at once for a transect the actor may not see, as for a 404.

@@ -33,8 +33,10 @@ function transectQuery<T extends Record<string, string | undefined>>(filters: T)
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) as Partial<T>;
 }
 
-const notFoundIsFinal = (failureCount: number, error: unknown) =>
-  apiErrorCode(error) !== "not_found" && failureCount < 3;
+const notFoundIsFinal = (failureCount: number, error: unknown) => {
+  const code = apiErrorCode(error);
+  return code !== "not_found" && code !== "not_allowed" && failureCount < 3;
+};
 
 /**
  * An organization's transects by name, one page at a time (the `useDrains` pattern). The filters
