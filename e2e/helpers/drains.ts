@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import type { BrowserContext } from "@playwright/test";
+
+function portalOrigin(): string {
+  const port = process.env.PORTAL_PORT;
+  if (!port) throw new Error("PORTAL_PORT is not set. Run scripts/setup-workspace.sh.");
+  return `http://localhost:${port}`;
+}
+
+/**
+ * Imports a GeoJSON file of drains in WGS84 through the API, as the admin whose session the
+ * context holds (confirmed): upload, wait until the overview is ready (the worker builds it),
+ * apply. `context.request` sends no Origin, so it is set to the portal's.
+ */
+export async function importDrains(
+  context: BrowserContext,
+  organizationId: string,
+  file: string,
+): Promise<void> {
+  const origin = portalOrigin();
+  const headers = { origin };
+  const upload = await context.request.post(
+    `${origin}/api/organizations/${organizationId}/drain-imports`,
+    {
+      headers,
+      multipart: {
+        srid: "4326",
+        file: {
+          name: basename(file),
+          mimeType: "application/geo+json",
+          buffer: readFileSync(file),
+        },
+      },
+    },
+  );
+  if (!upload.ok())
+    throw new Error(`Uploading drains failed: ${upload.status()} ${await upload.text()}`);
+  const { id } = (await upload.json()) as { id: string };
+
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const response = await context.request.get(`${origin}/api/drain-imports/${id}`, { headers });
+    const { status } = (await response.json()) as { status: string };
+    if (status === "ready") break;
+    if (status === "failed" || Date.now() > deadline) {
+      throw new Error(`The drain import is ${status}, not ready.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  const applied = await context.request.post(`${origin}/api/drain-imports/${id}/apply`, {
+    headers,
+  });
+  if (!applied.ok())
+    throw new Error(`Applying drains failed: ${applied.status()} ${await applied.text()}`);
+}
+
+/** The positions of the features of a drain file, in file order, by their `properties.id`. */
+export function drainsOf(file: string): { id: string; longitude: number; latitude: number }[] {
+  const collection = JSON.parse(readFileSync(file, "utf8")) as {
+    features: {
+      properties: { id: string };
+      geometry: { coordinates: [number, number] };
+    }[];
+  };
+  return collection.features.map((feature) => ({
+    id: feature.properties.id,
+    longitude: feature.geometry.coordinates[0],
+    latitude: feature.geometry.coordinates[1],
+  }));
+}
