@@ -1,8 +1,8 @@
 # Map fixture
 
-One OpenStreetMap vector tile with its style, glyphs and sprites, so Storybook, the visual and
-browser tests, the dev servers (`MAP_STYLE=fixture`) and Playwright never call OpenFreeMap. A
-release build never contains it.
+One OpenStreetMap vector tile with its style, glyphs and sprites, so Storybook and the visual and
+browser tests never call OpenFreeMap, and neither do the dev servers and Playwright with
+`MAP_STYLE=fixture` (as CI sets it). A release build never contains it.
 
 Made by `scripts/make-map-fixture.ts` on 2026-12-01 from the OpenFreeMap style "liberty"
 (`source.json` names the style, the tile template and the glyph ranges). Do not edit the files by
