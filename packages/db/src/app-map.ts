@@ -65,11 +65,14 @@ export async function getAppMap(
   const shown = (organizationId: string, workingGroupId: string) =>
     sql`(${sql.raw(organizationId)} = any(${adminIds}) or ${sql.raw(workingGroupId)} = any(${groupIds}))`;
 
-  const [organizationRows, drainRows, transectRows] = await Promise.all([
-    db.execute<OrganizationRow>(sql`
+  // One snapshot: a transect saved between the reads must not leave a shown route out of `transects`.
+  const [organizationRows, drainRows, transectRows] = await db.transaction(
+    async (tx) =>
+      [
+        await tx.execute<OrganizationRow>(sql`
       select id, name from organizations where id = any(${ids})
       order by name collate "nl-NL-x-icu", id`),
-    db.execute<DrainRow>(sql`
+        await tx.execute<DrainRow>(sql`
       select d.organization_id, d.id, d.municipal_id, d.type, d.street, d.house_number,
         st_x(d.location) as longitude, st_y(d.location) as latitude,
         (
@@ -87,12 +90,13 @@ export async function getAppMap(
           from transect_drains td
           join transects t on t.id = td.transect_id
           join working_groups wg on wg.id = t.working_group_id
-          where td.drain_id = d.id and t.active and wg.active
+          where td.drain_id = d.id and t.organization_id = d.organization_id
+            and t.active and wg.active
         ) as transects
       from drains d
       where d.organization_id = any(${ids})
       order by d.municipal_id collate natural_order, d.id`),
-    db.execute<TransectRow>(sql`
+        await tx.execute<TransectRow>(sql`
       select t.organization_id, t.id, t.name, t.kind, t.color, t.working_group_id,
         wg.name as working_group_name,
         (select count(*)::int from transect_drains td where td.transect_id = t.id) as drain_count,
@@ -102,7 +106,9 @@ export async function getAppMap(
       where t.organization_id = any(${ids}) and t.active and wg.active
         and ${shown("t.organization_id", "t.working_group_id")}
       order by t.name collate "nl-NL-x-icu", t.id`),
-  ]);
+      ] as const,
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 
   return {
     organizations: organizationRows.rows.map((organization) => ({
@@ -132,6 +138,7 @@ export async function getAppMap(
           lengthM: t.length_m,
           line: {
             type: "LineString" as const,
+            // The contract's line type is [number, number][], the parser's is GeoJSON's Position[].
             coordinates: parseEwkbLineString(t.line).coordinates.map(
               ([x, y]) => [x!, y!] as [number, number],
             ),

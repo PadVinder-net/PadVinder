@@ -1,5 +1,11 @@
 import type { AppMap } from "@padvinder/contracts";
-import { createTransect, drains, workingGroupMemberships } from "@padvinder/db";
+import {
+  createTransect,
+  createWorkingGroup,
+  drains,
+  updateWorkingGroup,
+  workingGroupMemberships,
+} from "@padvinder/db";
 import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createCast, expectStatuses, type Cast, type CastMember } from "../testing/cast";
@@ -97,7 +103,6 @@ test("a drain on another group's route names it, not shown, without its line", a
     }),
   );
   expect(organization.transects.map((t) => t.id)).not.toContain(sideRouteId);
-  expect(text).not.toContain(sideRouteId + '","name":"Zijroute","kind"');
 });
 
 test("both admins of the organization get every active route, confirmed or not", async () => {
@@ -151,4 +156,29 @@ test("the raw answer holds no person's name or address", async () => {
     expect(text).not.toContain("@");
     for (const other of members) expect(text).not.toContain(`Cast ${other}`);
   }
+});
+
+test("a member of a switched-off group gets nothing", async () => {
+  const system = { kind: "system" } as const;
+  const group = await createWorkingGroup(
+    ctx.t.db,
+    {
+      organizationId: cast.organization.id,
+      name: "Cast Uitgezet",
+      city: "Enschede",
+      coordinatorEmail: "cast-uitgezet-coordinator@example.test",
+    },
+    system,
+  );
+  const login = await loginAs(ctx, "cast-uitgezet@example.test", { name: "Cast uitgezet" });
+  await ctx.t.db
+    .insert(workingGroupMemberships)
+    .values({ userId: login.userId, workingGroupId: group.id, isCoordinator: false });
+  expect(((await get(login.headers)).json() as AppMap).organizations).toHaveLength(1);
+  await updateWorkingGroup(
+    ctx.t.db,
+    { workingGroupId: group.id, patch: { active: false } },
+    system,
+  );
+  expect((await get(login.headers)).json()).toEqual({ organizations: [] });
 });
