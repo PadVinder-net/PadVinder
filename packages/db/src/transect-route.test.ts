@@ -242,7 +242,7 @@ test("the length is meters on the spheroid", async () => {
   expect(Math.abs((checked as { lengthM: number }).lengthM - 4)).toBeLessThan(0.01);
 });
 
-test("an empty line and one of 60 km are refused", async () => {
+test("an empty line and one of 6 km are refused", async () => {
   const empty: LineString = {
     type: "LineString",
     coordinates: [
@@ -254,7 +254,7 @@ test("an empty line and one of 60 km are refused", async () => {
     type: "LineString",
     coordinates: [
       [5.17, 52],
-      [5.17, 52.54],
+      [5.17, 52.054],
     ],
   };
   expect(await inTx((tx) => lineCheck(tx, empty))).toEqual({ problem: "empty" });

@@ -1950,7 +1950,7 @@
             "$ref": "#/components/schemas/LineStringInput"
           },
           "drainIds": {
-            "maxItems": 2000,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
@@ -4409,7 +4409,7 @@
             "$ref": "#/components/schemas/LineString"
           },
           "drainIds": {
-            "maxItems": 2000,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",

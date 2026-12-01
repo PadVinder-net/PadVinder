@@ -15,10 +15,10 @@ export const TRANSECT_COLORS = [
 
 /** A drain is along a transect within this distance of its line, in meters, on `geography`. */
 export const ALONG_TRANSECT_M = 15;
-export const MAX_TRANSECT_LENGTH_M = 50_000;
-export const MAX_TRANSECT_WAYPOINTS = 500;
-export const MAX_TRANSECT_LINE_COORDINATES = 10_000;
-export const MAX_TRANSECT_DRAINS = 2_000;
+export const MAX_TRANSECT_LENGTH_M = 5_000;
+export const MAX_TRANSECT_WAYPOINTS = 50;
+export const MAX_TRANSECT_LINE_COORDINATES = 1_000;
+export const MAX_TRANSECT_DRAINS = 200;
 export const TRANSECTS_PAGE_SIZE = 50;
 
 const timestampSchema = z.iso.datetime({ offset: true });

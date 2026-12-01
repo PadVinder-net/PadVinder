@@ -93,3 +93,22 @@ test("the palette has eight distinct colours and none of the map's orange or gre
   expect(TRANSECT_COLORS).not.toContain("#f97316");
   expect(TRANSECT_COLORS).not.toContain("#9ca3af");
 });
+
+test("a route takes at most 50 waypoints, 1000 line coordinates and 200 drains", () => {
+  const positions = (count: number) =>
+    Array.from({ length: count }, (_, index) => [5.172 + index * 0.000001, 52.032]);
+  const ids = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => `0192f6a0-0000-7000-8000-${String(index).padStart(12, "0")}`,
+    );
+  const build = (waypointCount: number, coordinateCount: number, drainCount: number) => ({
+    waypoints: { type: "MultiPoint", coordinates: positions(waypointCount) },
+    line: { type: "LineString", coordinates: positions(coordinateCount) },
+    drainIds: ids(drainCount),
+  });
+  expect(transectRouteSchema.safeParse(build(50, 1000, 200)).success).toBe(true);
+  expect(transectRouteSchema.safeParse(build(51, 1000, 200)).success).toBe(false);
+  expect(transectRouteSchema.safeParse(build(50, 1001, 200)).success).toBe(false);
+  expect(transectRouteSchema.safeParse(build(50, 1000, 201)).success).toBe(false);
+});
