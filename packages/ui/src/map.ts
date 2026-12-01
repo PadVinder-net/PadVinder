@@ -23,3 +23,5 @@ export type {
   MapTransect,
 } from "./components/map/map-types";
 export { resolveStyleUrls } from "./components/map/resolve-style-urls";
+export { MAP_MAX_FIT_ZOOM, MapView } from "./components/map/map-view";
+export type { MapViewProps } from "./components/map/map-view";

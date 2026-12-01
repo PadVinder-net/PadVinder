@@ -5,7 +5,7 @@ export default defineConfig({
     name: "ui",
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
-    // Visual tests run in a real browser, in the Playwright image: vitest.visual.config.ts.
-    exclude: [...configDefaults.exclude, "**/*.visual.test.tsx"],
+    // Visual and browser tests run in a real browser, in the Playwright image: vitest.visual.config.ts.
+    exclude: [...configDefaults.exclude, "**/*.visual.test.tsx", "**/*.browser.test.tsx"],
   },
 });

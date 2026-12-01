@@ -15,12 +15,15 @@ export default defineConfig({
   define: { __MAP_STYLE_URL__: JSON.stringify(MAP_FIXTURE_STYLE_URL) },
   test: {
     name: "ui-visual",
-    include: ["src/**/*.visual.test.tsx"],
+    include: ["src/**/*.visual.test.tsx", "src/**/*.browser.test.tsx"],
+    // A map in SwiftShader takes long to draw under amd64 emulation.
+    testTimeout: 120_000,
     setupFiles: [".storybook/visual-setup.ts"],
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      // WebGL for the maps, rendered in software so it is the same on every machine.
+      provider: playwright({ launchOptions: { args: ["--use-angle=swiftshader"] } }),
       instances: [{ browser: "chromium" }],
       // A phone: the mobile app is phone only.
       viewport: { width: 390, height: 844 },
