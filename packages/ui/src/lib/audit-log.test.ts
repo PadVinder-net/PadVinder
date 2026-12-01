@@ -23,6 +23,7 @@ const entry: AuditLogEntry = {
   organization: voorbeeldstad,
   workingGroup: noord,
   species: null,
+  transect: null,
   details: { workingGroupId: noord.id },
 };
 
@@ -92,6 +93,42 @@ describe("auditLogSentence", () => {
       },
     };
     expect(auditLogSentence(cases[action]!)).toBe(sentence);
+  });
+
+  test.each<[Partial<AuditLogEntry>, string]>([
+    [
+      {
+        action: "transect.created",
+        transect: { id: "t", name: "Rondje Noord" },
+        workingGroup: { id: "g", name: "Noord" },
+      },
+      "Traject toegevoegd: Rondje Noord bij Noord",
+    ],
+    [
+      {
+        action: "transect.updated",
+        details: {
+          transectNameFrom: "A",
+          transectNameTo: "B",
+          workingGroupFrom: "g1",
+          workingGroupTo: "g2",
+          routeChanged: true,
+        },
+        workingGroup: { id: "g2", name: "Zuid" },
+      },
+      "Traject gewijzigd: A wordt B, naar werkgroep Zuid, lijn of putten gewijzigd",
+    ],
+    [
+      {
+        action: "transect.updated",
+        details: { routeChanged: true },
+        transect: { id: "t", name: "Rondje Noord" },
+      },
+      "Traject gewijzigd: Rondje Noord, lijn of putten gewijzigd",
+    ],
+    [{ action: "transect.deactivated", transect: null }, "Traject uitgezet: een traject"],
+  ])("the sentence of %j", (fields, sentence) => {
+    expect(auditLogSentence({ ...entry, ...fields })).toBe(sentence);
   });
 
   test("an action the page does not know shows its own text", () => {
@@ -284,6 +321,10 @@ describe("auditLogSentence", () => {
       "Soort uitgezet: gewone pad",
       "Soort aangezet: gewone pad",
       "Putten geïmporteerd: 18 nieuw, 3 gewijzigd",
+      "Traject toegevoegd: Rondje Noord bij Noord",
+      "Traject gewijzigd: Rondje wordt Rondje Noord, lijn of putten gewijzigd",
+      "Traject uitgezet: Rondje Noord",
+      "Traject aangezet: Rondje Noord",
       "safety_test.published",
     ]);
   });
@@ -322,6 +363,7 @@ test("every action group has its label", () => {
     "Accounts",
     "Soorten",
     "Putten",
+    "Trajecten",
   ]);
 });
 

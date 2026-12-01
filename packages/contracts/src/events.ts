@@ -31,6 +31,13 @@ export const drainsChangedEventSchema = z.object({
 });
 export type DrainsChangedEvent = z.infer<typeof drainsChangedEventSchema>;
 
+/** The transects of the organization changed. The apps refetch the transects. */
+export const transectsChangedEventSchema = z.object({
+  type: z.literal("transects-changed"),
+  organizationId: z.uuid(),
+});
+export type TransectsChangedEvent = z.infer<typeof transectsChangedEventSchema>;
+
 /**
  * Everything the live stream (`/api/events`) can carry. To add an event, add a member here: its
  * `type` is the SSE event name. Declare its audience in `liveEventAudiences` and give it the IDs
@@ -43,6 +50,7 @@ export const liveEventSchema = z.discriminatedUnion("type", [
   membershipRequestsChangedEventSchema,
   accessChangedEventSchema,
   drainsChangedEventSchema,
+  transectsChangedEventSchema,
 ]);
 export type LiveEvent = z.infer<typeof liveEventSchema>;
 export type LiveEventType = LiveEvent["type"];
@@ -72,4 +80,5 @@ export const liveEventAudiences: Record<LiveEventType, LiveEventAudience> = {
   "membership-requests-changed": "working-group-coordinators",
   "access-changed": "user",
   "drains-changed": "organization",
+  "transects-changed": "organization",
 };

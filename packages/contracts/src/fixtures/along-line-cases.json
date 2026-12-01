@@ -1,0 +1,26 @@
+{
+  "line": [
+    [5.1725, 52.032],
+    [5.1745, 52.032],
+    [5.1745, 52.0325],
+    [5.1745, 52.0329],
+    [5.1749, 52.0329],
+    [5.1752, 52.0329],
+    [5.1752, 52.032],
+    [5.173623, 52.032]
+  ],
+  "drains": [
+    { "id": "along-1", "longitude": 5.173, "latitude": 52.032027 },
+    { "id": "along-2", "longitude": 5.1727, "latitude": 52.031955 },
+    { "id": "along-3", "longitude": 5.174602, "latitude": 52.0326 },
+    { "id": "inside-1", "longitude": 5.1735, "latitude": 52.032132 },
+    { "id": "inside-2", "longitude": 5.1748, "latitude": 52.032769 },
+    { "id": "outside-1", "longitude": 5.1732, "latitude": 52.031862 },
+    { "id": "outside-2", "longitude": 5.175425, "latitude": 52.0325 },
+    { "id": "far-1", "longitude": 5.1738, "latitude": 52.032405 },
+    { "id": "far-2", "longitude": 5.176, "latitude": 52.0335 },
+    { "id": "doubled-street", "longitude": 5.1741, "latitude": 52.032018 },
+    { "id": "beside-corner", "longitude": 5.174573, "latitude": 52.031955 },
+    { "id": "on-vertex", "longitude": 5.1745, "latitude": 52.0329 }
+  ]
+}

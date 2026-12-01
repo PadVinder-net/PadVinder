@@ -202,6 +202,8 @@ export async function listAuditLogEntries(
           ? { id: group.id, name: group.name }
           : null,
       species: kind ? { id: kind.id, dutchName: kind.dutchName } : null,
+      // Placeholder until the transects table exists (Task 7 fills it).
+      transect: null,
       details: row.details,
     };
   });

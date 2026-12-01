@@ -33,6 +33,10 @@ export const auditActions = [
   "species.deactivated",
   "species.activated",
   "drain_import.applied",
+  "transect.created",
+  "transect.updated",
+  "transect.deactivated",
+  "transect.activated",
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
@@ -45,6 +49,7 @@ export const auditActionGroups = [
   "account",
   "species",
   "drains",
+  "transect",
 ] as const;
 export type AuditActionGroup = (typeof auditActionGroups)[number];
 export const auditActionGroupSchema = z.enum(auditActionGroups).meta({ id: "AuditActionGroup" });
@@ -58,6 +63,7 @@ export const auditActionPrefixes: Record<AuditActionGroup, readonly string[]> = 
   account: ["account.", "passkey."],
   species: ["species."],
   drains: ["drain_import.", "drain."],
+  transect: ["transect."],
 };
 
 export const AUDIT_LOG_PAGE_SIZE = 50;
@@ -127,6 +133,7 @@ export const auditLogEntrySchema = z
     organization: z.object({ id: z.string(), name: z.string() }).nullable(),
     workingGroup: z.object({ id: z.string(), name: z.string() }).nullable(),
     species: z.object({ id: z.string(), dutchName: z.string() }).nullable(),
+    transect: z.object({ id: z.string(), name: z.string() }).nullable(),
     details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
   })
   .meta({ id: "AuditLogEntry" });

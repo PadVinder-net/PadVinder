@@ -78,6 +78,8 @@ export const drainImportRowSchema = z
     street: z.string().nullable(),
     houseNumber: z.string().nullable(),
     farFromStreet: z.boolean(),
+    /** Transects the drain was along before the import and no longer is. */
+    noLongerAlong: z.array(z.object({ transectId: z.string(), name: z.string() })),
   })
   .meta({ id: "DrainImportRow" });
 export type DrainImportRow = z.infer<typeof drainImportRowSchema>;

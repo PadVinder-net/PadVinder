@@ -346,6 +346,7 @@ test("a platform admin gets every entry and every current name", async () => {
       organization: null,
       workingGroup: null,
       species: { id: kind!.id, dutchName: "hernoemde soort" },
+      transect: null,
       details: {},
     },
     {
@@ -357,6 +358,7 @@ test("a platform admin gets every entry and every current name", async () => {
       organization: { id: org.id, name: renamed!.name },
       workingGroup: { id: group.id, name: group.name },
       species: null,
+      transect: null,
       details: { workingGroupId: group.id, role: "volunteer" },
     },
   ]);

@@ -18,12 +18,16 @@ export const toDrain = (record: DrainRecord): Drain => ({
 export const toDrainMapPoint = (point: {
   id: string;
   municipalId: string;
+  street: string | null;
+  houseNumber: string | null;
   longitude: number;
   latitude: number;
   farFromStreet: boolean;
 }): DrainMapPoint => ({
   id: point.id,
   municipalId: point.municipalId,
+  street: point.street,
+  houseNumber: point.houseNumber,
   longitude: point.longitude,
   latitude: point.latitude,
   farFromStreet: point.farFromStreet,

@@ -19,5 +19,6 @@ export * from "./passkeys";
 export * from "./platform-admins";
 export * from "./problem-reports";
 export * from "./species";
+export * from "./transects";
 export * from "./version";
 export * from "./working-groups";

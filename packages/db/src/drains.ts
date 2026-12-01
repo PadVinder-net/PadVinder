@@ -48,6 +48,7 @@ function matching(input: {
       sql`(${drains.municipalId} ilike ${pattern} or ${drains.street} ilike ${pattern})`,
     );
   }
+  // `notInTransect` is not implemented yet: it behaves as `all` until Task 6.
   if (input.filter === "farFromStreet") conditions.push(eq(drains.farFromStreet, true));
   return and(...conditions) as SQL;
 }
@@ -103,12 +104,22 @@ export async function listDrainMapPoints(
   db: Db,
   input: { organizationId: string; search?: string; filter: DrainListFilter },
 ): Promise<
-  { id: string; municipalId: string; longitude: number; latitude: number; farFromStreet: boolean }[]
+  {
+    id: string;
+    municipalId: string;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    farFromStreet: boolean;
+  }[]
 > {
   const rows = await db
     .select({
       id: drains.id,
       municipalId: drains.municipalId,
+      street: drains.street,
+      houseNumber: drains.houseNumber,
       location: drains.location,
       farFromStreet: drains.farFromStreet,
     })
@@ -118,6 +129,8 @@ export async function listDrainMapPoints(
   return rows.map((r) => ({
     id: r.id,
     municipalId: r.municipalId,
+    street: r.street,
+    houseNumber: r.houseNumber,
     longitude: r.location.x,
     latitude: r.location.y,
     farFromStreet: r.farFromStreet,
