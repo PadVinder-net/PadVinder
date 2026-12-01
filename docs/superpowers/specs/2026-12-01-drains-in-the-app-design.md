@@ -1,6 +1,6 @@
 # Drains and drain routes in the app (slice 3b)
 
-Date: 1 December 2026. Status: draft, for the maintainer's approval.
+Date: 1 December 2026. Status: approved by the maintainer on 1 December 2026.
 
 ## Intent
 
