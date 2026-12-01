@@ -15,11 +15,8 @@ import {
   workingGroupMemberships,
 } from "@padvinder/db";
 import { createTestDatabase } from "@padvinder/db/testing";
-import {
-  createMemoryDrainImportQueue,
-  createMemoryMailer,
-  createMemoryMailQueue,
-} from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { and, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";

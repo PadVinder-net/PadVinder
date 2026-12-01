@@ -15,7 +15,7 @@ import {
   DRAIN_IMPORT_QUEUE,
   DRAIN_IMPORT_QUEUE_OPTIONS,
   ensureDrainImportQueue,
-} from "@padvinder/mail";
+} from "@padvinder/queues";
 import { PgBoss } from "pg-boss";
 import {
   handleDeadDrainImport,

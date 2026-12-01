@@ -10,7 +10,7 @@ import {
   ensureMailQueue,
   MAIL_QUEUE,
   MAIL_QUEUE_OPTIONS,
-} from "./queue";
+} from "./mail-queue";
 
 let t: TestDatabase | undefined;
 let boss: PgBoss;

@@ -1,10 +1,7 @@
 import { createTestLogger } from "@padvinder/logging/testing";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
-import {
-  createMemoryDrainImportQueue,
-  createMemoryMailer,
-  createMemoryMailQueue,
-} from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app";

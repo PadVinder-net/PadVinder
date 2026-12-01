@@ -20,7 +20,7 @@ import {
   DRAIN_IMPORT_QUEUE,
   DRAIN_IMPORT_QUEUE_OPTIONS,
   ensureDrainImportQueue,
-} from "@padvinder/mail";
+} from "@padvinder/queues";
 import { runJobInSpan } from "@padvinder/monitoring";
 import { eq } from "drizzle-orm";
 import type { JobWithMetadata, PgBoss } from "pg-boss";

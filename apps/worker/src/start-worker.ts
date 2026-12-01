@@ -1,6 +1,7 @@
 import { createDb, recordHeartbeat } from "@padvinder/db";
 import type { Logger } from "@padvinder/logging";
-import { createQueueMail, createSmtpMailer } from "@padvinder/mail";
+import { createSmtpMailer } from "@padvinder/mail";
+import { createQueueMail } from "@padvinder/queues";
 import { PgBoss } from "pg-boss";
 import type { WorkerEnv } from "./env";
 import { registerDrainImportJobs } from "./jobs/drain-import";

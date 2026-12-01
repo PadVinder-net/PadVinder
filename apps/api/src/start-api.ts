@@ -5,7 +5,7 @@ import { buildApp } from "./app";
 import type { ApiEnv } from "./env";
 import { createSmtpMailer } from "@padvinder/mail";
 import { closeMonitoring, type MonitoringSettings } from "@padvinder/monitoring";
-import { startMailQueue } from "./mail/mail-queue";
+import { startJobQueue } from "./queues/job-queue";
 import { startNotificationHub, type NotificationHub } from "./realtime/notification-hub";
 
 export type RunningApi = { app: FastifyInstance; stop(): Promise<void> };
@@ -28,16 +28,16 @@ export async function startApi(
   });
   let notifications: NotificationHub | undefined;
   const mailer = createSmtpMailer(env);
-  // Connects on the first queued mail or drain import, not here: see startMailQueue.
-  const mailQueue = startMailQueue(env, {
-    onError: (error) => logger.error({ err: error }, "Mail queue error"),
+  // Connects on the first queued mail or drain import, not here: see startJobQueue.
+  const jobQueue = startJobQueue(env, {
+    onError: (error) => logger.error({ err: error }, "Job queue error"),
   });
 
   const stop = async () => {
     try {
       await app?.close();
       await notifications?.close();
-      await mailQueue.stop();
+      await jobQueue.stop();
       // A login code mail still in flight (sent without waiting) can be lost; no retries by design.
       mailer.close();
       await pool.end();
@@ -59,8 +59,8 @@ export async function startApi(
       db,
       notifications,
       mailer,
-      queueMail: mailQueue.queueMail,
-      queueDrainImport: mailQueue.queueDrainImport,
+      queueMail: jobQueue.queueMail,
+      queueDrainImport: jobQueue.queueDrainImport,
       logger,
       ...(monitoring ? { monitoring } : {}),
     });

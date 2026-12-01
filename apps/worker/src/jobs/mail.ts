@@ -1,13 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadMailJobData, mailJobSchema, type Db } from "@padvinder/db";
-import {
-  buildMailForJob,
-  describeMailError,
-  ensureMailQueue,
-  MAIL_QUEUE,
-  MAIL_QUEUE_OPTIONS,
-  type Mailer,
-} from "@padvinder/mail";
+import { buildMailForJob, describeMailError, type Mailer } from "@padvinder/mail";
+import { ensureMailQueue, MAIL_QUEUE, MAIL_QUEUE_OPTIONS } from "@padvinder/queues";
 import { runJobInSpan, withSpan } from "@padvinder/monitoring";
 import type { Logger } from "@padvinder/logging";
 import type { JobWithMetadata, PgBoss } from "pg-boss";

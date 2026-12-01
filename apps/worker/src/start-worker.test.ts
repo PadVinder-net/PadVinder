@@ -7,7 +7,7 @@ import {
 } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
-import { createQueueMail, ensureMailQueue } from "@padvinder/mail";
+import { createQueueMail, ensureMailQueue } from "@padvinder/queues";
 import nodemailer from "nodemailer";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";

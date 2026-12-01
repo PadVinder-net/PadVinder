@@ -15,11 +15,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { buildApp } from "../app";
 import { forwardLog } from "./auth";
-import {
-  createMemoryDrainImportQueue,
-  createMemoryMailer,
-  createMemoryMailQueue,
-} from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import {

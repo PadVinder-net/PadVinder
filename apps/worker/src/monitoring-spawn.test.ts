@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
-import { createQueueMail, MAIL_QUEUE } from "@padvinder/mail";
+import { createQueueMail, MAIL_QUEUE } from "@padvinder/queues";
 import { startFakeSentry } from "@padvinder/monitoring/testing";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, expect, test } from "vitest";

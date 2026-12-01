@@ -5,11 +5,8 @@ import type { FastifyInstance } from "fastify";
 import { createTestLogger } from "@padvinder/logging/testing";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app";
-import {
-  createMemoryDrainImportQueue,
-  createMemoryMailer,
-  createMemoryMailQueue,
-} from "@padvinder/mail";
+import { createMemoryMailer } from "@padvinder/mail";
+import { createMemoryDrainImportQueue, createMemoryMailQueue } from "@padvinder/queues";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import { createCast, type Cast } from "../testing/cast";

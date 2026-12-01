@@ -4,7 +4,7 @@ import {
   createQueueMail,
   ensureDrainImportQueue,
   ensureMailQueue,
-} from "@padvinder/mail";
+} from "@padvinder/queues";
 import type pg from "pg";
 import { PgBoss, type ConstructorOptions } from "pg-boss";
 
@@ -19,12 +19,12 @@ import { PgBoss, type ConstructorOptions } from "pg-boss";
 const CONNECTION_TIMEOUT_MS = 2_000;
 const QUERY_TIMEOUT_MS = 31_000;
 
-export type MailQueue = {
+export type JobQueue = {
   /** Queues a mail job on the caller's transaction; the worker sends it. */
   queueMail: QueueMail;
   /** Queues a drain import job on the caller's transaction; the worker fetches the streets. */
   queueDrainImport: QueueDrainImport;
-  /** Stops pg-boss when it was started; a later `queueMail` throws. */
+  /** Stops pg-boss when it was started; a later `queueMail` or `queueDrainImport` throws. */
   stop(): Promise<void>;
 };
 
@@ -34,7 +34,7 @@ export type MailQueue = {
  *
  * It runs no workers, no cron schedules (`schedule: false`) and no maintenance
  * (`supervise: false`), and keeps no row in pg-boss's instance table (`registerInstance: false`).
- * It connects, starts and calls `ensureMailQueue` on the first job, not at boot, so a database
+ * It connects, starts and creates its queues (`ensureMailQueue`, `ensureDrainImportQueue`) on the first job, not at boot, so a database
  * that is down does not stop the API from starting. A first use that fails throws (the change
  * that queued it rolls back) and the next use tries again.
  *
@@ -45,10 +45,10 @@ export type MailQueue = {
  * A start that fails is stopped before the next try, so the timers and the pool it opened are
  * cleared; pg-boss starts the same instance again afterwards.
  */
-export function startMailQueue(
+export function startJobQueue(
   env: { DATABASE_URL: string },
   options: { onError?: (error: unknown) => void } = {},
-): MailQueue {
+): JobQueue {
   // pg-boss passes its options on to its `pg.Pool`, `query_timeout` too, but does not type it.
   const bossOptions: ConstructorOptions & Pick<pg.PoolConfig, "query_timeout"> = {
     connectionString: env.DATABASE_URL,
@@ -86,12 +86,12 @@ export function startMailQueue(
 
   return {
     async queueMail(tx, job) {
-      if (stopped) throw new Error("The mail queue has stopped");
+      if (stopped) throw new Error("The job queue has stopped");
       await start();
       await send(tx, job);
     },
     async queueDrainImport(tx, job) {
-      if (stopped) throw new Error("The mail queue has stopped");
+      if (stopped) throw new Error("The job queue has stopped");
       await start();
       await sendDrainImport(tx, job);
     },

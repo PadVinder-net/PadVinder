@@ -810,3 +810,7 @@ Recorded on 1 December 2026 while building.
 - Task 13 did not push or open the pull request; the orchestrating session did, with base `martijnthe/map-component` (stacked on #62).
 - The dead-letter queue retries its own handler twice (`retryLimit: 2`), so a database failure there does not lose the job.
 - `e2e/portal-audit-log-and-accounts.spec.ts` expects "Putten" in an organization admin's Actie filter, and the two audit log table screenshots were remade: the audit log fixture gained a `drain_import.applied` entry (Task 1, step 4 says the option is intended).
+
+After the maintainer's review of the pull request (1 December 2026):
+
+- `@padvinder/queues` (`packages/queues`) holds both pg-boss queues, the mail queue and the drain import queue; the plan's "What later plans use" lists them under `packages/mail`. The names are unchanged. The API's `startMailQueue` is now `startJobQueue` in `apps/api/src/queues/job-queue.ts`, and its type `JobQueue`.
