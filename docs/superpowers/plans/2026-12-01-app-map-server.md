@@ -207,3 +207,12 @@ Nothing beyond the usual merge: no migration, no environment variable, no new de
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+**2 December 2026** (while building; "What the app plan builds on" is unchanged):
+
+- `getAppMap` runs its three queries one after the other in one read-only `repeatable read` transaction, not side by side on separate connections: a transect saved between two reads could otherwise give a drain a `shown: true` route that is missing from `transects`, against decision 2.
+- A drain's `transects` also require `t.organization_id = d.organization_id`, so the tenant rule holds in the query itself, not only through the save checks.
+- The line is read as the raw column and parsed with `parseEwkbLineString`, the parser of the `geoJsonLineString` column, so the app map and `getTransect` give the same coordinates (`st_asgeojson` rounds them).
+- `export * from "./app-map"` is the last line of both `index.ts` files: an export earlier in the list registers `transects.ts`'s schemas earlier and reorders thousands of lines of `openapi.json`, which would make the parallel branch of plan 4b hard to rebase.
+- Tests beyond the plan: organizations ordered by name against their creation order; a member of a switched-off group gets `{ organizations: [] }` (the design's "Tests"); `transects-changed` on switching a transect off and on again, pinned in `packages/db/src/transects.test.ts` ("What was looked up" said Task 2 would).
+- Task 3, Step 6: the branch was pushed and the pull request opened after the whole-branch review and `pnpm check && pnpm build && pnpm test:e2e`, not inside the task.
