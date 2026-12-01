@@ -142,3 +142,48 @@ test("pages with a real cursor: no drain is skipped or repeated", async () => {
   expect(pages).toBeGreaterThanOrEqual(2);
   expect(seen).toEqual(ids);
 });
+
+const downloaders: ExpectedStatuses = {
+  platformAdmin: 200,
+  platformAdminUnconfirmed: "passkey_required",
+  organizationAdmin: 200,
+  organizationAdminUnconfirmed: "passkey_required",
+  coordinator: 403,
+  volunteer: 403,
+  volunteerOtherGroup: 403,
+  coordinatorOtherOrganization: 404,
+  organizationAdminOtherOrganization: 404,
+  applicant: 404,
+  anonymous: 401,
+};
+
+test("who downloads the drains", () =>
+  expectStatuses(cast, downloaders, (h) =>
+    get(`/organizations/${cast.organization.id}/drains/download`, h),
+  ));
+
+test("the download holds the organization's drains and no name or address of a person", async () => {
+  const res = await get(
+    `/organizations/${cast.organization.id}/drains/download`,
+    cast.members.organizationAdmin.headers,
+  );
+  expect(res.statusCode).toBe(200);
+  expect(res.headers["content-type"]).toBe("text/csv; charset=utf-8");
+  expect(res.headers["cache-control"]).toBe("no-store");
+  expect(res.headers["content-disposition"]).toMatch(
+    /^attachment; filename="putten-cast-organisatie-\d{4}-\d{2}-\d{2}\.csv"$/,
+  );
+  const lines = res.body.replace(/^\uFEFF/, "").split("\r\n");
+  expect(lines.slice(1, 4).map((l) => l.split(";")[0])).toEqual(["T-1", "T-2", "T-10"]);
+  expect(res.body).not.toContain("F-1");
+  expect(res.body).not.toContain("Cast ");
+  expect(res.body).not.toContain("@");
+});
+
+test("an unknown organization's download is 404", async () => {
+  const res = await get(
+    `/organizations/${uuidv7()}/drains/download`,
+    cast.members.platformAdmin.headers,
+  );
+  expect(res.statusCode).toBe(404);
+});

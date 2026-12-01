@@ -128,3 +128,51 @@ export async function getDrain(db: Db, drainId: string): Promise<DrainRecord | n
   const [row] = await db.select(columns).from(drains).where(eq(drains.id, drainId));
   return row ? toRecord(row) : null;
 }
+
+export type DrainDownloadRow = {
+  municipalId: string;
+  type: string | null;
+  street: string | null;
+  houseNumber: string | null;
+  longitude: number;
+  latitude: number;
+  originalX: number;
+  originalY: number;
+  originalSrid: number;
+  transectNames: string[];
+};
+
+/** Every drain of an organization for the CSV download, in natural order. No names of people. */
+export async function listDrainsForDownload(
+  db: Db,
+  organizationId: string,
+): Promise<DrainDownloadRow[]> {
+  const rows = await db
+    .select({
+      municipalId: drains.municipalId,
+      type: drains.type,
+      street: drains.street,
+      houseNumber: drains.houseNumber,
+      location: drains.location,
+      originalX: drains.originalX,
+      originalY: drains.originalY,
+      originalSrid: drains.originalSrid,
+    })
+    .from(drains)
+    .where(eq(drains.organizationId, organizationId))
+    .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
+  return rows.map(({ location, ...rest }) => ({
+    ...rest,
+    longitude: location.x,
+    latitude: location.y,
+    transectNames: [],
+  }));
+}
+
+/** The organization's name, or null when there is no such organization. */
+export async function getOrganizationName(db: Db, organizationId: string): Promise<string | null> {
+  const result = await db.execute<{ name: string }>(
+    sql`select name from organizations where id = ${organizationId}`,
+  );
+  return result.rows[0]?.name ?? null;
+}

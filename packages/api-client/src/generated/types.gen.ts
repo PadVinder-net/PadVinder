@@ -2120,6 +2120,41 @@ export type ListDrainsResponses = {
 
 export type ListDrainsResponse = ListDrainsResponses[keyof ListDrainsResponses];
 
+export type DownloadDrainsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organizationId}/drains/download';
+};
+
+export type DownloadDrainsErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type DownloadDrainsError = DownloadDrainsErrors[keyof DownloadDrainsErrors];
+
+export type DownloadDrainsResponses = {
+    /**
+     * A CSV file (text/csv), not JSON
+     */
+    200: string;
+};
+
+export type DownloadDrainsResponse = DownloadDrainsResponses[keyof DownloadDrainsResponses];
+
 export type ListDrainMapPointsData = {
     body?: never;
     path: {
