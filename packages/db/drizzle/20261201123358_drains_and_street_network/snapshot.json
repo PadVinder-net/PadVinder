@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "8817503e-7e99-4178-a13e-fcc04bc8e5b0",
+  "id": "0e97b3f0-a6fc-4124-8c34-59c9d6bfb52a",
   "prevIds": [
     "a59c28b6-cfa1-4ba3-8b61-bd32af87e5b4"
   ],
@@ -789,6 +789,22 @@
         "schema": "public",
         "table": "drain_import_rows",
         "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_import_rows",
+        "name": "type_from",
         "type": "text",
         "typeSchema": null,
         "notNull": false,

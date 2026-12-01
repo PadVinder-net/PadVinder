@@ -128,6 +128,8 @@ export const drainImportRows = pgTable(
     featureIndex: integer("feature_index"),
     municipalId: text("municipal_id").notNull(),
     type: text("type"),
+    // The type the drain had when the overview was made (null for a new row).
+    typeFrom: text("type_from"),
     originalX: doublePrecision("original_x"),
     originalY: doublePrecision("original_y"),
     // The file's point, converted; for a missing row the stored one.

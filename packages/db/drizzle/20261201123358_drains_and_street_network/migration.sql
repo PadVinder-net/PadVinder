@@ -4,6 +4,7 @@ CREATE TABLE "drain_import_rows" (
 	"feature_index" integer,
 	"municipal_id" text NOT NULL,
 	"type" text,
+	"type_from" text,
 	"original_x" double precision,
 	"original_y" double precision,
 	"location" geometry(point,4326) NOT NULL,

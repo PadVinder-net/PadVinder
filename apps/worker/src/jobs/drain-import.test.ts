@@ -10,7 +10,14 @@ import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { runDrainImport } from "./drain-import";
+import { DRAIN_IMPORT_QUEUE, DRAIN_IMPORT_QUEUE_OPTIONS } from "@padvinder/mail";
+import { PgBoss } from "pg-boss";
+import {
+  handleDeadDrainImport,
+  handleDrainImportJob,
+  registerDrainImportJobs,
+  runDrainImport,
+} from "./drain-import";
 import { expireDrainImports } from "@padvinder/db";
 import { OverpassUnavailableError, type OverpassClient } from "./overpass-client";
 
@@ -134,3 +141,81 @@ test("the expiry job expires old overviews", async () => {
   expect(await expireDrainImports(t!.db, new Date(Date.now() + 8 * 86_400_000))).toBeGreaterThan(0);
   expect((await getDrainImport(t!.db, id))?.status).toBe("expired");
 });
+
+const job = (drainImportId: string, retryCount: number, retryLimit = 2) => ({
+  name: "drain-import",
+  id: "job-1",
+  data: { drainImportId },
+  retryCount,
+  retryLimit,
+});
+const crashing = () => ({
+  fetchBox: vi.fn<OverpassClient["fetchBox"]>(async () => {
+    throw new Error("boom");
+  }),
+});
+
+test("the last failed try fails the import and queues the failed mail; an earlier one does not", async () => {
+  const id = await upload();
+  await t!.db.execute(sql`delete from street_network_cells`);
+  await expect(handleDrainImportJob(deps(crashing()), job(id, 1))).rejects.toThrow("boom");
+  expect((await getDrainImport(t!.db, id))?.status).toBe("preparing");
+  expect(jobs).toEqual([]);
+  await expect(handleDrainImportJob(deps(crashing()), job(id, 2))).rejects.toThrow("boom");
+  expect((await getDrainImport(t!.db, id))?.status).toBe("failed");
+  expect(jobs).toEqual([{ kind: "drain-import-failed", drainImportId: id }]);
+});
+
+test("a dead-lettered job fails its import and queues exactly one failed mail", async () => {
+  const id = await upload();
+  const dead = { name: "drain-import-dead", id: "job-2", data: { drainImportId: id } };
+  await handleDeadDrainImport(deps(fakeOverpass()), dead);
+  await handleDeadDrainImport(deps(fakeOverpass()), dead);
+  expect((await getDrainImport(t!.db, id))?.status).toBe("failed");
+  expect(jobs).toEqual([{ kind: "drain-import-failed", drainImportId: id }]);
+  expect(
+    logger
+      .entries()
+      .some(
+        (e) =>
+          e.msg === "A drain import job died; the drain import failed" && e.drainImportId === id,
+      ),
+  ).toBe(true);
+});
+
+test("a dead-lettered job for an import that is no longer preparing does nothing", async () => {
+  const id = await upload();
+  await runDrainImport(deps(fakeOverpass()), id);
+  jobs = [];
+  await handleDeadDrainImport(deps(fakeOverpass()), {
+    name: "drain-import-dead",
+    id: "job-3",
+    data: { drainImportId: id },
+  });
+  expect((await getDrainImport(t!.db, id))?.status).toBe("ready");
+  expect(jobs).toEqual([]);
+});
+
+test("pg-boss moves a job that failed its last try to the dead queue, and the import fails", async () => {
+  const id = await upload();
+  await t!.db.execute(sql`delete from street_network_cells`);
+  const boss = new PgBoss(t!.url);
+  boss.on("error", (error) => console.error(error));
+  await boss.start();
+  try {
+    // The handler's own last-try path would fail the import too; a killed worker cannot, so the
+    // dead queue alone must: retryCount stays below the limit the handler sees.
+    await registerDrainImportJobs(boss, {
+      ...deps(crashing()),
+      queueOptions: { ...DRAIN_IMPORT_QUEUE_OPTIONS, retryLimit: 0 },
+    });
+    await boss.send(DRAIN_IMPORT_QUEUE, { drainImportId: id });
+    await expect
+      .poll(async () => (await getDrainImport(t!.db, id))?.status, { timeout: 15_000 })
+      .toBe("failed");
+    await expect.poll(() => jobs.length, { timeout: 5_000 }).toBe(1);
+    expect(jobs).toEqual([{ kind: "drain-import-failed", drainImportId: id }]);
+  } finally {
+    await boss.stop({ graceful: true, timeout: 5_000 });
+  }
+}, 30_000);

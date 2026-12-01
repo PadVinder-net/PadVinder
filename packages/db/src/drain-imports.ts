@@ -255,7 +255,8 @@ export async function applyDrainImport(
       await tx.execute(sql`
         update drain_imports set status = 'preparing', streets_ready_at = null,
           new_count = null, changed_count = null, unchanged_count = null, missing_count = null,
-          far_from_street_count = null, overview_drains_stamp = null, updated_at = now()
+          far_from_street_count = null, overview_drains_stamp = null, ready_at = null,
+          updated_at = now()
         where id = ${id}
       `);
       await options.queueDrainImport(tx, { drainImportId: id });

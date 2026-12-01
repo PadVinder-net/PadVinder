@@ -96,7 +96,7 @@ async function resetRows(tx: DbTransaction, drainImportId: string) {
   `);
   await tx.execute(sql`
     update drain_import_rows set
-      drain_id = null, change = null, type_changed = false, moved_m = null,
+      drain_id = null, change = null, type_from = null, type_changed = false, moved_m = null,
       previous_location = null, street = null, house_number = null,
       distance_to_street_m = null, far_from_street = false
     where drain_import_id = ${drainImportId}
@@ -114,7 +114,7 @@ async function compareWithStoredDrains(
 ) {
   await tx.execute(sql`
     with compared as (
-      select r.id as row_id, d.id as drain_id, d.location as drain_location,
+      select r.id as row_id, d.id as drain_id, d.location as drain_location, d.type as type_from,
         d.type is distinct from r.type as type_changed,
         case
           when d.original_x = r.original_x and d.original_y = r.original_y
@@ -128,6 +128,7 @@ async function compareWithStoredDrains(
     )
     update drain_import_rows r set
       drain_id = c.drain_id,
+      type_from = c.type_from,
       type_changed = c.type_changed,
       moved_m = case when c.distance_m >= ${MOVE_THRESHOLD_M}::float8 then c.distance_m end,
       previous_location =
@@ -202,9 +203,10 @@ async function copyStreetsOfOtherRows(tx: DbTransaction, drainImportId: string) 
 async function insertMissingRows(tx: DbTransaction, drainImportId: string, organizationId: string) {
   await tx.execute(sql`
     insert into drain_import_rows
-      (drain_import_id, municipal_id, type, location, drain_id, change, street, house_number)
-    select ${drainImportId}, d.municipal_id, d.type, d.location, d.id, 'missing', d.street,
-      d.house_number
+      (drain_import_id, municipal_id, type, type_from, location, drain_id, change, street,
+       house_number)
+    select ${drainImportId}, d.municipal_id, d.type, d.type, d.location, d.id, 'missing',
+      d.street, d.house_number
     from drains d
     where d.organization_id = ${organizationId}
       and not exists (

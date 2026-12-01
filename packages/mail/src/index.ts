@@ -31,6 +31,8 @@ export {
 export {
   createMemoryDrainImportQueue,
   createQueueDrainImport,
+  DRAIN_IMPORT_DEAD_QUEUE,
+  DRAIN_IMPORT_DEAD_QUEUE_OPTIONS,
   DRAIN_IMPORT_QUEUE,
   DRAIN_IMPORT_QUEUE_OPTIONS,
   ensureDrainImportQueue,

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createOrganization } from "./admin";
 import type { DrainImportJob } from "./drain-import-jobs";
-import { buildDrainImportOverview } from "./drain-import-overview";
+import { buildDrainImportOverview, failDrainImport } from "./drain-import-overview";
 import {
   applyDrainImport,
   createDrainImport,
@@ -16,6 +16,7 @@ import {
   transformToWgs84,
 } from "./drain-imports";
 import { liveEventsChannel, notify } from "./notifications";
+import { listDrainImportRows } from "./drain-import-rows";
 import { drainsStamp, organizationExists } from "./drains-lock";
 import { auditLogEntries, drainImportRows, drainImports, drainRevisions, drains } from "./schema";
 import { importTestDrains } from "./drains-testing";
@@ -483,6 +484,7 @@ test("two imports applied in turn: the second is outdated, goes back to preparin
     },
   });
   expect(jobs).toEqual([{ drainImportId: b }]);
+  expect(result.outcome === "outdated" && result.drainImport.readyAt).toBeNull();
   expect(await drainsOf(org.organizationId)).toHaveLength(1);
   await buildDrainImportOverview(t!.db, b, { queueMail: noMail });
   expect(await apply(b)).toMatchObject({ outcome: "applied" });
@@ -582,6 +584,37 @@ test("an overview older than 7 days expires; an applied import never does", asyn
   expect(await expireDrainImports(t!.db, new Date())).toBe(0);
 });
 
+test("expiry boundary: exactly 7 days waits, older failed and preparing imports expire", async () => {
+  const org = await newOrg();
+  const create = async (spots: Parameters<typeof file>[0]) => {
+    const created = await createDrainImport(
+      t!.db,
+      { ...org, fileName: "p.geojson", file: file(spots), srid: 4326 },
+      { queueDrainImport },
+    );
+    if (created.outcome !== "created") throw new Error("not created");
+    return created.drainImport.id;
+  };
+  const now = new Date();
+  const days = (n: number) => new Date(now.getTime() - n * 24 * 3600 * 1000);
+  const setAge = (id: string, at: Date) =>
+    t!.db.update(drainImports).set({ readyAt: null, createdAt: at }).where(eq(drainImports.id, id));
+  const exact = await readyImport(org, [spot("1", 0)]);
+  await t!.db
+    .update(drainImports)
+    .set({ readyAt: days(7) })
+    .where(eq(drainImports.id, exact));
+  const failed = await create([spot("2", 10)]);
+  await failDrainImport(t!.db, failed, { queueMail: noMail });
+  await setAge(failed, days(8));
+  const preparing = await create([spot("3", 20)]);
+  await setAge(preparing, days(8));
+  await expireDrainImports(t!.db, now);
+  expect((await getDrainImport(t!.db, exact))!.status).toBe("ready");
+  expect((await getDrainImport(t!.db, failed))!.status).toBe("expired");
+  expect((await getDrainImport(t!.db, preparing))!.status).toBe("expired");
+});
+
 test("importTestDrains stores drains through a real import", async () => {
   const org = await newOrg();
   const result = await importTestDrains(t!.db, {
@@ -596,4 +629,17 @@ test("importTestDrains stores drains through a real import", async () => {
     result.drainImportId,
     result.drainImportId,
   ]);
+});
+
+test("the rows keep the old type after the import is applied", async () => {
+  const org = await newOrg();
+  await apply(await readyImport(org, [spot("1", 0), spot("2", 10), spot("3", 20)]));
+  const next = await readyImport(org, [spot("1", 0, "nieuw type"), spot("2", 10), spot("4", 30)]);
+  await apply(next);
+  const rows = await listDrainImportRows(t!.db, { drainImportId: next, filter: "all" });
+  const by = (m: string) => rows.rows.find((r) => r.municipalId === m)!;
+  expect(by("1")).toMatchObject({ typeFrom: "kolk", typeTo: "nieuw type" });
+  expect(by("2")).toMatchObject({ typeFrom: "kolk", typeTo: "kolk" });
+  expect(by("3")).toMatchObject({ change: "missing", typeFrom: "kolk" });
+  expect(by("4")).toMatchObject({ change: "new", typeFrom: null });
 });

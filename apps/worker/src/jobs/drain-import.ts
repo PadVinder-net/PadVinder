@@ -16,6 +16,7 @@ import {
 } from "@padvinder/db";
 import type { Logger } from "@padvinder/logging";
 import {
+  DRAIN_IMPORT_DEAD_QUEUE,
   DRAIN_IMPORT_QUEUE,
   DRAIN_IMPORT_QUEUE_OPTIONS,
   ensureDrainImportQueue,
@@ -83,6 +84,61 @@ export async function runDrainImport(
   return outcome;
 }
 
+type QueueJob = { name: string; id: string; data: unknown };
+
+/** Runs one job of the drain import queue; on the last failed try it fails the import. */
+export async function handleDrainImportJob(
+  deps: DrainImportDeps,
+  job: Pick<JobWithMetadata<unknown>, "name" | "id" | "data" | "retryCount" | "retryLimit">,
+): Promise<void> {
+  const { db, logger } = deps;
+  const jobLogger = logger.child({ job: { name: job.name, id: job.id } });
+  const parsed = drainImportJobSchema.safeParse(job.data);
+  if (!parsed.success) {
+    // Trying again would not make it valid.
+    jobLogger.error("A job in the drain import queue is not valid; dropped");
+    return;
+  }
+  const { drainImportId } = parsed.data;
+  try {
+    await runDrainImport({ ...deps, logger: jobLogger }, drainImportId);
+  } catch (error) {
+    if (job.retryCount >= job.retryLimit) {
+      // The last try: tell the user instead of leaving the import preparing for ever.
+      await failDrainImport(db, drainImportId, { queueMail: deps.queueMail }).catch((failError) =>
+        jobLogger.error({ err: failError, drainImportId }, "Could not fail the drain import"),
+      );
+      jobLogger.error({ err: error, drainImportId }, "Drain import dropped after the last try");
+    } else {
+      jobLogger.warn(
+        { err: error, drainImportId, tryNumber: job.retryCount + 1 },
+        "Drain import failed; it will be tried again",
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * A job in the dead-letter queue ran out of tries or was lost (the worker died, a deploy restart,
+ * the 30 minute limit). Fails its import unless that is no longer `preparing`; idempotent.
+ */
+export async function handleDeadDrainImport(deps: DrainImportDeps, job: QueueJob): Promise<void> {
+  const jobLogger = deps.logger.child({ job: { name: job.name, id: job.id } });
+  const parsed = drainImportJobSchema.safeParse(job.data);
+  if (!parsed.success) {
+    jobLogger.error("A dead job of the drain import queue is not valid; dropped");
+    return;
+  }
+  const { drainImportId } = parsed.data;
+  const outcome = await failDrainImport(deps.db, drainImportId, { queueMail: deps.queueMail });
+  if (outcome === "failed") {
+    jobLogger.error({ drainImportId }, "A drain import job died; the drain import failed");
+  } else {
+    jobLogger.info({ drainImportId }, "A dead drain import job found its import closed");
+  }
+}
+
 /**
  * Works the drain import queue one job at a time, and schedules the daily expiry of old
  * overviews. Safe to call on every start.
@@ -94,41 +150,19 @@ export async function registerDrainImportJobs(
   const { db, logger } = deps;
   await ensureDrainImportQueue(boss, deps.queueOptions);
 
-  const handle = async (job: JobWithMetadata<unknown>) => {
-    const jobLogger = logger.child({ job: { name: job.name, id: job.id } });
-    const parsed = drainImportJobSchema.safeParse(job.data);
-    if (!parsed.success) {
-      // Trying again would not make it valid.
-      jobLogger.error("A job in the drain import queue is not valid; dropped");
-      return;
-    }
-    const { drainImportId } = parsed.data;
-    try {
-      await runDrainImport({ ...deps, logger: jobLogger }, drainImportId);
-    } catch (error) {
-      if (job.retryCount >= job.retryLimit) {
-        // The last try: tell the user instead of leaving the import preparing for ever.
-        await failDrainImport(db, drainImportId, { queueMail: deps.queueMail }).catch((failError) =>
-          jobLogger.error({ err: failError, drainImportId }, "Could not fail the drain import"),
-        );
-        jobLogger.error({ err: error, drainImportId }, "Drain import dropped after the last try");
-      } else {
-        jobLogger.warn(
-          { err: error, drainImportId, tryNumber: job.retryCount + 1 },
-          "Drain import failed; it will be tried again",
-        );
-      }
-      throw error;
-    }
-  };
-
   await boss.work(
     DRAIN_IMPORT_QUEUE,
     { batchSize: 1, localConcurrency: 1, includeMetadata: true },
     async ([job]) => {
-      if (job) await runJobInSpan({ name: job.name, id: job.id }, () => handle(job));
+      if (job)
+        await runJobInSpan({ name: job.name, id: job.id }, () => handleDrainImportJob(deps, job));
     },
   );
+
+  await boss.work(DRAIN_IMPORT_DEAD_QUEUE, { batchSize: 1, localConcurrency: 1 }, async ([job]) => {
+    if (job)
+      await runJobInSpan({ name: job.name, id: job.id }, () => handleDeadDrainImport(deps, job));
+  });
 
   await boss.createQueue(DRAIN_IMPORT_EXPIRY_QUEUE, DRAIN_IMPORT_EXPIRY_OPTIONS);
   await boss.updateQueue(DRAIN_IMPORT_EXPIRY_QUEUE, DRAIN_IMPORT_EXPIRY_OPTIONS);

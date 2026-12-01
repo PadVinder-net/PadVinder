@@ -1,5 +1,5 @@
 import {
-  DRAINS_PAGE_SIZE,
+  DRAIN_IMPORT_ROWS_PAGE_SIZE,
   type DrainImportChange,
   type DrainImportMapChange,
   type DrainImportRow,
@@ -8,7 +8,7 @@ import {
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { Db } from "./client";
 import { encodeOrderCursor, requireOrderCursor } from "./order-cursor";
-import { drainImportRows, drains } from "./schema";
+import { drainImportRows } from "./schema";
 
 function rowFilter(drainImportId: string, filter: DrainImportRowFilter): SQL {
   const conditions: SQL[] = [eq(drainImportRows.drainImportId, drainImportId)];
@@ -27,7 +27,7 @@ export async function listDrainImportRows(
     pageSize?: number;
   },
 ): Promise<{ rows: DrainImportRow[]; nextCursor: string | null }> {
-  const pageSize = input.pageSize ?? DRAINS_PAGE_SIZE;
+  const pageSize = input.pageSize ?? DRAIN_IMPORT_ROWS_PAGE_SIZE;
   const after = requireOrderCursor(input.cursor);
   const where = rowFilter(input.drainImportId, input.filter);
   const page = after
@@ -41,7 +41,7 @@ export async function listDrainImportRows(
       id: drainImportRows.id,
       municipalId: drainImportRows.municipalId,
       change: drainImportRows.change,
-      typeFrom: drains.type,
+      typeFrom: drainImportRows.typeFrom,
       typeTo: drainImportRows.type,
       typeChanged: drainImportRows.typeChanged,
       movedM: drainImportRows.movedM,
@@ -50,7 +50,6 @@ export async function listDrainImportRows(
       farFromStreet: drainImportRows.farFromStreet,
     })
     .from(drainImportRows)
-    .leftJoin(drains, eq(drains.id, drainImportRows.drainId))
     .where(page)
     .orderBy(sql`${drainImportRows.municipalId} collate natural_order`, drainImportRows.id)
     .limit(pageSize + 1);
