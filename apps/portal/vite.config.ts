@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import mkcert from "vite-plugin-mkcert";
+import { mapFixturePlugin, mapStyleUrlFor } from "../../packages/ui/vite-map-fixture.ts";
 
 // The root directory, resolved from this file so it works from any working directory.
 const rootDir = `${import.meta.dirname}/../..`;
@@ -25,6 +26,8 @@ export default defineConfig(({ command, mode }) => {
     envDir: rootDir,
     define: {
       __GIT_COMMIT__: JSON.stringify(gitCommit),
+      // OpenFreeMap, or the committed fixture for MAP_STYLE=fixture on the dev server only.
+      __MAP_STYLE_URL__: JSON.stringify(mapStyleUrlFor({ command, mapStyle: env.MAP_STYLE })),
       // The app's dev port, so a requests link can go on to it; null in a build (one origin).
       __APP_DEV_PORT__: JSON.stringify(
         command === "serve" && env.MOBILE_PORT ? Number(env.MOBILE_PORT) : null,
@@ -41,6 +44,6 @@ export default defineConfig(({ command, mode }) => {
       // `/api/events` is a long-lived SSE stream; the proxy passes it through unbuffered.
       proxy: { "/api": { target: `http://localhost:${env.API_PORT}` } },
     },
-    plugins: [react(), tailwindcss(), ...(https ? [mkcert()] : [])],
+    plugins: [react(), tailwindcss(), mapFixturePlugin(), ...(https ? [mkcert()] : [])],
   };
 });

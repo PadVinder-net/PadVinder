@@ -1,0 +1,15 @@
+{
+  "fetchedOn": "2026-12-01",
+  "style": "https://tiles.openfreemap.org/styles/liberty",
+  "tiles": "https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/{z}/{x}/{y}.pbf",
+  "tile": {
+    "z": 14,
+    "x": 8427,
+    "y": 5409
+  },
+  "glyphRanges": [
+    "0-255",
+    "256-511",
+    "8192-8447"
+  ]
+}

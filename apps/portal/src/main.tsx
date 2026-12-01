@@ -2,7 +2,7 @@ import { createQueryClient } from "@padvinder/api-client";
 import { reloadOnPreloadError, startBrowserMonitoring } from "@padvinder/ui";
 import * as Sentry from "@sentry/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
@@ -14,9 +14,12 @@ import {
 } from "react-router";
 import { AuthGate } from "./auth/auth-gate";
 import { RootCrashBoundary } from "./layout/crash";
-import { isDevCrashOutsideRouter, routes } from "./router";
+import { isDevCrashOutsideRouter, isDevMapPage, routes } from "./router";
 import { appUrlForThisBrowser } from "./send-to-app";
 import "./index.css";
+
+/** Dev server only: the map page. In a build the condition is false and the page is not bundled. */
+const DevMapPage = import.meta.env.DEV ? lazy(() => import("./dev/dev-map-page")) : null;
 
 // A link meant for the other app goes there before anything renders, so before any login.
 const forwardTo = appUrlForThisBrowser();
@@ -45,6 +48,10 @@ if (forwardTo) {
         <RootCrashBoundary>
           {isDevCrashOutsideRouter(window.location.pathname) ? (
             <DevCrashOutsideRouter />
+          ) : DevMapPage && isDevMapPage(window.location.pathname) ? (
+            <Suspense fallback={null}>
+              <DevMapPage />
+            </Suspense>
           ) : (
             <AuthGate onLoggedOut={() => void router.navigate("/", { replace: true })}>
               <RouterProvider router={router} />

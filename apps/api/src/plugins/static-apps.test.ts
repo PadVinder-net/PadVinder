@@ -42,6 +42,7 @@ describe("with both builds", () => {
     await writeFile(join(mobileDir, ".secret"), "secret");
     await writeFile(join(portalDir, "index.html"), "<p>portal-index</p>");
     await writeFile(join(portalDir, "assets", "portal.js"), "// portal");
+    await writeFile(join(portalDir, "assets", "maplibre-gl-worker-abc123.mjs"), "// worker");
     ({ app, close } = await makeApp({
       ...testEnv,
       MOBILE_DIST_DIR: mobileDir,
@@ -63,6 +64,13 @@ describe("with both builds", () => {
     const response = await app.inject({ url, headers: html });
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain(marker);
+  });
+
+  test("serves a module worker from assets with a JavaScript type", async () => {
+    const response = await app.inject({ url: "/assets/maplibre-gl-worker-abc123.mjs" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toMatch(/^(text|application)\/javascript/);
+    expect(response.headers["cache-control"]).toContain("immutable");
   });
 
   test("index.html served by the fallback is not cached", async () => {

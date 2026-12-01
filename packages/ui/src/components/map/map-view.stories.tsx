@@ -1,0 +1,112 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { MAP_FIXTURE_CENTER } from "./base-map";
+import { TextButton } from "../text-button";
+import { mapBounds } from "./features";
+import {
+  mapFixtureDrains,
+  mapFixtureEditorDrains,
+  mapFixtureEditorTransects,
+  mapFixtureImportChanges,
+  mapFixtureImportLegend,
+  mapFixtureLegend,
+  mapFixtureTransects,
+} from "./fixtures";
+import type { MapBounds, MapInitialView } from "./map-types";
+import { MapView } from "./map-view";
+
+type Viewport = { width: number; height: number };
+const desktop: Viewport = { width: 1024, height: 768 };
+
+const meta = {
+  title: "MapView",
+  component: MapView,
+  parameters: { visualViewport: desktop },
+  decorators: [
+    (Story, { parameters }) => {
+      const viewport = (parameters.visualViewport as Viewport | undefined) ?? desktop;
+      // A map fills its parent, so the parent has the viewport's size.
+      return (
+        <div style={{ width: viewport.width, height: viewport.height }}>
+          <Story />
+        </div>
+      );
+    },
+  ],
+} satisfies Meta<typeof MapView>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+function fit(bounds: MapBounds | null): MapInitialView {
+  if (!bounds) throw new Error("A story's fixture has no positions.");
+  return { bounds, padding: 48 };
+}
+
+const center: MapInitialView = { center: MAP_FIXTURE_CENTER, zoom: 16.5 };
+
+// No styleUrl: the define of Storybook and the visual tests gives the fixture.
+export const BaseMap: Story = {
+  args: { view: center },
+};
+
+const editorInstructions = (
+  <>
+    <p>
+      Klik op de kaart om punten te zetten. De lijn volgt straten en paden. Waar geen weg is, trekt
+      hij een rechte lijn.
+    </p>
+    <div className="flex">
+      <TextButton>Ongedaan maken</TextButton>
+      <TextButton>Opnieuw</TextButton>
+    </div>
+  </>
+);
+
+export const Overlays: Story = {
+  args: { view: center, legend: mapFixtureLegend, instructions: editorInstructions },
+};
+
+const drainsArgs = {
+  view: fit(mapBounds({ drains: mapFixtureDrains, transects: mapFixtureTransects })),
+  ariaLabel: "Kaart van de putten",
+  drains: mapFixtureDrains,
+  transects: mapFixtureTransects,
+  legend: mapFixtureLegend,
+};
+
+export const Drains: Story = { args: drainsArgs };
+
+export const HoveredAndSelected: Story = {
+  args: {
+    ...drainsArgs,
+    hovered: { kind: "drain", id: "drain-station-2" },
+    selected: { kind: "drain", id: "drain-noord-2" },
+  },
+};
+
+export const HoveredTransect: Story = {
+  args: { ...drainsArgs, hovered: { kind: "transect", id: "transect-station" } },
+};
+
+export const TransectEditor: Story = {
+  args: {
+    view: fit(mapBounds({ drains: mapFixtureEditorDrains, transects: mapFixtureEditorTransects })),
+    drains: mapFixtureEditorDrains,
+    transects: mapFixtureEditorTransects,
+    legend: mapFixtureLegend.slice(0, 1),
+    instructions: editorInstructions,
+  },
+};
+
+export const ImportChanges: Story = {
+  args: {
+    view: fit(mapBounds({ importChanges: mapFixtureImportChanges })),
+    importChanges: mapFixtureImportChanges,
+    legend: mapFixtureImportLegend,
+  },
+};
+
+export const Phone: Story = {
+  args: drainsArgs,
+  parameters: { visualViewport: { width: 390, height: 844 } },
+};

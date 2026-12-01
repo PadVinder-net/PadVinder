@@ -9,6 +9,9 @@ type StoryModule = Parameters<typeof composeStories>[0] & { default: Meta };
 // phone viewport of vitest.visual.config.ts back, so the order of tests never leaks a size.
 const phoneViewport = { width: 390, height: 844 };
 type VisualViewport = { width: number; height: number };
+// A story may set `parameters: { visualComparison: { allowedMismatchedPixelRatio } }` when its
+// rendering is not exact between machines (a map drawn by SwiftShader). Keep it as small as passes.
+type VisualComparison = { allowedMismatchedPixelRatio: number };
 
 type ComposedStory = ReturnType<typeof composeStory>;
 
@@ -35,9 +38,27 @@ for (const [path, storyModule] of Object.entries(storyModules)) {
       await page.viewport(viewport.width, viewport.height);
       const screen = await render(<Story />);
       await document.fonts.ready;
+      // A map draws after its style, tiles, glyphs and sprites arrive (MapView's data-map-state).
       await expect
-        .element(screen.locator)
-        .toMatchScreenshot(`${kebabCase(title)}-${kebabCase(exportName)}`);
+        .poll(() => document.querySelector('[data-map-state="loading"]'), { timeout: 90_000 })
+        .toBeNull();
+      if (document.querySelector('[data-map-state="error"]') !== null) {
+        throw new Error(
+          "A map story reported an error: a fixture file is missing or the style is wrong.",
+        );
+      }
+      const name = `${kebabCase(title)}-${kebabCase(exportName)}`;
+      const comparison = Story.parameters?.visualComparison as VisualComparison | undefined;
+      if (comparison) {
+        await expect.element(screen.locator).toMatchScreenshot(name, {
+          comparatorName: "pixelmatch",
+          comparatorOptions: {
+            allowedMismatchedPixelRatio: comparison.allowedMismatchedPixelRatio,
+          },
+        });
+      } else {
+        await expect.element(screen.locator).toMatchScreenshot(name);
+      }
     });
   }
 }

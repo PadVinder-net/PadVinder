@@ -70,7 +70,16 @@ export const JOB_RULES: Record<CiJob, JobRule> = {
       "scripts/smoke-test-image.sh",
       "scripts/load-env.ts",
     ],
-    skip: [...NOT_APP_CODE, ".github/", "infra/", "scripts/", "e2e/", "playwright.config.ts"],
+    // The tile fixture is only for Storybook, the tests and the dev servers; a release never has it.
+    skip: [
+      ...NOT_APP_CODE,
+      ".github/",
+      "infra/",
+      "scripts/",
+      "e2e/",
+      "playwright.config.ts",
+      "packages/ui/map-fixture/",
+    ],
   },
   // The deploy scripts over SSH against a fake host, with the release tarball, and the
   // credentials action. It deploys what release builds, so it also runs release (jobsFor).

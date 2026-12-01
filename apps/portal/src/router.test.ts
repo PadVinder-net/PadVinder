@@ -9,7 +9,7 @@ import {
 import { cleanup, screen } from "@testing-library/react";
 import type { RouteObject } from "react-router";
 import { expect, test } from "vitest";
-import { buildRoutes, isDevCrashOutsideRouter, routes } from "./router";
+import { buildRoutes, isDevCrashOutsideRouter, isDevMapPage, routes } from "./router";
 import { renderPortal } from "./testing/render-portal";
 
 function collectPaths(list: RouteObject[], parent = ""): string[] {
@@ -95,4 +95,10 @@ test("the top route has the crash screen as its error element", () => {
 
 test("the profile pages exist", () => {
   expect(collectPaths(routes)).toEqual(expect.arrayContaining(["/profile", "/profile/passkeys"]));
+});
+
+test("the map page exists only under the dev server", () => {
+  expect(isDevMapPage("/dev/map", true)).toBe(true);
+  expect(isDevMapPage("/dev/map", false)).toBe(false);
+  expect(isDevMapPage("/dev/maps", true)).toBe(false);
 });

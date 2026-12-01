@@ -34,6 +34,14 @@ export function isDevCrashOutsideRouter(pathname: string, dev: boolean = import.
   return dev && pathname === devCrashOutsideRouterPath;
 }
 
+/** Under the dev server only, the path of the map page (see `main.tsx`). */
+const devMapPath = "/dev/map";
+
+/** Whether this address is the dev map page, outside the login. Never in a build. */
+export function isDevMapPage(pathname: string, dev: boolean = import.meta.env.DEV) {
+  return dev && pathname === devMapPath;
+}
+
 /**
  * The route table. A crash in a page shows the crash screen in place of the whole portal. With
  * `dev` (the dev server), `/dev/crash` crashes while rendering, for the end-to-end tests.

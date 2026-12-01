@@ -12,7 +12,7 @@ export {
   TableRow,
 } from "./components/ui/table";
 export { cn } from "./lib/utils";
-export { formatDate, formatDateTime } from "./lib/format";
+export { formatDate, formatDateTime, formatLength } from "./lib/format";
 export { displayName, nameInSentence, nameOrAddress } from "./lib/display-name";
 export { parseEmailLines, type EmailLines } from "./lib/email-lines";
 export { normalizeCode } from "./lib/code";

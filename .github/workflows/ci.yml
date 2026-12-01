@@ -141,6 +141,8 @@ jobs:
       MAIL_FROM: PadVinder <noreply@padvinder.test>
       LOGIN_RATE_LIMITS: "off"
       MAILPIT_URL: http://mail:8025
+      # The dev servers draw the map from the committed fixture; CI never calls OpenFreeMap.
+      MAP_STYLE: fixture
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
