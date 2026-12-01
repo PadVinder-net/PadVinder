@@ -1,5 +1,10 @@
-import type { QueueMail } from "@padvinder/db";
-import { createQueueMail, ensureMailQueue } from "@padvinder/mail";
+import type { QueueDrainImport, QueueMail } from "@padvinder/db";
+import {
+  createQueueDrainImport,
+  createQueueMail,
+  ensureDrainImportQueue,
+  ensureMailQueue,
+} from "@padvinder/mail";
 import type pg from "pg";
 import { PgBoss, type ConstructorOptions } from "pg-boss";
 
@@ -17,16 +22,19 @@ const QUERY_TIMEOUT_MS = 31_000;
 export type MailQueue = {
   /** Queues a mail job on the caller's transaction; the worker sends it. */
   queueMail: QueueMail;
+  /** Queues a drain import job on the caller's transaction; the worker fetches the streets. */
+  queueDrainImport: QueueDrainImport;
   /** Stops pg-boss when it was started; a later `queueMail` throws. */
   stop(): Promise<void>;
 };
 
 /**
- * The API's own pg-boss instance, only to put mail jobs in the queue: the worker sends them.
+ * The API's own pg-boss instance, only to put mail jobs and drain import jobs in their queues:
+ * the worker sends the mails and fetches the streets.
  *
  * It runs no workers, no cron schedules (`schedule: false`) and no maintenance
  * (`supervise: false`), and keeps no row in pg-boss's instance table (`registerInstance: false`).
- * It connects, starts and calls `ensureMailQueue` on the first mail, not at boot, so a database
+ * It connects, starts and calls `ensureMailQueue` on the first job, not at boot, so a database
  * that is down does not stop the API from starting. A first use that fails throws (the change
  * that queued it rolls back) and the next use tries again.
  *
@@ -57,6 +65,7 @@ export function startMailQueue(
   // An EventEmitter without an error listener throws the error, which would end the process.
   boss.on("error", (error) => options.onError?.(error));
   const send = createQueueMail(boss);
+  const sendDrainImport = createQueueDrainImport(boss);
 
   let ready: Promise<void> | undefined;
   let stopped = false;
@@ -64,6 +73,7 @@ export function startMailQueue(
     ready ??= (async () => {
       await boss.start();
       await ensureMailQueue(boss);
+      await ensureDrainImportQueue(boss);
     })().catch(async (error: unknown) => {
       // A start that failed half way may have armed pg-boss's intervals and opened its pool; a
       // second start() would arm them again without clearing them. stop() clears both.
@@ -79,6 +89,11 @@ export function startMailQueue(
       if (stopped) throw new Error("The mail queue has stopped");
       await start();
       await send(tx, job);
+    },
+    async queueDrainImport(tx, job) {
+      if (stopped) throw new Error("The mail queue has stopped");
+      await start();
+      await sendDrainImport(tx, job);
     },
     async stop() {
       stopped = true;

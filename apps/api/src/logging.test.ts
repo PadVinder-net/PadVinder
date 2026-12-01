@@ -1,6 +1,10 @@
 import { createTestLogger } from "@padvinder/logging/testing";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app";
@@ -20,6 +24,7 @@ beforeAll(async () => {
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: log.logger,
   });
   app.get("/api/test-throw", async () => {

@@ -28,7 +28,7 @@ export async function startApi(
   });
   let notifications: NotificationHub | undefined;
   const mailer = createSmtpMailer(env);
-  // Connects on the first queued mail, not here: see startMailQueue.
+  // Connects on the first queued mail or drain import, not here: see startMailQueue.
   const mailQueue = startMailQueue(env, {
     onError: (error) => logger.error({ err: error }, "Mail queue error"),
   });
@@ -60,6 +60,7 @@ export async function startApi(
       notifications,
       mailer,
       queueMail: mailQueue.queueMail,
+      queueDrainImport: mailQueue.queueDrainImport,
       logger,
       ...(monitoring ? { monitoring } : {}),
     });

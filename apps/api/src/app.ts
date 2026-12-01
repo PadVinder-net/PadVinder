@@ -1,5 +1,5 @@
 import swagger from "@fastify/swagger";
-import type { Db, QueueMail } from "@padvinder/db";
+import type { Db, QueueDrainImport, QueueMail } from "@padvinder/db";
 import type { Logger } from "@padvinder/logging";
 import type { MonitoringSettings } from "@padvinder/monitoring";
 import Fastify, {
@@ -52,6 +52,11 @@ export type AppDeps = {
    * pass the memory queue.
    */
   queueMail: QueueMail;
+  /**
+   * Queues the preparation of a drain import, in the transaction that stores it; the worker
+   * fetches the streets. Tests pass the memory queue.
+   */
+  queueDrainImport: QueueDrainImport;
   /** The logger of the app and its requests. Absent means no logging (most tests). */
   logger?: Logger;
   /**

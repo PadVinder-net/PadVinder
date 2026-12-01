@@ -2,6 +2,7 @@ import { LOG_LEVELS } from "@padvinder/logging";
 import { DEPLOYMENT_ENVIRONMENTS } from "@padvinder/monitoring";
 import { smtpSettingsShape } from "@padvinder/mail";
 import { z } from "zod";
+import { DEFAULT_OVERPASS_ENDPOINTS } from "./jobs/overpass-client";
 
 /** A browser sends `Origin` as exactly `scheme://host[:port]`; the API reads PUBLIC_ORIGIN the same way. */
 function isOrigin(value: string): boolean {
@@ -22,6 +23,27 @@ const workerEnvSchema = z.object({
   PUBLIC_ORIGIN: z.string().refine(isOrigin, {
     error: "is not an origin: use scheme, host and optional port, without a path",
   }),
+  // The Overpass instances the streets come from: unset for the public ones, "none" for no
+  // instance (CI, offline work), else a comma-separated list of https URLs.
+  OVERPASS_ENDPOINTS: z
+    .string()
+    .optional()
+    .transform((value, ctx): string[] => {
+      if (value === undefined) return [...DEFAULT_OVERPASS_ENDPOINTS];
+      if (value.trim() === "none") return [];
+      const urls = value.split(",").map((url) => url.trim());
+      for (const url of urls) {
+        let valid = false;
+        try {
+          valid = new URL(url).protocol === "https:";
+        } catch {}
+        if (!valid) {
+          ctx.addIssue({ code: "custom", message: "must be none or a list of https URLs" });
+          return z.NEVER;
+        }
+      }
+      return urls;
+    }),
   // The same mail settings as the API, so the worker's mails leave the same way.
   ...smtpSettingsShape,
 });

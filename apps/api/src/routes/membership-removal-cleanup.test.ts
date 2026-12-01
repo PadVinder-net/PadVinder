@@ -5,7 +5,11 @@ import type { FastifyInstance } from "fastify";
 import { createTestLogger } from "@padvinder/logging/testing";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import { createCast, type Cast } from "../testing/cast";
@@ -32,9 +36,17 @@ beforeAll(async () => {
     notifications: createNoopNotificationHub(),
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: log.logger,
   });
-  const ctx: TestApp = { app, mailer, mailQueue, t, close: async () => {} };
+  const ctx: TestApp = {
+    app,
+    mailer,
+    mailQueue,
+    drainImportQueue: createMemoryDrainImportQueue(),
+    t,
+    close: async () => {},
+  };
   cast = await createCast(ctx);
 });
 afterAll(async () => {

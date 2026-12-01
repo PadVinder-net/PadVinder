@@ -11,7 +11,11 @@ import { createTestLogger } from "@padvinder/logging/testing";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import { createCast, type Cast } from "../testing/cast";
@@ -38,9 +42,17 @@ beforeAll(async () => {
     notifications: createNoopNotificationHub(),
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: log.logger,
   });
-  ctx = { app, mailer, mailQueue, t, close: async () => {} };
+  ctx = {
+    app,
+    mailer,
+    mailQueue,
+    drainImportQueue: createMemoryDrainImportQueue(),
+    t,
+    close: async () => {},
+  };
   cast = await createCast(ctx);
 });
 afterAll(async () => {

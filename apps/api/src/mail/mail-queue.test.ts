@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { MailJob } from "@padvinder/db";
 import { createTestDatabase, startStallingProxy, type TestDatabase } from "@padvinder/db/testing";
-import { MAIL_QUEUE } from "@padvinder/mail";
+import { DRAIN_IMPORT_QUEUE, MAIL_QUEUE } from "@padvinder/mail";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { PgBoss } from "pg-boss";
@@ -64,6 +64,24 @@ test("the API's queue starts on first use and a job sent through it reaches the 
     });
   });
   expect(await received).toEqual(job);
+});
+
+test("a drain import job goes in its own queue, and rolls back with its transaction", async () => {
+  const queue = queueFor(t!.url);
+  const drainImportId = randomUUID();
+  await expect(
+    t!.db.transaction(async (tx) => {
+      await queue.queueDrainImport(tx, { drainImportId });
+      throw new Error("rolled back");
+    }),
+  ).rejects.toThrow("rolled back");
+  const boss = await reader();
+  expect(await boss.fetch(DRAIN_IMPORT_QUEUE)).toEqual([]);
+
+  await t!.db.transaction((tx) => queue.queueDrainImport(tx, { drainImportId }));
+  const [found] = await boss.fetch(DRAIN_IMPORT_QUEUE);
+  expect(found?.data).toEqual({ drainImportId });
+  expect(await boss.fetch(MAIL_QUEUE)).toEqual([]);
 });
 
 test("a job queued in a transaction that rolls back is gone with it", async () => {

@@ -4,7 +4,11 @@ import { startStallingProxy, type StallingProxy, type TestDatabase } from "@padv
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { createCast, type Cast } from "../testing/cast";
 import { createTestApp, loginAs, type TestApp } from "../testing/login";
@@ -164,6 +168,7 @@ test("503 with reachable:false when the database is down, also with a session co
       notifications: createNoopNotificationHub(),
       mailer: createMemoryMailer(),
       queueMail: createMemoryMailQueue().queueMail,
+      queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     });
     try {
       const started = Date.now();
@@ -195,6 +200,7 @@ test("503 with reachable:false when the database hangs, within 5 s", async () =>
       notifications: createNoopNotificationHub(),
       mailer: createMemoryMailer(),
       queueMail: createMemoryMailQueue().queueMail,
+      queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     });
     try {
       // Open a pooled connection while the proxy still forwards, then let the server go silent.
@@ -224,6 +230,7 @@ test("a health check with a working database writes no line at info", async () =
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: log.logger,
   });
   try {
@@ -244,6 +251,7 @@ test("a health check with the database down still logs the warning", async () =>
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: log.logger,
   });
   try {

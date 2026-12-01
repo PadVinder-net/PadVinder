@@ -15,7 +15,11 @@ import {
   workingGroupMemberships,
 } from "@padvinder/db";
 import { createTestDatabase } from "@padvinder/db/testing";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { and, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -186,10 +190,18 @@ test("the request log of a lookup holds no address", async () => {
     notifications: createNoopNotificationHub(),
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: log.logger,
   });
   try {
-    const logged: TestApp = { app, mailer, mailQueue, t, close: async () => {} };
+    const logged: TestApp = {
+      app,
+      mailer,
+      mailQueue,
+      drainImportQueue: createMemoryDrainImportQueue(),
+      t,
+      close: async () => {},
+    };
     const admin = await loginAs(logged, "log-hoofdbeheerder@example.test");
     await grantPlatformAdmin(t.db, { email: "log-hoofdbeheerder@example.test" }, system);
     await stampSession(logged, admin.headers.cookie, new Date());

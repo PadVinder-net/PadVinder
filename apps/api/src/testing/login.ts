@@ -5,7 +5,11 @@ import type { MonitoringSettings } from "@padvinder/monitoring";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { buildApp } from "../app";
 import type { ApiEnv } from "../env";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub, type NotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 
@@ -14,6 +18,8 @@ export type TestApp = {
   mailer: ReturnType<typeof createMemoryMailer>;
   /** The mail jobs the app queued, in order; the tests read `jobs`. */
   mailQueue: ReturnType<typeof createMemoryMailQueue>;
+  /** The drain import jobs the app queued, in order; the tests read `jobs`. */
+  drainImportQueue: ReturnType<typeof createMemoryDrainImportQueue>;
   t: TestDatabase;
   close(): Promise<void>;
 };
@@ -34,6 +40,7 @@ export async function createTestApp(
   const t = await createTestDatabase();
   const mailer = createMemoryMailer();
   const mailQueue = createMemoryMailQueue();
+  const drainImportQueue = createMemoryDrainImportQueue();
   try {
     const app = await buildApp({
       env: { ...testEnv, ...overrides },
@@ -41,6 +48,7 @@ export async function createTestApp(
       notifications: options.notifications ?? createNoopNotificationHub(),
       mailer,
       queueMail: mailQueue.queueMail,
+      queueDrainImport: drainImportQueue.queueDrainImport,
       ...(options.logger ? { logger: options.logger } : {}),
       ...(options.monitoring ? { monitoring: options.monitoring } : {}),
     });
@@ -48,6 +56,7 @@ export async function createTestApp(
       app,
       mailer,
       mailQueue,
+      drainImportQueue,
       t,
       async close() {
         try {

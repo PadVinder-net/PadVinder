@@ -4,7 +4,11 @@ import { fileURLToPath } from "node:url";
 import { createDb } from "@padvinder/db";
 import { buildApp } from "../app";
 import type { ApiEnv } from "../env";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 
 // Written explicitly, never read from the environment: the file must not depend on who runs this.
@@ -39,6 +43,7 @@ const app = await buildApp({
   notifications: createNoopNotificationHub(),
   mailer: createMemoryMailer(),
   queueMail: createMemoryMailQueue().queueMail,
+  queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
 });
 try {
   await app.ready();

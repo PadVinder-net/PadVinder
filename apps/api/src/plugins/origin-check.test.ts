@@ -2,7 +2,11 @@ import { createDb } from "@padvinder/db";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 
@@ -16,6 +20,7 @@ beforeAll(async () => {
     notifications: createNoopNotificationHub(),
     mailer: createMemoryMailer(),
     queueMail: createMemoryMailQueue().queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
   });
   // Test-only route: the app has no state-changing route yet.
   app.post("/api/test-echo", async () => ({ ok: true }));

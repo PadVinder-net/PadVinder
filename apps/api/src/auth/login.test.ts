@@ -15,7 +15,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { buildApp } from "../app";
 import { forwardLog } from "./auth";
-import { createMemoryMailer, createMemoryMailQueue } from "@padvinder/mail";
+import {
+  createMemoryDrainImportQueue,
+  createMemoryMailer,
+  createMemoryMailQueue,
+} from "@padvinder/mail";
 import { createNoopNotificationHub } from "../realtime/notification-hub";
 import { testEnv } from "../test-env";
 import {
@@ -380,12 +384,14 @@ test("the code never appears in the log, and Better Auth logs only through ours"
     notifications: createNoopNotificationHub(),
     mailer,
     queueMail: mailQueue.queueMail,
+    queueDrainImport: createMemoryDrainImportQueue().queueDrainImport,
     logger: logs.logger,
   });
   ctx = {
     app,
     mailer,
     mailQueue,
+    drainImportQueue: createMemoryDrainImportQueue(),
     t,
     async close() {
       await app.close();

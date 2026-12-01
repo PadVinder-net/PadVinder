@@ -1,10 +1,12 @@
 import { createDb, recordHeartbeat } from "@padvinder/db";
 import type { Logger } from "@padvinder/logging";
-import { createSmtpMailer } from "@padvinder/mail";
+import { createQueueMail, createSmtpMailer } from "@padvinder/mail";
 import { PgBoss } from "pg-boss";
 import type { WorkerEnv } from "./env";
+import { registerDrainImportJobs } from "./jobs/drain-import";
 import { registerHeartbeatJob } from "./jobs/heartbeat";
 import { registerMailJob } from "./jobs/mail";
+import { createOverpassClient } from "./jobs/overpass-client";
 
 export type RunningWorker = { stop(): Promise<void> };
 
@@ -35,6 +37,12 @@ export async function startWorker(env: WorkerEnv, logger: Logger): Promise<Runni
     bossStarted = true;
     await registerHeartbeatJob(boss, db, logger);
     await registerMailJob(boss, { db, mailer, publicOrigin: env.PUBLIC_ORIGIN, logger });
+    await registerDrainImportJobs(boss, {
+      db,
+      overpass: createOverpassClient({ endpoints: env.OVERPASS_ENDPOINTS, logger }),
+      queueMail: createQueueMail(boss),
+      logger,
+    });
   } catch (error) {
     logger.error({ err: error }, "Worker failed to start");
     await stop().catch((stopError) =>
