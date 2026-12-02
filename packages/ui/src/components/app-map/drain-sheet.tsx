@@ -30,7 +30,7 @@ export function DrainSheet({
               key={transect.id}
               type="button"
               onClick={() => onOpenTransect(transect.id)}
-              className="flex min-h-11 items-center gap-2 rounded-md text-left font-medium text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-left font-medium text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <ColorDot color={transect.color} />
               {`${transect.name} · ${transect.workingGroupName}`}

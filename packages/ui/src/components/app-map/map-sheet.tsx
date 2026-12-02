@@ -37,7 +37,7 @@ export function MapSheet({ title, label, onClose, children, footer, onHeight }: 
       className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex max-h-[50dvh] flex-col rounded-t-2xl bg-white pb-4 text-foreground shadow-[0_-2px_12px_rgba(0,0,0,0.2)]"
     >
       <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-gray-300" />
-      <div className="flex shrink-0 items-start justify-between gap-2 pl-4">
+      <div className="flex shrink-0 items-start justify-between gap-2 pr-3 pl-4">
         <h2 className="flex min-w-0 items-center gap-2 pt-2.5 text-xl leading-snug font-semibold">
           {title}
         </h2>
@@ -45,7 +45,7 @@ export function MapSheet({ title, label, onClose, children, footer, onHeight }: 
           type="button"
           aria-label="Sluit"
           onClick={onClose}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <svg
             aria-hidden="true"

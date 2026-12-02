@@ -20,7 +20,7 @@ export function MapCompass({ map }: { map: MapLibreMap }) {
       type="button"
       aria-label="Draai de kaart terug naar het noorden"
       onClick={() => map.resetNorth()}
-      className="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-white! shadow-md"
+      className="pointer-events-auto flex size-11 cursor-pointer items-center justify-center rounded-full bg-white! shadow-md"
     >
       <svg
         viewBox="0 0 24 24"
