@@ -7,6 +7,7 @@ import { VitePWA } from "vite-plugin-pwa";
 // A relative path with extension on purpose: Vite bundles relative imports into the config, but
 // hands package imports to Node, which cannot load the TypeScript source of `@padvinder/contracts`.
 import { calVerSchema } from "../../packages/contracts/src/version.ts";
+import { mapFixturePlugin, mapStyleUrlFor } from "../../packages/ui/vite-map-fixture.ts";
 
 import { manifest } from "./pwa-manifest.ts";
 
@@ -51,6 +52,8 @@ export default defineConfig(({ command, mode }) => {
       __APP_VERSION__: JSON.stringify(appVersion),
       __APP_BUILD__: JSON.stringify(appBuild),
       __GIT_COMMIT__: JSON.stringify(gitCommit),
+      // OpenFreeMap, or the committed fixture for MAP_STYLE=fixture on the dev server only.
+      __MAP_STYLE_URL__: JSON.stringify(mapStyleUrlFor({ command, mapStyle: env.MAP_STYLE })),
       // The portal's dev port, so a request link can go on to it; null in a build (one origin).
       __PORTAL_DEV_PORT__: JSON.stringify(
         command === "serve" && env.PORTAL_PORT ? Number(env.PORTAL_PORT) : null,
@@ -70,6 +73,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      mapFixturePlugin(),
       ...(https ? [mkcert()] : []),
       VitePWA({
         registerType: "prompt",

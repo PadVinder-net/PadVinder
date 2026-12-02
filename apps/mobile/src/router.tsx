@@ -2,7 +2,6 @@ import type { RouteObject } from "react-router";
 import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
-import { MapScreen } from "./screens/map-screen";
 import { MoreScreen } from "./screens/more-screen";
 import { NotFoundScreen } from "./screens/not-found-screen";
 import { MemberScreen } from "./screens/more/member-screen";
@@ -54,7 +53,11 @@ export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
 
 const screens: RouteObject[] = [
   { index: true, element: <TonightScreen /> },
-  { path: "map", element: <MapScreen /> },
+  // Lazy, so MapLibre loads only when someone opens the map.
+  {
+    path: "map",
+    lazy: () => import("./screens/map/map-screen").then((m) => ({ Component: m.MapScreen })),
+  },
   { path: "results", element: <ResultsScreen /> },
   {
     // English paths, also for the screens a user sees in the address bar.

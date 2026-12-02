@@ -1,12 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { MapScreen } from "./map-screen";
 import { ResultsScreen } from "./results-screen";
 import { TonightScreen } from "./tonight-screen";
 
 test.each([
   ["Vanavond", TonightScreen],
-  ["Kaart", MapScreen],
   ["Resultaten", ResultsScreen],
 ])("%s is a placeholder with a title", (title, Screen) => {
   render(<Screen />);

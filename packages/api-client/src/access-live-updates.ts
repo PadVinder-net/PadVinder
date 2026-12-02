@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { refetchAdministration } from "./administration";
+import { refetchAppMap } from "./app-map";
 import { refetchDrains } from "./drains";
 import { refetchMembershipRequests } from "./membership";
 import { refetchMe } from "./me-query";
@@ -19,6 +20,8 @@ import { refetchStreetNetwork, refetchTransects } from "./transects";
  * - `drains-changed` refetches the drains, the transects and the street network of that organization.
  * - `transects-changed` refetches the transects and the drains of that organization (a drain's
  *   transects are part of it).
+ * - `access-changed`, `drains-changed` and `transects-changed` refetch the app's map: a membership
+ *   changes which routes are the person's.
  * - Every (re)open refetches all of them, because events sent while the connection was down are lost.
  * - When the server refuses the stream (a 401 after logging out elsewhere, a proxy's 502 during a
  *   deploy), me is refetched: if it is `null`, the gate shows the login screen and unmounts this
@@ -39,12 +42,14 @@ export function useAccessLiveUpdates(): void {
           void refetchAdministration(queryClient);
           void refetchDrains(queryClient);
           void refetchTransects(queryClient);
+          void refetchAppMap(queryClient);
         },
         onClosed: () => void refetchMe(queryClient),
         events: {
           "access-changed": () => {
             void refetchMe(queryClient);
             void refetchAdministration(queryClient);
+            void refetchAppMap(queryClient);
           },
           "membership-requests-changed": (event) => {
             refetchMembershipRequests(queryClient, event.workingGroupId);
@@ -54,10 +59,12 @@ export function useAccessLiveUpdates(): void {
             void refetchDrains(queryClient, event.organizationId);
             void refetchTransects(queryClient, event.organizationId);
             void refetchStreetNetwork(queryClient, event.organizationId);
+            void refetchAppMap(queryClient);
           },
           "transects-changed": (event) => {
             void refetchTransects(queryClient, event.organizationId);
             void refetchDrains(queryClient, event.organizationId);
+            void refetchAppMap(queryClient);
           },
         },
       }),

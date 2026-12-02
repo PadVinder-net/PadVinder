@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useAccessLiveUpdates } from "./access-live-updates";
 import {
+  getAppMapQueryKey,
   getMeQueryKey,
   getMembershipRequestQueryKey,
   getDrainQueryKey,
@@ -207,4 +208,22 @@ test("a reopened stream refetches the transects", () => {
   queryClient.setQueryData(key, {});
   latestSource().onopen?.();
   expect(isInvalidated(queryClient, key)).toBe(true);
+});
+
+test.each([
+  ["drains-changed", { type: "drains-changed", organizationId }],
+  ["transects-changed", { type: "transects-changed", organizationId }],
+  ["access-changed", { type: "access-changed", userId: meFixture.user.id }],
+])("%s refetches the app map", (type, event) => {
+  const { queryClient } = setup();
+  queryClient.setQueryData(getAppMapQueryKey(), { organizations: [] });
+  emit(type, event);
+  expect(isInvalidated(queryClient, getAppMapQueryKey())).toBe(true);
+});
+
+test("a reopened stream refetches the app map", () => {
+  const { queryClient } = setup();
+  queryClient.setQueryData(getAppMapQueryKey(), { organizations: [] });
+  latestSource().onopen?.();
+  expect(isInvalidated(queryClient, getAppMapQueryKey())).toBe(true);
 });

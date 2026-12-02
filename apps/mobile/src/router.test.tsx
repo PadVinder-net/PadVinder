@@ -1,6 +1,7 @@
 import {
   coordinatorMeFixture,
   healthyFixture,
+  meFixture,
   membersWithContactFixture,
   platformAdminMeFixture,
   requestsForReviewFixture,
@@ -40,9 +41,14 @@ test("routes match under the basename", () => {
   expect(screen.getByRole("link", { name: "Vanavond" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the Kaart route matches", () => {
-  renderAt("/app/map");
-  expect(screen.getByRole("heading", { level: 1, name: "Kaart" })).toBeVisible();
+test("the Kaart route matches, and loads its screen when opened", async () => {
+  // No drains: the screen shows its title and no map, which jsdom could not draw.
+  mockFetch({ "/api/me": meFixture, "/api/map": { organizations: [] } });
+  renderApp("/app/map");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Kaart" }, { timeout: 5000 }),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Kaart" })).toHaveAttribute("aria-current", "page");
 });
 
 /** Every path under /more, as written in the route table. */
