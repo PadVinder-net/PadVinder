@@ -83,7 +83,7 @@ describe("layers", () => {
       expect(order).toEqual([...order].sort((a, b) => a - b));
       expect(order).not.toContain(-1);
     }
-    expect(ids.slice(0, 13)).toEqual([
+    expect(ids.slice(0, 14)).toEqual([
       "padvinder-transects-casing",
       "padvinder-transects-line",
       "padvinder-preview-line",
