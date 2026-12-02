@@ -322,22 +322,66 @@ function EditorBody({
 
   return (
     <main className="mx-auto max-w-7xl p-4">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{transect ? transect.name : "Nieuw traject"}</h1>
-        <div className="flex flex-wrap items-center gap-2 text-lg text-muted-foreground">
-          <span>
-            {transectSubtitleParts({
-              kind: transect?.kind ?? "drain",
-              workingGroupName: groupName,
-              drainCount,
-              lengthM: draft.lengthM,
-            })}
-          </span>
-          <span aria-hidden="true">·</span>
-          <Switch id={activeId} checked={draft.active} onCheckedChange={draft.setActive} />
-          <Label htmlFor={activeId} className="text-lg">
-            Actief
-          </Label>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">{transect ? transect.name : "Nieuw traject"}</h1>
+          <div className="flex flex-wrap items-center gap-2 text-lg text-muted-foreground">
+            <span>
+              {transectSubtitleParts({
+                kind: transect?.kind ?? "drain",
+                workingGroupName: groupName,
+                drainCount,
+                lengthM: draft.lengthM,
+              })}
+            </span>
+            <span aria-hidden="true">·</span>
+            <Switch id={activeId} checked={draft.active} onCheckedChange={draft.setActive} />
+            <Label htmlFor={activeId} className="text-lg">
+              Actief
+            </Label>
+          </div>
+        </div>
+        <div className="flex max-w-md flex-col items-end gap-2">
+          {checkMessage ? (
+            <p role="alert" className="text-lg font-medium text-destructive">
+              {checkMessage}
+            </p>
+          ) : null}
+          {saveError ? (
+            <div role="alert" className="flex flex-col items-end gap-2">
+              <p className="text-lg font-medium text-destructive">{saveError}</p>
+              {code === "transect_changed" ? (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  disabled={reloading}
+                  onClick={() => {
+                    setReloading(true);
+                    setReloadError(null);
+                    void onReload().then((failure) => {
+                      setReloading(false);
+                      setReloadError(failure);
+                    });
+                  }}
+                >
+                  Laad opnieuw
+                </Button>
+              ) : null}
+              {code === "transect_changed" && reloadError ? (
+                <p className="text-lg font-medium text-destructive">
+                  {apiErrorMessage(apiErrorCode(reloadError))}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="flex gap-2">
+            <Button size="lg" variant="outline" onClick={cancel}>
+              Annuleer
+            </Button>
+            <Button size="lg" disabled={mutation.isPending} onClick={save}>
+              Bewaar
+            </Button>
+          </div>
         </div>
       </div>
       <MapSplitLayout
@@ -366,48 +410,6 @@ function EditorBody({
             <p className="text-lg text-muted-foreground">
               {transectCountsText(drainCount, draft.lengthM)}
             </p>
-            <div className="flex flex-col items-start gap-2">
-              {checkMessage ? (
-                <p role="alert" className="text-lg font-medium text-destructive">
-                  {checkMessage}
-                </p>
-              ) : null}
-              {saveError ? (
-                <div role="alert" className="flex flex-col items-start gap-2">
-                  <p className="text-lg font-medium text-destructive">{saveError}</p>
-                  {code === "transect_changed" ? (
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      disabled={reloading}
-                      onClick={() => {
-                        setReloading(true);
-                        setReloadError(null);
-                        void onReload().then((failure) => {
-                          setReloading(false);
-                          setReloadError(failure);
-                        });
-                      }}
-                    >
-                      Laad opnieuw
-                    </Button>
-                  ) : null}
-                  {code === "transect_changed" && reloadError ? (
-                    <p className="text-lg font-medium text-destructive">
-                      {apiErrorMessage(apiErrorCode(reloadError))}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="flex gap-2">
-                <Button size="lg" variant="outline" onClick={cancel}>
-                  Annuleer
-                </Button>
-                <Button size="lg" disabled={mutation.isPending} onClick={save}>
-                  Bewaar
-                </Button>
-              </div>
-            </div>
           </div>
         }
         map={
