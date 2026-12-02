@@ -1,7 +1,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import {
   AttributionControl,
   Map,
@@ -12,7 +12,8 @@ import {
 import { cn } from "../../lib/utils";
 import { MAP_LOCALE, defaultMapStyleUrl } from "./base-map";
 import { MapControlPortal } from "./map-control-portal";
-import { MAP_HIT_LAYER_IDS, targetFromFeatures } from "./layers";
+import { MAP_HIT_LAYER_IDS, MAP_TAP_BOX_PX, pickTapTarget, targetFromFeatures } from "./layers";
+import { MapCompass } from "./map-compass";
 import { MapLayers, installMapImages } from "./map-layers";
 import { mapErrorOutcome } from "./map-error";
 import { MapLegend } from "./map-legend";
@@ -21,6 +22,7 @@ import type {
   MapImportChange,
   MapInitialView,
   MapLegendItem,
+  MapLocation,
   MapPosition,
   MapPreviewLine,
   MapTarget,
@@ -88,6 +90,17 @@ export type MapViewProps = {
   /** A line at half opacity, such as the leg the next click would add. Null draws nothing but
    *  keeps its layer, so a preview that comes and goes adds and removes no layers. */
   previewLine?: MapPreviewLine | null;
+  /** For the app on a phone: two fingers turn the map, with a compass that turns it back; no
+   *  zoom buttons; a tap chooses by a box of MAP_TAP_BOX_PX around the finger. */
+  phone?: boolean;
+  /** A click that hits no drain, transect or import change (by the tap box with `phone`). */
+  onBackgroundClick?: () => void;
+  /** Buttons in the bottom right corner, below the compass and above the attribution. */
+  controls?: ReactNode;
+  /** CSS pixels by which the bottom corners' controls are lifted, for example above a sheet. */
+  bottomInset?: number;
+  /** Where the person stands: a dot with the circle of its accuracy, under the drains. */
+  location?: MapLocation | null;
   /** Extra react-map-gl children: a Popup, a Source, a control. */
   children?: ReactNode;
   ref?: Ref<MapRef>;
@@ -107,7 +120,41 @@ function initialViewState(view: MapInitialView) {
       fitBoundsOptions: { padding: view.padding ?? 40, maxZoom: MAP_MAX_FIT_ZOOM },
     };
   }
-  return { longitude: view.center.longitude, latitude: view.center.latitude, zoom: view.zoom };
+  return {
+    longitude: view.center.longitude,
+    latitude: view.center.latitude,
+    zoom: view.zoom,
+    bearing: view.bearing ?? 0,
+  };
+}
+
+/** With `phone`: what a tap chose, from the hit layers in a box around the finger. */
+function tapTarget(event: MapLayerMouseEvent): MapTarget | null {
+  const map = event.target;
+  const layers = MAP_HIT_LAYER_IDS.filter((id) => map.getLayer(id));
+  if (layers.length === 0) return null;
+  const half = MAP_TAP_BOX_PX / 2;
+  const { x, y } = event.point;
+  const features = map.queryRenderedFeatures(
+    [
+      [x - half, y - half],
+      [x + half, y + half],
+    ],
+    { layers },
+  );
+  return pickTapTarget(
+    features.flatMap((feature) => {
+      const id: unknown = feature.properties?.id;
+      if (typeof id !== "string") return [];
+      const geometry = feature.geometry;
+      const pixel =
+        geometry.type === "Point"
+          ? map.project(geometry.coordinates as [number, number])
+          : undefined;
+      return [{ layerId: feature.layer.id, id, pixel }];
+    }),
+    { x, y },
+  );
 }
 
 /** The base map with the drains, transects and import changes, Dutch controls and the
@@ -130,6 +177,11 @@ export function MapView({
   waypoints,
   onMapPointerMove,
   previewLine,
+  phone = false,
+  onBackgroundClick,
+  controls,
+  bottomInset,
+  location,
   children,
   ref,
 }: MapViewProps) {
@@ -191,7 +243,18 @@ export function MapView({
       role="region"
       aria-label={ariaLabel}
       data-map-state={state}
-      className={cn("relative h-full w-full overflow-hidden", className)}
+      className={cn(
+        "relative h-full w-full overflow-hidden",
+        bottomInset !== undefined &&
+          // Important: MapLibre's own CSS is outside Tailwind's layers, so it would win otherwise.
+          "[&_.maplibregl-ctrl-bottom-left]:bottom-(--map-bottom-inset)! [&_.maplibregl-ctrl-bottom-right]:bottom-(--map-bottom-inset)!",
+        className,
+      )}
+      style={
+        bottomInset !== undefined
+          ? ({ "--map-bottom-inset": `${bottomInset}px` } as CSSProperties)
+          : undefined
+      }
     >
       <Map
         ref={ref}
@@ -224,8 +287,9 @@ export function MapView({
           reportPointer(null, 0);
         }}
         onClick={(event: MapLayerMouseEvent) => {
-          const target = targetFromFeatures(event.features);
+          const target = phone ? tapTarget(event) : targetFromFeatures(event.features);
           if (target) onSelect?.(target);
+          else onBackgroundClick?.();
           const { lng, lat } = event.lngLat;
           onMapClick?.(
             { longitude: lng, latitude: lat },
@@ -233,8 +297,9 @@ export function MapView({
           );
         }}
         onLoad={(event) => {
-          // No compass to turn the map back, so no rotation by pinch or Shift+arrow either.
-          event.target.touchZoomRotate.disableRotation();
+          // Without `phone` no compass turns the map back, so no rotation by pinch either. Never by
+          // Shift+arrow: the phone has no keys, and the portal no compass.
+          if (!phone) event.target.touchZoomRotate.disableRotation();
           event.target.keyboard.disableRotation();
           installMapImages(event.target);
           setMap(event.target);
@@ -256,12 +321,21 @@ export function MapView({
             importChanges={importChanges}
             waypoints={waypoints}
             previewLine={previewLine}
+            location={location}
             hovered={hovered}
             selected={selected}
           />
         )}
         <AttributionControl position="bottom-right" compact={false} />
-        <NavigationControl position="top-right" showCompass={false} />
+        {(phone || controls) && (
+          <MapControlPortal position="bottom-right">
+            <div className="flex flex-col items-end gap-2">
+              {phone && map && <MapCompass map={map} />}
+              {controls}
+            </div>
+          </MapControlPortal>
+        )}
+        {!phone && <NavigationControl position="top-right" showCompass={false} />}
         {legend && legend.length > 0 && (
           <MapControlPortal position="bottom-right">
             <MapLegend items={legend} />

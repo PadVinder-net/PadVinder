@@ -1,4 +1,5 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { FeatureCollection, Point } from "geojson";
+import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import { createRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { expect, test, vi } from "vitest";
@@ -391,4 +392,151 @@ test("the dev handle names the map by its label and is gone after unmount", asyn
   expect(typeof handle?.project).toBe("function");
   await screen.unmount();
   expect(window.padvinderMaps?.["Kaart van het traject"]).toBeUndefined();
+});
+
+test("with phone, a tap 15 px from a drain selects it", async () => {
+  const onSelect = vi.fn();
+  const onBackgroundClick = vi.fn();
+  const { canvas, pixel } = await renderLayerMap({ phone: true, onSelect, onBackgroundClick });
+  const d2 = pixel(testDrains[1]!.position);
+  await userEvent.click(canvas, { position: { x: d2.x + 15, y: d2.y } });
+  await expect.poll(() => onSelect.mock.calls.length).toBe(1);
+  expect(onSelect).toHaveBeenCalledWith(drain("d2"));
+  expect(onBackgroundClick).not.toHaveBeenCalled();
+});
+
+test("without phone, a tap 15 px from a drain is a click on empty map", async () => {
+  const onSelect = vi.fn();
+  const onBackgroundClick = vi.fn();
+  const { canvas, pixel } = await renderLayerMap({ onSelect, onBackgroundClick });
+  const d2 = pixel(testDrains[1]!.position);
+  await userEvent.click(canvas, { position: { x: d2.x + 15, y: d2.y } });
+  await expect.poll(() => onBackgroundClick.mock.calls.length).toBe(1);
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+test("with phone, a tap near a drain on a line selects the drain", async () => {
+  const onSelect = vi.fn();
+  const { canvas, pixel } = await renderLayerMap({ phone: true, onSelect });
+  const d1 = pixel(testDrains[0]!.position);
+  await userEvent.click(canvas, { position: { x: d1.x + 15, y: d1.y + 2 } });
+  await expect.poll(() => onSelect.mock.calls.length).toBe(1);
+  expect(onSelect).toHaveBeenCalledWith(drain("d1"));
+  // Along the line, far from both drains: the route.
+  await userEvent.click(canvas, { position: { x: d1.x + 80, y: d1.y + 15 } });
+  await expect.poll(() => onSelect.mock.calls.length).toBe(2);
+  expect(onSelect).toHaveBeenLastCalledWith({ kind: "transect", id: "t1" });
+});
+
+test("with phone, a tap on empty map calls onBackgroundClick, and onMapClick still", async () => {
+  const onSelect = vi.fn();
+  const onBackgroundClick = vi.fn();
+  const onMapClick = vi.fn();
+  const { canvas } = await renderLayerMap({
+    phone: true,
+    onSelect,
+    onBackgroundClick,
+    onMapClick,
+  });
+  await userEvent.click(canvas, { position: { x: 40, y: 360 } });
+  await expect.poll(() => onBackgroundClick.mock.calls.length).toBe(1);
+  expect(onSelect).not.toHaveBeenCalled();
+  await expect.poll(() => onMapClick.mock.calls.length).toBe(1);
+});
+
+test("with phone there are no zoom buttons; without, there are", async () => {
+  const phone = await renderLayerMap({ phone: true });
+  expect(phone.screen.container.querySelector('button[aria-label="Zoom in"]')).toBeNull();
+  await phone.screen.unmount();
+  const portal = await renderLayerMap();
+  await expect.element(portal.screen.getByRole("button", { name: "Zoom in" })).toBeVisible();
+  await expect.element(portal.screen.getByRole("button", { name: "Zoom uit" })).toBeVisible();
+});
+
+test("the compass shows only while the map is turned, and a tap turns it north", async () => {
+  const { screen, map } = await renderLayerMap({
+    phone: true,
+    view: { center: MAP_FIXTURE_CENTER, zoom: 16, bearing: 30 },
+  });
+  const compass = screen.getByRole("button", { name: "Draai de kaart terug naar het noorden" });
+  await expect.element(compass).toBeVisible();
+  expect(map.getBearing()).toBe(30);
+  await compass.click();
+  // resetNorth eases for a second; SwiftShader draws slowly.
+  await expect.poll(() => map.getBearing(), { timeout: 10_000 }).toBe(0);
+  await expect
+    .poll(() =>
+      screen.container.querySelector('button[aria-label="Draai de kaart terug naar het noorden"]'),
+    )
+    .toBeNull();
+  map.setBearing(-45);
+  await expect.element(compass).toBeVisible();
+});
+
+test("with phone two fingers turn the map; Shift and an arrow key still do not", async () => {
+  const { map } = await renderLayerMap({ phone: true });
+  expect(map.touchZoomRotate._rotationDisabled).toBe(false);
+  expect(map.keyboard._rotationDisabled).toBe(true);
+  expect(map.dragRotate.isEnabled()).toBe(false);
+});
+
+test("without phone the map does not turn, and has no compass", async () => {
+  const { screen, map } = await renderLayerMap({
+    view: { center: MAP_FIXTURE_CENTER, zoom: 16, bearing: 30 },
+  });
+  expect(map.touchZoomRotate._rotationDisabled).toBe(true);
+  expect(map.keyboard._rotationDisabled).toBe(true);
+  expect(
+    screen.container.querySelector('button[aria-label="Draai de kaart terug naar het noorden"]'),
+  ).toBeNull();
+});
+
+test("the controls sit below the compass, both lifted by bottomInset", async () => {
+  const inset = 120;
+  const { screen } = await renderLayerMap({
+    phone: true,
+    view: { center: MAP_FIXTURE_CENTER, zoom: 16, bearing: 30 },
+    bottomInset: inset,
+    controls: (
+      <button type="button" aria-label="Mijn locatie" style={{ width: 44, height: 44 }}>
+        L
+      </button>
+    ),
+  });
+  const compass = screen.getByRole("button", { name: "Draai de kaart terug naar het noorden" });
+  const control = screen.getByRole("button", { name: "Mijn locatie" });
+  await expect.element(compass).toBeVisible();
+  await expect.element(control).toBeVisible();
+  const root = screen.container.querySelector("[data-map-state]")!.getBoundingClientRect();
+  const compassBox = compass.element().getBoundingClientRect();
+  const controlBox = control.element().getBoundingClientRect();
+  expect(compassBox.bottom).toBeLessThanOrEqual(controlBox.top);
+  expect(root.bottom - controlBox.bottom).toBeGreaterThanOrEqual(inset);
+  expect(compassBox.width).toBeGreaterThanOrEqual(44);
+  expect(compassBox.height).toBeGreaterThanOrEqual(44);
+  const attribution = screen.container
+    .querySelector(".maplibregl-ctrl-attrib")!
+    .getBoundingClientRect();
+  expect(controlBox.bottom).toBeLessThanOrEqual(attribution.top);
+  expect(root.bottom - attribution.bottom).toBeGreaterThanOrEqual(inset);
+});
+
+test("a location draws its dot under the drains", async () => {
+  const location = { position: { longitude, latitude: latitude + 0.0003 }, accuracyM: 40 };
+  const { map } = await renderLayerMap({ phone: true, location });
+  const source = map.getSource<GeoJSONSource>(MAP_SOURCE_IDS.location);
+  expect(source).toBeDefined();
+  const data = (await source!.getData()) as FeatureCollection;
+  const points = data.features.filter((f) => f.geometry.type === "Point");
+  expect(points.map((f) => (f.geometry as Point).coordinates)).toEqual([
+    [longitude, latitude + 0.0003],
+  ]);
+  expect(data.features.some((f) => f.geometry.type === "Polygon")).toBe(true);
+  const ours = map
+    .getStyle()
+    .layers.map((layer) => layer.id)
+    .filter((id) => id.startsWith("padvinder-"));
+  expect(ours.indexOf(MAP_LAYER_IDS.locationDot)).toBeLessThan(
+    ours.indexOf(MAP_LAYER_IDS.drainsCircle),
+  );
 });

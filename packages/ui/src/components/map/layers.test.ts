@@ -4,8 +4,11 @@ import {
   MAP_HIT_LAYER_IDS,
   MAP_LAYER_IDS,
   MAP_SOURCE_IDS,
+  MAP_TAP_BOX_PX,
   drainLayers,
   importLayers,
+  locationLayers,
+  pickTapTarget,
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
@@ -17,6 +20,7 @@ const all = () => [
   ...transectLayers(),
   ...previewLineLayers(),
   ...waypointLayers(),
+  ...locationLayers(),
   ...importLayers(),
   ...drainLayers(),
 ];
@@ -59,6 +63,7 @@ describe("layers", () => {
     expect(
       sortMapLayers([
         ...drainLayers(),
+        ...locationLayers(),
         ...waypointLayers(),
         ...importLayers(),
         ...previewLineLayers(),
@@ -69,6 +74,7 @@ describe("layers", () => {
       transectLayers(),
       previewLineLayers(),
       waypointLayers(),
+      locationLayers(),
       drainLayers(),
       importLayers(),
     ]) {
@@ -76,11 +82,13 @@ describe("layers", () => {
       expect(order).toEqual([...order].sort((a, b) => a - b));
       expect(order).not.toContain(-1);
     }
-    expect(ids.slice(0, 11)).toEqual([
+    expect(ids.slice(0, 13)).toEqual([
       "padvinder-transects-casing",
       "padvinder-transects-line",
       "padvinder-preview-line",
       "padvinder-waypoints",
+      "padvinder-location-accuracy",
+      "padvinder-location-dot",
       "padvinder-import-moves-connector",
       "padvinder-import-moves-previous",
       "padvinder-drains-circle",
@@ -89,6 +97,18 @@ describe("layers", () => {
       "padvinder-import-changes-circle",
       "padvinder-import-changes-ring",
     ]);
+  });
+
+  test("the location layers lie above the transect lines and under the drains", () => {
+    const ids = sortMapLayers(all()).map((l) => l.id);
+    for (const id of [MAP_LAYER_IDS.locationAccuracy, MAP_LAYER_IDS.locationDot]) {
+      expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf(MAP_LAYER_IDS.transectsLine));
+      expect(ids.indexOf(id)).toBeLessThan(ids.indexOf(MAP_LAYER_IDS.drainsCircle));
+    }
+    expect(ids.indexOf(MAP_LAYER_IDS.locationAccuracy)).toBeLessThan(
+      ids.indexOf(MAP_LAYER_IDS.locationDot),
+    );
+    expect(locationLayers().map((l) => l.id)).not.toContain(MAP_HIT_LAYER_IDS[0]);
   });
 
   test("the drain label takes its colour from the feature", () => {
@@ -133,5 +153,49 @@ describe("targetFromFeatures", () => {
     ).toBeNull();
     expect(targetFromFeatures([])).toBeNull();
     expect(targetFromFeatures(undefined)).toBeNull();
+  });
+});
+
+describe("pickTapTarget", () => {
+  const drainAt = (id: string, x: number, y: number) => ({
+    layerId: MAP_LAYER_IDS.drainsHit,
+    id,
+    pixel: { x, y },
+  });
+  const line = { layerId: MAP_LAYER_IDS.transectsHit, id: "t" };
+
+  test("the nearest drain wins", () => {
+    expect(
+      pickTapTarget([drainAt("a", 110, 100), drainAt("b", 104, 103)], { x: 100, y: 100 }),
+    ).toEqual({ kind: "drain", id: "b" });
+  });
+
+  test("a drain beats a route", () => {
+    expect(pickTapTarget([line, drainAt("a", 120, 100)], { x: 100, y: 100 })).toEqual({
+      kind: "drain",
+      id: "a",
+    });
+  });
+
+  test("an import change is a point too", () => {
+    expect(
+      pickTapTarget(
+        [
+          drainAt("far", 130, 100),
+          { layerId: MAP_LAYER_IDS.importChangesHit, id: "c", pixel: { x: 101, y: 100 } },
+        ],
+        { x: 100, y: 100 },
+      ),
+    ).toEqual({ kind: "importChange", id: "c" });
+  });
+
+  test("a route when no drain is in the box; nothing when nothing is", () => {
+    expect(pickTapTarget([line], { x: 0, y: 0 })).toEqual({ kind: "transect", id: "t" });
+    expect(pickTapTarget([], { x: 0, y: 0 })).toBeNull();
+    expect(pickTapTarget([{ layerId: "water", id: "w" }], { x: 0, y: 0 })).toBeNull();
+  });
+
+  test("the tap box is 44 CSS pixels", () => {
+    expect(MAP_TAP_BOX_PX).toBe(44);
   });
 });
