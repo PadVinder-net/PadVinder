@@ -12,6 +12,7 @@ import {
   fromSaved,
   fromWaypoints,
   lineOf,
+  previewLeg,
   undo,
   type RouteFinder,
   type RouteState,
@@ -173,6 +174,25 @@ test("fromWaypoints rebuilds the route by adding each waypoint", () => {
   const state = fromWaypoints([A, C, D], finder, 25);
   expect(lineOf(state)).toEqual([A, B, C, D]);
   expect(state.waypoints).toEqual([A, C, D]);
+});
+
+test("the preview is the leg a click at the pointer would add, and changes nothing", () => {
+  const start = add(EMPTY_ROUTE, nearA, finder);
+  expect(previewLeg(start, nearC, finder, 25)).toEqual([A, B, C]);
+  expect(start.waypoints).toEqual([A]);
+  // Beyond snapMeters, or into a part that connects to nothing: the straight leg a click gives.
+  const far: Position = [5.002, 52.002];
+  expect(previewLeg(start, far, finder, 25)).toEqual([A, far]);
+  expect(previewLeg(start, D, finder, 25)).toEqual([A, D]);
+});
+
+test("there is no preview before the first point, on the last point, or past a limit", () => {
+  expect(previewLeg(EMPTY_ROUTE, nearA, finder, 25)).toBeNull();
+  const start = add(EMPTY_ROUTE, nearA, finder);
+  expect(previewLeg(start, nearA, finder, 25)).toBeNull();
+  const far: Position = [5.1, 52.0]; // about 7 km east
+  expect(addPoint(start, far, finder, 25).refused).toBe("length");
+  expect(previewLeg(start, far, finder, 25)).toBeNull();
 });
 
 describe("limits", () => {

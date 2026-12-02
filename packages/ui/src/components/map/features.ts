@@ -7,6 +7,7 @@ import type {
   MapImportChange,
   MapImportChangeKind,
   MapPosition,
+  MapPreviewLine,
   MapTransect,
 } from "./map-types";
 
@@ -24,6 +25,7 @@ export type DrainFeatureProperties = {
 };
 export type TransectFeatureProperties = { id: string; color: string };
 export type WaypointFeatureProperties = { id: string };
+export type PreviewLineFeatureProperties = { id: string; color: string };
 export type ImportMoveFeatureProperties =
   | { id: string; kind: "connector" }
   | { id: string; kind: "previous"; ringImage: string };
@@ -160,6 +162,22 @@ export function waypointFeatures(
   waypoints: readonly MapPosition[],
 ): FeatureCollection<Point, WaypointFeatureProperties> {
   return collection(waypoints.map((waypoint, index) => point(waypoint, { id: `w${index}` })));
+}
+
+export function previewLineFeatures(
+  preview: MapPreviewLine | null,
+): FeatureCollection<LineString, PreviewLineFeatureProperties> {
+  if (!preview || preview.line.length < 2) return { type: "FeatureCollection", features: [] };
+  return {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [...preview.line] },
+        properties: { id: "preview", color: preview.color },
+      },
+    ],
+  };
 }
 
 export function mapBounds(input: {

@@ -4,6 +4,7 @@ import type { MapTarget } from "./map-types";
 
 export const MAP_SOURCE_IDS = {
   transects: "padvinder-transects",
+  previewLine: "padvinder-preview-line",
   waypoints: "padvinder-waypoints",
   drains: "padvinder-drains",
   importChanges: "padvinder-import-changes",
@@ -14,6 +15,7 @@ export const MAP_SOURCE_IDS = {
 export const MAP_LAYER_IDS = {
   transectsCasing: "padvinder-transects-casing",
   transectsLine: "padvinder-transects-line",
+  previewLine: "padvinder-preview-line",
   waypoints: "padvinder-waypoints",
   importMovesConnector: "padvinder-import-moves-connector",
   importMovesPrevious: "padvinder-import-moves-previous",
@@ -104,6 +106,19 @@ export function transectLayers(): LayerSpecification[] {
       source,
       layout,
       paint: { "line-width": 14, "line-opacity": 0 },
+    },
+  ];
+}
+
+/** The leg the next click would add: like a transect line, at half opacity, never a target. */
+export function previewLineLayers(): LayerSpecification[] {
+  return [
+    {
+      id: MAP_LAYER_IDS.previewLine,
+      type: "line",
+      source: MAP_SOURCE_IDS.previewLine,
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.5 },
     },
   ];
 }

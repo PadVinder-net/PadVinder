@@ -21,6 +21,9 @@ export type MapDrain = {
   /** plain only: an orange ring. */
   farFromStreet?: boolean;
 };
+/** The leg the next click would add, drawn at half opacity while the pointer moves. */
+export type MapPreviewLine = { line: readonly Position[]; color: string };
+
 export type MapTransect = {
   id: string;
   /** GeoJSON LineString coordinates, [longitude, latitude] each. */

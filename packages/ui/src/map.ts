@@ -18,6 +18,7 @@ export type {
   MapInitialView,
   MapLegendItem,
   MapPosition,
+  MapPreviewLine,
   MapSymbol,
   MapTarget,
   MapTransect,
@@ -35,12 +36,14 @@ export {
   importMoveFeatures,
   mapBounds,
   transectFeatures,
+  previewLineFeatures,
   waypointFeatures,
 } from "./components/map/features";
 export type {
   DrainFeatureProperties,
   ImportMoveFeatureProperties,
   TransectFeatureProperties,
+  PreviewLineFeatureProperties,
   WaypointFeatureProperties,
 } from "./components/map/features";
 export { MAP_IMAGE_COLORS, MAP_IMAGE_IDS, dashedRingImage } from "./components/map/dashed-ring";
@@ -55,6 +58,7 @@ export {
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
+  previewLineLayers,
   waypointLayers,
 } from "./components/map/layers";
 export {

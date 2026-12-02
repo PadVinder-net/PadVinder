@@ -52,6 +52,23 @@ export function addPoint(
   return { state: next, refused: null };
 }
 
+/**
+ * The leg a click at `pointer` would add, for showing it before the click: the same snapping and
+ * routing as `addPoint`. Null before the first point, on the last point, and where the click
+ * would be refused by a limit.
+ */
+export function previewLeg(
+  state: RouteState,
+  pointer: Position,
+  finder: RouteFinder,
+  snapMeters: number,
+): Position[] | null {
+  if (state.waypoints.length === 0) return null;
+  const result = addPoint(state, pointer, finder, snapMeters);
+  if (result.refused || result.state === state) return null;
+  return result.state.legs.at(-1) ?? null;
+}
+
 /** Drops the last point and its leg. */
 export function undo(state: RouteState): RouteState {
   if (state.waypoints.length <= 1) return EMPTY_ROUTE;

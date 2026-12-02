@@ -22,6 +22,7 @@ import type {
   MapInitialView,
   MapLegendItem,
   MapPosition,
+  MapPreviewLine,
   MapTarget,
   MapTransect,
 } from "./map-types";
@@ -81,6 +82,12 @@ export type MapViewProps = {
   onMapClick?: (position: MapPosition, metersPerPixel: number) => void;
   /** Small markers, for example the points of a transect being drawn. */
   waypoints?: readonly MapPosition[];
+  /** Where the pointer is on the map, at most once a frame, with the meters one CSS pixel covers
+   *  there; null when it leaves the map. For previewing what a click would do. */
+  onMapPointerMove?: (position: MapPosition | null, metersPerPixel: number) => void;
+  /** A line at half opacity, such as the leg the next click would add. Null draws nothing but
+   *  keeps its layer, so a preview that comes and goes adds and removes no layers. */
+  previewLine?: MapPreviewLine | null;
   /** Extra react-map-gl children: a Popup, a Source, a control. */
   children?: ReactNode;
   ref?: Ref<MapRef>;
@@ -121,6 +128,8 @@ export function MapView({
   onSelect,
   onMapClick,
   waypoints,
+  onMapPointerMove,
+  previewLine,
   children,
   ref,
 }: MapViewProps) {
@@ -138,6 +147,31 @@ export function MapView({
     map.triggerRepaint();
   }, [map]);
   useEffect(() => (map ? registerDevMap(ariaLabel ?? "map", map) : undefined), [map, ariaLabel]);
+
+  // The latest pointer position, reported once per animation frame.
+  const pendingPointer = useRef<{ position: MapPosition | null; metersPerPixel: number } | null>(
+    null,
+  );
+  const pointerFrame = useRef<number | null>(null);
+  const onPointerMove = useRef(onMapPointerMove);
+  onPointerMove.current = onMapPointerMove;
+  const reportPointer = (position: MapPosition | null, metersPerPixel: number) => {
+    if (!onPointerMove.current) return;
+    pendingPointer.current = { position, metersPerPixel };
+    if (pointerFrame.current !== null) return;
+    pointerFrame.current = requestAnimationFrame(() => {
+      pointerFrame.current = null;
+      const pending = pendingPointer.current;
+      pendingPointer.current = null;
+      if (pending) onPointerMove.current?.(pending.position, pending.metersPerPixel);
+    });
+  };
+  useEffect(
+    () => () => {
+      if (pointerFrame.current !== null) cancelAnimationFrame(pointerFrame.current);
+    },
+    [],
+  );
 
   const lastHover = useRef<MapTarget | null>(null);
   const [overTarget, setOverTarget] = useState(false);
@@ -177,8 +211,18 @@ export function MapView({
         style={{ width: "100%", height: "100%" }}
         interactiveLayerIds={interactiveLayerIds}
         cursor={cursor}
-        onMouseMove={(event: MapLayerMouseEvent) => reportHover(targetFromFeatures(event.features))}
-        onMouseOut={() => reportHover(null)}
+        onMouseMove={(event: MapLayerMouseEvent) => {
+          reportHover(targetFromFeatures(event.features));
+          const { lng, lat } = event.lngLat;
+          reportPointer(
+            { longitude: lng, latitude: lat },
+            metersPerPixelAt(lat, event.target.getZoom()),
+          );
+        }}
+        onMouseOut={() => {
+          reportHover(null);
+          reportPointer(null, 0);
+        }}
         onClick={(event: MapLayerMouseEvent) => {
           const target = targetFromFeatures(event.features);
           if (target) onSelect?.(target);
@@ -211,6 +255,7 @@ export function MapView({
             transects={transects}
             importChanges={importChanges}
             waypoints={waypoints}
+            previewLine={previewLine}
             hovered={hovered}
             selected={selected}
           />

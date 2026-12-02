@@ -63,6 +63,30 @@ test("rebuilds from the waypoints when the saved line does not split at them", (
   expect(result.current.line.at(-1)).toEqual(F);
 });
 
+test("previews the next leg at the pointer, and clears it on leaving, a click, undo and start over", () => {
+  const { result } = renderHook(() => useRouteEditor({ network: routeEditorTestNetwork }));
+  act(() => result.current.previewAt(at(F), 1));
+  expect(result.current.preview).toBeNull();
+  act(() => result.current.addPoint(at(A), 1));
+  act(() => result.current.previewAt(at(F), 1));
+  expect(result.current.preview?.[0]).toEqual(A);
+  expect(result.current.preview?.at(-1)).toEqual(F);
+  expect(result.current.preview?.map((p) => p.join(","))).toContain(C.join(","));
+  expect(result.current.waypoints).toEqual([A]);
+  act(() => result.current.previewAt(null, 1));
+  expect(result.current.preview).toBeNull();
+
+  act(() => result.current.previewAt(at(F), 1));
+  act(() => result.current.addPoint(at(F), 1));
+  expect(result.current.preview).toBeNull();
+  act(() => result.current.previewAt(at(A), 1));
+  act(() => result.current.undo());
+  expect(result.current.preview).toBeNull();
+  act(() => result.current.previewAt(at(F), 1));
+  act(() => result.current.startOver());
+  expect(result.current.preview).toBeNull();
+});
+
 test("startOver empties the line", () => {
   const saved = { waypoints: [A, C], line: [A, B, C] };
   const { result } = renderHook(() => useRouteEditor({ network: routeEditorTestNetwork, saved }));

@@ -422,6 +422,24 @@ test("a street network that fails says so, and is no change to the transect", as
   await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}`));
 });
 
+test("the map previews the next leg at the pointer, and drops it on leaving and on a click", async () => {
+  api();
+  const user = userEvent.setup();
+  renderPortal(`/transects/${saved.id}/edit`);
+  const map = await editorReady();
+  expect(map).toHaveAttribute("data-preview", "none");
+  setNextMapClick(POINTS.C);
+  await user.click(screen.getByRole("button", { name: "Wijs op de kaart" }));
+  expect(map).toHaveAttribute("data-preview", "2");
+  expect(map).toHaveAttribute("data-waypoints", "2");
+  await user.click(screen.getByRole("button", { name: "Verlaat de kaart" }));
+  expect(map).toHaveAttribute("data-preview", "none");
+  await user.click(screen.getByRole("button", { name: "Wijs op de kaart" }));
+  await clickMap(user, POINTS.C);
+  expect(map).toHaveAttribute("data-preview", "none");
+  expect(map).toHaveAttribute("data-waypoints", "3");
+});
+
 test("a click beyond a limit shows why it was refused", async () => {
   api();
   const user = userEvent.setup();

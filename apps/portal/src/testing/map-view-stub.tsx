@@ -21,7 +21,8 @@ const key = (target: MapTarget | null | undefined) =>
  * A stand-in for `MapView` in jsdom, where MapLibre cannot render: one button per drain
  * (`Put {id}`) and import change (`Wijziging {id}`), `onHover` on pointer enter and leave,
  * `onSelect` on click, `hovered` and `selected` as `data-hovered` and `data-selected`, and the
- * `instructions` as they are.
+ * `instructions` as they are. `Wijs op de kaart` moves the pointer to the next click's position
+ * (`onMapPointerMove`), and `data-preview` holds the preview line's number of coordinates.
  */
 export function MapViewStub({
   drains = [],
@@ -33,6 +34,8 @@ export function MapViewStub({
   onHover,
   onSelect,
   onMapClick,
+  onMapPointerMove,
+  previewLine,
   children,
   instructions,
   ref,
@@ -66,6 +69,7 @@ export function MapViewStub({
       data-hovered={key(hovered)}
       data-selected={key(selected)}
       data-waypoints={waypoints.length}
+      data-preview={previewLine ? previewLine.line.length : "none"}
       data-drains-plain={countDrains("plain")}
       data-drains-numbered={countDrains("numbered")}
       data-drains-along={countDrains("along")}
@@ -78,6 +82,16 @@ export function MapViewStub({
         <button type="button" onClick={() => onMapClick(nextMapClick, 1)}>
           Klik op de kaart
         </button>
+      )}
+      {onMapPointerMove && (
+        <>
+          <button type="button" onClick={() => onMapPointerMove(nextMapClick, 1)}>
+            Wijs op de kaart
+          </button>
+          <button type="button" onClick={() => onMapPointerMove(null, 0)}>
+            Verlaat de kaart
+          </button>
+        </>
       )}
       {legend.length > 0 && (
         <ul aria-label="Legenda">

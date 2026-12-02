@@ -344,6 +344,46 @@ test("waypoints are drawn above the transect lines and below the drains", async 
   expect(map.getSource(MAP_SOURCE_IDS.waypoints)).toBeDefined();
 });
 
+test("the pointer is reported with the meters per pixel, and null when it leaves", async () => {
+  const onMapPointerMove = vi.fn();
+  const { map, canvas } = await renderLayerMap({ onMapPointerMove });
+  await userEvent.hover(canvas, { position: { x: 40, y: 360 } });
+  await expect.poll(() => onMapPointerMove.mock.calls.length).toBeGreaterThan(0);
+  const [position, metersPerPixel] = onMapPointerMove.mock.lastCall as [MapPosition, number];
+  const corner = map.unproject([40, 360]);
+  expect(Math.abs(position.longitude - corner.lng)).toBeLessThan(1e-5);
+  expect(Math.abs(position.latitude - corner.lat)).toBeLessThan(1e-5);
+  expect(metersPerPixel).toBeCloseTo(metersPerPixelAt(position.latitude, map.getZoom()), 9);
+  await userEvent.unhover(canvas);
+  await expect.poll(() => onMapPointerMove.mock.lastCall?.[0]).toBeNull();
+});
+
+test("the preview line keeps its layer between the transect lines and the waypoints, also empty", async () => {
+  const line = [
+    [longitude, latitude],
+    [longitude + 0.0005, latitude],
+  ];
+  const { map, rerender } = await renderLayerMap({
+    waypoints: [{ longitude, latitude }],
+    previewLine: { line, color: "#123456" },
+  });
+  const ours = () =>
+    map
+      .getStyle()
+      .layers.map((layer) => layer.id)
+      .filter((id) => id.startsWith("padvinder-"));
+  expect(ours().indexOf(MAP_LAYER_IDS.previewLine)).toBeGreaterThan(
+    ours().indexOf(MAP_LAYER_IDS.transectsLine),
+  );
+  expect(ours().indexOf(MAP_LAYER_IDS.previewLine)).toBeLessThan(
+    ours().indexOf(MAP_LAYER_IDS.waypoints),
+  );
+  expect(map.getPaintProperty(MAP_LAYER_IDS.previewLine, "line-opacity")).toBe(0.5);
+  await rerender({ waypoints: [{ longitude, latitude }], previewLine: null });
+  expect(ours()).toContain(MAP_LAYER_IDS.previewLine);
+  expect(map.getSource(MAP_SOURCE_IDS.previewLine)).toBeDefined();
+});
+
 test("the dev handle names the map by its label and is gone after unmount", async () => {
   const screen = await renderIdleMap("Kaart van het traject");
   const handle = window.padvinderMaps?.["Kaart van het traject"];

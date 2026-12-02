@@ -421,6 +421,8 @@ function EditorBody({
               latitude: latitude!,
             }))}
             onMapClick={draft.editor.addPoint}
+            onMapPointerMove={draft.editor.previewAt}
+            previewLine={draft.editor.preview ? { line: draft.editor.preview, color } : null}
             instructions={
               <RouteEditorBox
                 status={editorStatus}

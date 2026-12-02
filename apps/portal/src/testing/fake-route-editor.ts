@@ -22,6 +22,7 @@ export function useFakeRouteEditor({ network, saved }: RouteEditorInput): RouteE
     line: Position[];
     limit: RouteLimit | null;
   }>(() => ({ waypoints: saved?.waypoints ?? [], line: saved?.line ?? [], limit: null }));
+  const [preview, setPreview] = useState<Position[] | null>(null);
   const ready = network !== undefined;
   return {
     status: ready ? "ready" : "loading",
@@ -29,10 +30,16 @@ export function useFakeRouteEditor({ network, saved }: RouteEditorInput): RouteE
     line: state.line,
     canUndo: state.waypoints.length > 0,
     limit: state.limit,
+    preview,
+    previewAt(pointer) {
+      const last = state.waypoints.at(-1);
+      setPreview(ready && pointer && last ? [last, [pointer.longitude, pointer.latitude]] : null);
+    },
     addPoint(click) {
       if (!ready) return;
       const refused = nextRefusal;
       nextRefusal = null;
+      setPreview(null);
       setState((previous) => {
         if (refused) return { ...previous, limit: refused };
         const point = [click.longitude, click.latitude];
@@ -47,6 +54,7 @@ export function useFakeRouteEditor({ network, saved }: RouteEditorInput): RouteE
       });
     },
     undo() {
+      setPreview(null);
       setState((previous) => {
         const waypoints = previous.waypoints.slice(0, -1);
         return {
@@ -57,6 +65,7 @@ export function useFakeRouteEditor({ network, saved }: RouteEditorInput): RouteE
       });
     },
     startOver() {
+      setPreview(null);
       setState({ waypoints: [], line: [], limit: null });
     },
   };
