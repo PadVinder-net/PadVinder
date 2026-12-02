@@ -19,6 +19,20 @@ export function RouteEditorBox({
   limitMessage,
 }: RouteEditorBoxProps) {
   const ready = status === "ready";
+  if (status === "failed") {
+    // A failure takes over the box: the instructions and buttons do nothing without the network.
+    return (
+      <div
+        data-route-editor={status}
+        className="flex max-w-sm flex-col items-start gap-1 rounded-md bg-background/95 p-3 text-base shadow-md"
+      >
+        <p role="alert" className="font-medium text-destructive">
+          De straten en paden konden niet laden.
+        </p>
+        <TextButton onClick={onRetry}>Probeer opnieuw</TextButton>
+      </div>
+    );
+  }
   return (
     <div
       data-route-editor={status}
@@ -34,14 +48,6 @@ export function RouteEditorBox({
         </p>
       ) : null}
       {status === "loading" ? <p>Straten en paden laden…</p> : null}
-      {status === "failed" ? (
-        <div className="flex items-center gap-2">
-          <p role="alert" className="font-medium text-destructive">
-            De straten en paden konden niet laden.
-          </p>
-          <TextButton onClick={onRetry}>Probeer opnieuw</TextButton>
-        </div>
-      ) : null}
       <div className="flex gap-2">
         <TextButton onClick={onUndo} disabled={!ready || !canUndo}>
           Ongedaan maken

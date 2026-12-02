@@ -30,9 +30,14 @@ test("ready buttons call their handlers", async () => {
   expect(onStartOver).toHaveBeenCalledOnce();
 });
 
-test("failed shows the text and retries", async () => {
-  const { onRetry } = renderBox({ status: "failed" });
-  expect(screen.getByText("De straten en paden konden niet laden.")).toBeTruthy();
+test("failed takes over the box: only the text and Probeer opnieuw", async () => {
+  const { onRetry } = renderBox({ status: "failed", limitMessage: "Te veel punten." });
+  expect(screen.getByRole("alert").textContent).toBe("De straten en paden konden niet laden.");
+  expect(screen.queryByText(/^Klik op de kaart/)).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "Probeer opnieuw",
+  ]);
   await userEvent.click(screen.getByRole("button", { name: "Probeer opnieuw" }));
   expect(onRetry).toHaveBeenCalledOnce();
 });

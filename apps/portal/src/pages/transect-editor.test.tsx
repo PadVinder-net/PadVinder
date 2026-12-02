@@ -411,7 +411,7 @@ test("a street network that fails says so, and is no change to the transect", as
   const user = userEvent.setup();
   const { router } = renderPortal(`/transects/${saved.id}/edit`);
   expect(await screen.findByText("De straten en paden konden niet laden.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Ongedaan maken" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Ongedaan maken" })).toBeNull();
   expect(listedIds(onTransectList(1))).toEqual(["VBS-001"]);
   await user.click(screen.getByRole("button", { name: "Annuleer" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}`));
