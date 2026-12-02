@@ -45,7 +45,7 @@ export function MapSheet({ title, label, onClose, children, footer, onHeight }: 
           type="button"
           aria-label="Sluit"
           onClick={onClose}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <svg
             aria-hidden="true"

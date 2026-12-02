@@ -14,7 +14,7 @@ export function LocationButton({ state, onClick }: LocationButtonProps) {
       aria-busy={state === "waiting"}
       aria-pressed={state === "showing"}
       onClick={onClick}
-      className="inline-flex size-11 items-center justify-center rounded-full bg-white text-gray-700 shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="inline-flex size-11 items-center justify-center rounded-full bg-white! text-gray-700 shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       {state === "waiting" ? (
         <span
