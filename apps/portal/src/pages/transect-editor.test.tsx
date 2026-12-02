@@ -360,6 +360,11 @@ test("a changed draft asks before any other way out, a clean or saved one does n
   await editorReady();
   await clean.router.navigate("/species");
   await waitFor(() => expect(clean.router.state.location.pathname).toBe("/species"));
+  // The router's state moves before the page does: wait until the editor has left the page, so
+  // the next `editorReady` cannot find the old one.
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Kaart van het traject" })).toBeNull(),
+  );
   expect(screen.queryByRole("alertdialog")).toBeNull();
   await clean.router.navigate(`/transects/${saved.id}/edit`);
   const dirty = clean;
