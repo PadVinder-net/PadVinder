@@ -22,10 +22,7 @@ export function RouteEditorBox({
   if (status === "failed") {
     // A failure takes over the box: the instructions and buttons do nothing without the network.
     return (
-      <div
-        data-route-editor={status}
-        className="flex max-w-sm flex-col items-start gap-1 rounded-md bg-background/95 p-3 text-base shadow-md"
-      >
+      <div data-route-editor={status} className="flex flex-col items-start gap-1">
         <p role="alert" className="font-medium text-destructive">
           De straten en paden konden niet laden.
         </p>
@@ -34,10 +31,7 @@ export function RouteEditorBox({
     );
   }
   return (
-    <div
-      data-route-editor={status}
-      className="flex max-w-sm flex-col gap-1 rounded-md bg-background/95 p-3 text-base shadow-md"
-    >
+    <div data-route-editor={status} className="flex flex-col gap-1">
       <p>
         Klik op de kaart om punten te zetten. De lijn volgt straten en paden. Waar geen weg is,
         trekt hij een rechte lijn.
