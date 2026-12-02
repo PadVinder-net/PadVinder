@@ -1,14 +1,24 @@
 import type { AppMap } from "@padvinder/contracts";
 import { useAppMap, useMe } from "@padvinder/api-client";
-import { Button, DrainSheet, TransectSheet } from "@padvinder/ui";
+import {
+  Button,
+  DrainSheet,
+  LocationButton,
+  LocationIntroSheet,
+  MapNotice,
+  TransectSheet,
+} from "@padvinder/ui";
 import {
   MapView,
   mapBounds,
   type MapInitialView,
+  type MapLocation,
   type MapRef,
   type MapTarget,
 } from "@padvinder/ui/map";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePosition, type PositionState } from "../../hooks/use-position";
+import { locationIntroShown, markLocationIntroShown } from "./location-intro";
 import {
   emptyStateOf,
   findDrain,
@@ -22,6 +32,26 @@ import { useMapSelection, type MapSelection } from "./use-map-selection";
 
 /** The padding around the routes or drains when the map opens fitted to them. */
 const FIT_PADDING = 40;
+
+/** The zoom the map moves to for the person's first position: street level, unless closer. */
+const LOCATION_ZOOM = 16;
+
+/**
+ * How far above the sheet (or the bottom of the map) the location message sits, so it stays
+ * clear of the Mijn locatie button (44 px and its margin) and the attribution under it.
+ */
+const NOTICE_CLEARANCE_PX = 96;
+
+const LOCATION_MESSAGES = {
+  denied:
+    "PadVinder mag je locatie niet gebruiken. Zet locatie aan voor PadVinder in de instellingen van je telefoon.",
+  unavailable: "Je locatie is nu niet te vinden. Probeer het later opnieuw.",
+} as const;
+
+/** The button shows only off, waiting or showing; a refusal leaves it as it was before the tap. */
+function buttonStateOf(state: PositionState): "off" | "waiting" | "showing" {
+  return state.status === "waiting" || state.status === "showing" ? state.status : "off";
+}
 
 /**
  * The Kaart tab: every drain of the person's organizations and their own routes, a sheet for the
@@ -88,7 +118,28 @@ function MapWithSheets({
   userId: string | null;
   noRoutes: boolean;
 }) {
-  const { selected, open, close } = useMapSelection();
+  const { selected, open: openSelection, close: closeSelection } = useMapSelection();
+  const { state: positionState, start, dismiss } = usePosition();
+  const [introOpen, setIntroOpen] = useState(false);
+  const mapInstance = useRef<MapRef | null>(null);
+  /** Set by a tap that asks for the position: the first position then moves the map, once. */
+  const centerOnNextPosition = useRef(false);
+
+  // A drain or route sheet takes the sheet's place from the intro.
+  const open = useCallback(
+    (target: MapTarget) => {
+      setIntroOpen(false);
+      openSelection(target);
+    },
+    [openSelection],
+  );
+  const close = useCallback(
+    (options?: { replace?: boolean }) => {
+      setIntroOpen(false);
+      closeSelection(options);
+    },
+    [closeSelection],
+  );
   const drains = useMemo(() => mapDrainsOf(map), [map]);
   const transects = useMemo(() => mapTransectsOf(map), [map]);
   // Read once: the map mounts once and keeps its view through refetches.
@@ -104,10 +155,17 @@ function MapWithSheets({
     return { bounds: startBounds(map), padding: FIT_PADDING };
   });
 
-  // Keeps the view for the next visit, per account, whenever the map comes to rest.
+  // Keeps the map for Mijn locatie, and the view for the next visit, per account, whenever the
+  // map comes to rest.
   const mapRef = useCallback(
     (ref: MapRef | null) => {
-      if (ref === null || userId === null) return;
+      mapInstance.current = ref;
+      if (ref === null) return;
+      if (userId === null) {
+        return () => {
+          mapInstance.current = null;
+        };
+      }
       const onMoveEnd = () => {
         const center = ref.getCenter();
         writeRememberedView(userId, {
@@ -119,25 +177,82 @@ function MapWithSheets({
       ref.on("moveend", onMoveEnd);
       return () => {
         ref.off("moveend", onMoveEnd);
+        mapInstance.current = null;
       };
     },
     [userId],
   );
+
+  const shown = positionState.status === "showing" ? positionState.position : null;
+  const location = useMemo(
+    (): MapLocation | null =>
+      shown && {
+        position: { longitude: shown.longitude, latitude: shown.latitude },
+        accuracyM: shown.accuracyM,
+      },
+    [shown],
+  );
+
+  // The first position after a tap that asked moves the map to it; later ones move only the dot.
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (shown === null || !centerOnNextPosition.current || map === null) return;
+    centerOnNextPosition.current = false;
+    map.easeTo({
+      center: { lng: shown.longitude, lat: shown.latitude },
+      zoom: Math.max(map.getZoom(), LOCATION_ZOOM),
+    });
+  }, [shown]);
+
+  /** Shows the position, or brings the dot back to the middle when it shows already. */
+  const showPosition = () => {
+    if (shown !== null) {
+      mapInstance.current?.easeTo({ center: { lng: shown.longitude, lat: shown.latitude } });
+      return;
+    }
+    dismiss();
+    centerOnNextPosition.current = true;
+    start();
+  };
+
+  const onLocationTap = () => {
+    if (locationIntroShown()) {
+      showPosition();
+      return;
+    }
+    closeSelection();
+    setIntroOpen(true);
+  };
 
   const sheet = sheetOf(map, selected);
   // An ID the answer lacks (a stale link, or gone after a refetch) opens nothing and leaves the
   // address; in place, so a repeated render can never go back twice.
   const missing = selected !== null && sheet === null;
   useEffect(() => {
-    if (missing) close({ replace: true });
-  }, [missing, close]);
+    if (missing) closeSelection({ replace: true });
+  }, [missing, closeSelection]);
 
   const [sheetHeight, setSheetHeight] = useState(0);
   const organizationName = (name: string) => (map.organizations.length > 1 ? name : undefined);
   const selectedTarget: MapTarget | null = sheet ? { kind: sheet.kind, id: selected!.id } : null;
 
   let sheetElement: ReactNode = null;
-  if (sheet?.kind === "drain") {
+  if (introOpen) {
+    sheetElement = (
+      <LocationIntroSheet
+        onAccept={() => {
+          markLocationIntroShown();
+          setIntroOpen(false);
+          showPosition();
+        }}
+        onDecline={() => {
+          markLocationIntroShown();
+          setIntroOpen(false);
+        }}
+        onHeight={setSheetHeight}
+      />
+    );
+  } else if (sheet?.kind === "drain") {
     sheetElement = (
       <DrainSheet
         drain={sheet.drain}
@@ -158,6 +273,11 @@ function MapWithSheets({
     );
   }
 
+  const message =
+    positionState.status === "denied" || positionState.status === "unavailable"
+      ? LOCATION_MESSAGES[positionState.status]
+      : null;
+
   return (
     <div className="relative h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))]">
       <MapView
@@ -171,11 +291,21 @@ function MapWithSheets({
         onSelect={open}
         onBackgroundClick={() => close()}
         bottomInset={sheetElement ? sheetHeight : undefined}
+        location={location}
+        controls={<LocationButton state={buttonStateOf(positionState)} onClick={onLocationTap} />}
       />
       {noRoutes && (
         <p className="absolute inset-x-0 top-0 z-10 bg-white/95 px-4 py-3 text-base font-medium shadow">
           Je werkgroepen hebben nog geen puttenroutes.
         </p>
+      )}
+      {message && (
+        <div
+          className="absolute inset-x-4 z-20"
+          style={{ bottom: (sheetElement ? sheetHeight : 0) + NOTICE_CLEARANCE_PX }}
+        >
+          <MapNotice onClose={dismiss}>{message}</MapNotice>
+        </div>
       )}
       {sheetElement}
     </div>

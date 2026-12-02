@@ -12,9 +12,9 @@ import { createQueryClient, refetchAppMap } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { errorResponse, renderApp } from "../../testing/render-app";
-import { stubCenter, stubListener } from "../../testing/map-view-stub";
+import { stubCenter, stubEaseTo, stubListener } from "../../testing/map-view-stub";
 import { startBounds } from "./map-data";
 
 vi.mock("../../hooks/use-service-worker", () => ({
@@ -29,8 +29,35 @@ const viewKey = `padvinder.map-view.${meFixture.user.id}`;
 const [drain1, drain2, , , , drain6] = appMapDrainsFixture;
 const rondjeNoord = appMapTransectsFixture[0]!;
 
+type Success = (position: GeolocationPosition) => void;
+type Failure = (error: GeolocationPositionError) => void;
+
+let onPosition: Success;
+let onError: Failure;
+let watchPosition: ReturnType<typeof vi.fn>;
+let clearWatch: ReturnType<typeof vi.fn>;
+
+const fix = (longitude: number, latitude: number, accuracy: number) =>
+  ({ coords: { longitude, latitude, accuracy } }) as GeolocationPosition;
+const failure = (code: number) => ({ code }) as GeolocationPositionError;
+
 beforeEach(() => {
   localStorage.clear();
+  stubEaseTo.mockClear();
+  watchPosition = vi.fn((success: Success, error: Failure) => {
+    onPosition = success;
+    onError = error;
+    return 7;
+  });
+  clearWatch = vi.fn();
+  Object.defineProperty(navigator, "geolocation", {
+    value: { watchPosition, clearWatch },
+    configurable: true,
+  });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, "geolocation");
 });
 
 /** The lazy screen loads its module first, which takes a moment the first time. */
@@ -275,4 +302,162 @@ test("the Kaart tab never asks for a passkey", async () => {
   expect(calls).toContain("/api/map");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("Bevestig dat jij het bent")).toBeNull();
+});
+
+const introKey = "padvinder.location-intro-shown";
+const locationButton = () => screen.getByRole("button", { name: "Mijn locatie" });
+const intro = () => screen.queryByRole("region", { name: "Mijn locatie" });
+const deniedText =
+  "PadVinder mag je locatie niet gebruiken. Zet locatie aan voor PadVinder in de instellingen van je telefoon.";
+const unavailableText = "Je locatie is nu niet te vinden. Probeer het later opnieuw.";
+
+test("the first tap shows the intro; Toon mijn locatie asks and centers once", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  const { router } = renderApp("/app/map");
+  const map = await findMap();
+  expect(map).toHaveAttribute("data-location", "none");
+  expect(locationButton()).toHaveAttribute("aria-pressed", "false");
+
+  // The intro takes the sheet's place: an open drain's sheet closes.
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  expect(await screen.findByRole("region", { name: "Put VBS-001" })).toBeVisible();
+  await userEvent.click(locationButton());
+  expect(intro()).toBeVisible();
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(screen.queryByRole("region", { name: "Put VBS-001" })).toBeNull();
+  expect(map).toHaveAttribute("data-bottom-inset");
+  expect(watchPosition).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Toon mijn locatie" }));
+  expect(intro()).toBeNull();
+  expect(localStorage.getItem(introKey)).toBe("1");
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+  expect(locationButton()).toHaveAttribute("aria-busy", "true");
+
+  act(() => onPosition(fix(5.1752, 52.0333, 12)));
+  expect(map).toHaveAttribute("data-location", "shown");
+  expect(locationButton()).toHaveAttribute("aria-pressed", "true");
+  expect(stubEaseTo).toHaveBeenCalledTimes(1);
+  expect(stubEaseTo).toHaveBeenCalledWith({ center: { lng: 5.1752, lat: 52.0333 }, zoom: 16 });
+
+  // Later positions move only the dot.
+  act(() => onPosition(fix(5.1761, 52.034, 10)));
+  expect(map).toHaveAttribute("data-location", "shown");
+  expect(stubEaseTo).toHaveBeenCalledTimes(1);
+});
+
+test("Niet nu closes the intro and asks nothing; the next tap asks without the intro", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  await userEvent.click(locationButton());
+  await userEvent.click(screen.getByRole("button", { name: "Niet nu" }));
+  expect(intro()).toBeNull();
+  expect(watchPosition).not.toHaveBeenCalled();
+  expect(localStorage.getItem(introKey)).toBe("1");
+
+  await userEvent.click(locationButton());
+  expect(intro()).toBeNull();
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+});
+
+test("a refusal shows its message; the next tap asks again", async () => {
+  localStorage.setItem(introKey, "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  const map = await findMap();
+  await userEvent.click(locationButton());
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+
+  act(() => onError(failure(1)));
+  expect(screen.getByRole("status")).toHaveTextContent(deniedText);
+  expect(locationButton()).toHaveAttribute("aria-pressed", "false");
+  expect(locationButton()).toHaveAttribute("aria-busy", "false");
+  expect(map).toHaveAttribute("data-location", "none");
+
+  await userEvent.click(locationButton());
+  expect(screen.queryByText(deniedText)).toBeNull();
+  expect(watchPosition).toHaveBeenCalledTimes(2);
+  expect(locationButton()).toHaveAttribute("aria-busy", "true");
+});
+
+test("no position shows its message", async () => {
+  localStorage.setItem(introKey, "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  await userEvent.click(locationButton());
+  act(() => onError(failure(2)));
+  const notice = screen.getByRole("status");
+  expect(notice).toHaveTextContent(unavailableText);
+  expect(locationButton()).toHaveAttribute("aria-pressed", "false");
+
+  // Its cross closes it without asking again.
+  await userEvent.click(within(notice).getByRole("button", { name: "Sluit" }));
+  expect(screen.queryByText(unavailableText)).toBeNull();
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+});
+
+test("a tap while showing brings the dot back to the middle", async () => {
+  localStorage.setItem(introKey, "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  await userEvent.click(locationButton());
+  act(() => onPosition(fix(5.1752, 52.0333, 12)));
+  act(() => onPosition(fix(5.177, 52.035, 8)));
+  stubEaseTo.mockClear();
+
+  await userEvent.click(locationButton());
+  expect(stubEaseTo).toHaveBeenCalledTimes(1);
+  expect(stubEaseTo).toHaveBeenCalledWith({ center: { lng: 5.177, lat: 52.035 } });
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+  expect(intro()).toBeNull();
+});
+
+test("leaving the tab removes the dot", async () => {
+  localStorage.setItem(introKey, "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(locationButton());
+  act(() => onPosition(fix(5.1752, 52.0333, 12)));
+  expect(screen.getByRole("region", { name: mapLabel })).toHaveAttribute("data-location", "shown");
+
+  await act(() => router.navigate("/more"));
+  await waitFor(() => expect(screen.queryByRole("region", { name: mapLabel })).toBeNull());
+  expect(clearWatch).toHaveBeenCalledWith(7);
+
+  await act(() => router.navigate("/map"));
+  const map = await findMap();
+  expect(map).toHaveAttribute("data-location", "none");
+  expect(locationButton()).toHaveAttribute("aria-pressed", "false");
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+});
+
+test("storage that throws shows the intro every time", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  try {
+    await userEvent.click(locationButton());
+    await userEvent.click(screen.getByRole("button", { name: "Toon mijn locatie" }));
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    act(() => onPosition(fix(5.1752, 52.0333, 12)));
+
+    await userEvent.click(locationButton());
+    expect(intro()).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Niet nu" }));
+    expect(intro()).toBeNull();
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+  } finally {
+    getItem.mockRestore();
+    setItem.mockRestore();
+  }
 });
