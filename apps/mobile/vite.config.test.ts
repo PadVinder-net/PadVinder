@@ -93,3 +93,24 @@ test("stamps PADVINDER_BUILD_NUMBER, defaulting to dev", () => {
   vi.stubEnv("PADVINDER_BUILD_NUMBER", "");
   expect(resolve().define?.__APP_BUILD__).toBe(JSON.stringify("dev"));
 });
+
+test("the dev server uses the fixture with MAP_STYLE=fixture; a build always uses OpenFreeMap", () => {
+  vi.stubEnv("MAP_STYLE", "fixture");
+  expect(resolveDev().define?.__MAP_STYLE_URL__).toBe(JSON.stringify("/map-fixture/style.json"));
+  expect(resolve().define?.__MAP_STYLE_URL__).toBe(
+    JSON.stringify("https://tiles.openfreemap.org/styles/liberty"),
+  );
+  vi.stubEnv("MAP_STYLE", "");
+  expect(resolveDev().define?.__MAP_STYLE_URL__).toBe(
+    JSON.stringify("https://tiles.openfreemap.org/styles/liberty"),
+  );
+});
+
+test("the dev server serves the map fixture", () => {
+  const names = (resolveDev().plugins ?? [])
+    .flat()
+    .map((plugin) =>
+      plugin && typeof plugin === "object" && "name" in plugin ? plugin.name : null,
+    );
+  expect(names).toContain("padvinder-map-fixture");
+});

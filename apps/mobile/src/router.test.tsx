@@ -1,12 +1,14 @@
 import {
   coordinatorMeFixture,
   healthyFixture,
+  meFixture,
   membersWithContactFixture,
   platformAdminMeFixture,
   requestsForReviewFixture,
   workingGroupsFixture,
 } from "@padvinder/contracts/fixtures";
-import { mockFetch } from "@padvinder/api-client/testing";
+import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { RouteObject } from "react-router";
 import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -40,9 +42,40 @@ test("routes match under the basename", () => {
   expect(screen.getByRole("link", { name: "Vanavond" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the Kaart route matches", () => {
-  renderAt("/app/map");
-  expect(screen.getByRole("heading", { level: 1, name: "Kaart" })).toBeVisible();
+test("the Kaart route matches, and loads its screen when opened", async () => {
+  // No drains: the screen shows its title and no map, which jsdom could not draw.
+  mockFetch({ "/api/me": meFixture, "/api/map": { organizations: [] } });
+  renderApp("/app/map");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Kaart" }, { timeout: 5000 }),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Kaart" })).toHaveAttribute("aria-current", "page");
+});
+
+test("a cold start on the Kaart tab shows the tab bar and a spinner while the map's code loads", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": { organizations: [] } });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <RouterProvider
+          router={createMemoryRouter(routes, {
+            basename: appBasename,
+            initialEntries: ["/app/map"],
+          })}
+        />
+      </QueryClientProvider>,
+    );
+    // Before the lazy chunk arrived: the layout with its tabs, and the map's spinner in it.
+    expect(screen.getByRole("link", { name: "Kaart" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("status", { name: "De kaart laadt" })).toBeVisible();
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("HydrateFallback");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Kaart" }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 /** Every path under /more, as written in the route table. */

@@ -15,13 +15,16 @@ import {
   drainLayers,
   importLayers,
   previewLineLayers,
+  locationLayers,
   sortMapLayers,
   transectLayers,
   waypointLayers,
 } from "./layers";
+import { locationFeatures } from "./location";
 import type {
   MapDrain,
   MapImportChange,
+  MapLocation,
   MapPosition,
   MapPreviewLine,
   MapTarget,
@@ -59,6 +62,7 @@ export type MapLayersProps = {
   /** Undefined: no preview layer. Null: the layer stays, empty, so a pointer that comes and goes
    *  does not add and remove layers. */
   previewLine?: MapPreviewLine | null;
+  location?: MapLocation | null;
   hovered?: MapTarget | null;
   selected?: MapTarget | null;
 };
@@ -99,14 +103,16 @@ function useFeatureStateFlag(
   }, [map, kind, id, key, sourcesKey]);
 }
 
-/** The drains, transects and import changes as GeoJSON sources with their layers. Mount it only
- *  after the map's `load`, so the sources exist before the layers that use them. */
+/** The drains, transects, import changes and the person's location as GeoJSON sources with their
+ *  layers. Mount it only after the map's `load`, so the sources exist before the layers that use
+ *  them. */
 export function MapLayers({
   drains,
   transects,
   importChanges,
   waypoints,
   previewLine,
+  location,
   hovered,
   selected,
 }: MapLayersProps) {
@@ -123,6 +129,18 @@ export function MapLayers({
   const waypointData = useMemo(() => waypointFeatures(waypoints ?? []), [waypoints]);
   const previewData = useMemo(() => previewLineFeatures(previewLine ?? null), [previewLine]);
   const moveData = useMemo(() => importMoveFeatures(importChanges ?? []), [importChanges]);
+  const longitude = location?.position.longitude;
+  const latitude = location?.position.latitude;
+  const accuracyM = location?.accuracyM;
+  const locationData = useMemo(() => {
+    if (longitude === undefined || latitude === undefined || accuracyM === undefined) return null;
+    const { accuracy, dot } = locationFeatures({ position: { longitude, latitude }, accuracyM });
+    return {
+      type: "FeatureCollection" as const,
+      features: [...accuracy.features, ...dot.features],
+    };
+  }, [longitude, latitude, accuracyM]);
+  const hasLocation = locationData !== null;
 
   // Top to bottom: each layer goes below the one rendered before it, so the order on the map
   // is that of MAP_LAYER_IDS whichever kinds are present and whenever one comes or goes.
@@ -132,10 +150,11 @@ export function MapLayers({
         ...(hasTransects ? transectLayers() : []),
         ...(hasPreview ? previewLineLayers() : []),
         ...(hasWaypoints ? waypointLayers() : []),
+        ...(hasLocation ? locationLayers() : []),
         ...(hasDrains ? drainLayers() : []),
         ...(hasImport ? importLayers() : []),
       ]).reverse(),
-    [hasTransects, hasPreview, hasWaypoints, hasDrains, hasImport],
+    [hasTransects, hasPreview, hasWaypoints, hasLocation, hasDrains, hasImport],
   );
 
   const sourcesKey = `${hasTransects}-${hasDrains}-${hasImport}-${hasWaypoints}`;
@@ -153,6 +172,7 @@ export function MapLayers({
       {hasWaypoints && (
         <Source id={MAP_SOURCE_IDS.waypoints} type="geojson" data={waypointData} promoteId="id" />
       )}
+      {locationData && <Source id={MAP_SOURCE_IDS.location} type="geojson" data={locationData} />}
       {hasDrains && (
         <Source id={MAP_SOURCE_IDS.drains} type="geojson" data={drainData} promoteId="id" />
       )}

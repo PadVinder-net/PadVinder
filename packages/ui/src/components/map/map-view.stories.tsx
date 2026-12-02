@@ -129,3 +129,28 @@ export const Phone: Story = {
   args: drainsArgs,
   parameters: { visualViewport: { width: 390, height: 844 } },
 };
+
+/** The app's map: turned, with the compass above a button of the app, and a location. */
+export const PhoneOptions: Story = {
+  args: {
+    phone: true,
+    view: { center: MAP_FIXTURE_CENTER, zoom: 16, bearing: 30 },
+    ariaLabel: "Kaart van putten en puttenroutes",
+    drains: mapFixtureDrains,
+    transects: mapFixtureTransects,
+    location: {
+      position: { longitude: MAP_FIXTURE_CENTER.longitude, latitude: MAP_FIXTURE_CENTER.latitude },
+      accuracyM: 40,
+    },
+    controls: (
+      <button
+        type="button"
+        aria-label="Mijn locatie"
+        className="flex size-11 items-center justify-center rounded-full bg-white shadow-md"
+      >
+        <span className="size-3 rounded-full bg-blue-600" />
+      </button>
+    ),
+  },
+  parameters: { visualViewport: { width: 390, height: 844 } },
+};

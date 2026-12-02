@@ -17,6 +17,7 @@ export type {
   MapImportChangeKind,
   MapInitialView,
   MapLegendItem,
+  MapLocation,
   MapPosition,
   MapPreviewLine,
   MapSymbol,
@@ -53,14 +54,19 @@ export {
   MAP_LABEL_FONT,
   MAP_LAYER_IDS,
   MAP_SOURCE_IDS,
+  MAP_TAP_BOX_PX,
   drainLayers,
   importLayers,
+  locationLayers,
+  pickTapTarget,
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
   previewLineLayers,
   waypointLayers,
 } from "./components/map/layers";
+export type { TapCandidate } from "./components/map/layers";
+export { circlePolygon, locationFeatures } from "./components/map/location";
 export {
   mapFixtureDrains,
   mapFixtureEditorDrains,

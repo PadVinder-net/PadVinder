@@ -75,3 +75,64 @@ export function drainsOf(file: string): { id: string; longitude: number; latitud
     latitude: feature.geometry.coordinates[1],
   }));
 }
+
+/** The organization's drains as the map has them, through the API, as the context's person. */
+export async function drainPoints(
+  context: BrowserContext,
+  organizationId: string,
+): Promise<{ id: string; municipalId: string; longitude: number; latitude: number }[]> {
+  const origin = portalOrigin();
+  const response = await context.request.get(
+    `${origin}/api/organizations/${organizationId}/drains/map`,
+    { headers: { origin } },
+  );
+  if (!response.ok())
+    throw new Error(`Reading the drains failed: ${response.status()} ${await response.text()}`);
+  const { drains } = (await response.json()) as {
+    drains: { id: string; municipalId: string; longitude: number; latitude: number }[];
+  };
+  return drains.map(({ id, municipalId, longitude, latitude }) => ({
+    id,
+    municipalId,
+    longitude,
+    latitude,
+  }));
+}
+
+/**
+ * Makes a drain route through the API, as the admin whose session the context holds (confirmed):
+ * the line runs straight through the drains in the given order, its ends are the waypoints, and the
+ * drains are on it. Returns the transect's ID.
+ */
+export async function createDrainRoute(
+  context: BrowserContext,
+  input: {
+    organizationId: string;
+    workingGroupId: string;
+    name: string;
+    drains: { id: string; longitude: number; latitude: number }[];
+  },
+): Promise<string> {
+  const origin = portalOrigin();
+  const coordinates = input.drains.map((drain) => [drain.longitude, drain.latitude]);
+  const response = await context.request.post(
+    `${origin}/api/organizations/${input.organizationId}/transects`,
+    {
+      headers: { origin },
+      data: {
+        workingGroupId: input.workingGroupId,
+        name: input.name,
+        kind: "drain",
+        route: {
+          line: { type: "LineString", coordinates },
+          waypoints: { type: "MultiPoint", coordinates: [coordinates[0], coordinates.at(-1)] },
+          drainIds: input.drains.map((drain) => drain.id),
+        },
+      },
+    },
+  );
+  if (!response.ok())
+    throw new Error(`Making the route failed: ${response.status()} ${await response.text()}`);
+  const { id } = (await response.json()) as { id: string };
+  return id;
+}

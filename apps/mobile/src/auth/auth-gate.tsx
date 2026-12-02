@@ -8,7 +8,8 @@ import {
 } from "@padvinder/api-client";
 import { AuthGateView, useBrowserMonitoringUser } from "@padvinder/ui";
 import { useMutationState } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { forgetRememberedViews } from "../screens/map/remembered-view";
 import { PasskeyConfirmationHost } from "./passkey-confirmation-host";
 import { ApplicantShell } from "./applicant-shell";
 import { mailAppUrl, openMailApp } from "../hooks/open-mail-app";
@@ -46,6 +47,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const gate = useAuthGate();
   const me = useMe();
   const accountDeleted = useAccountDeleted(Boolean(me.data));
+  // Nobody logged in, whether by logging out, an ended session or a deleted account, also while
+  // the app was closed: the next person on this phone does not get the last one's map view.
+  const loggedOut = me.data === null;
+  useEffect(() => {
+    if (loggedOut) forgetRememberedViews();
+  }, [loggedOut]);
   // Sentry's user: the account's ID while logged in, none after logging out.
   useBrowserMonitoringUser(me.data === undefined ? undefined : (me.data?.user.id ?? null));
   return (

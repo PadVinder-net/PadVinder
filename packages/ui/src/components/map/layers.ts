@@ -9,6 +9,7 @@ export const MAP_SOURCE_IDS = {
   drains: "padvinder-drains",
   importChanges: "padvinder-import-changes",
   importMoves: "padvinder-import-moves",
+  location: "padvinder-location",
 } as const;
 
 /** Bottom to top. The map draws the layers in this order (`sortMapLayers`). */
@@ -17,6 +18,7 @@ export const MAP_LAYER_IDS = {
   transectsLine: "padvinder-transects-line",
   previewLine: "padvinder-preview-line",
   waypoints: "padvinder-waypoints",
+  locationAccuracy: "padvinder-location-accuracy",
   importMovesConnector: "padvinder-import-moves-connector",
   importMovesPrevious: "padvinder-import-moves-previous",
   drainsCircle: "padvinder-drains-circle",
@@ -24,6 +26,8 @@ export const MAP_LAYER_IDS = {
   drainsLabel: "padvinder-drains-label",
   importChangesCircle: "padvinder-import-changes-circle",
   importChangesRing: "padvinder-import-changes-ring",
+  locationHalo: "padvinder-location-halo",
+  locationDot: "padvinder-location-dot",
   transectsHit: "padvinder-transects-hit",
   drainsHit: "padvinder-drains-hit",
   importChangesHit: "padvinder-import-changes-hit",
@@ -34,6 +38,9 @@ export const MAP_HIT_LAYER_IDS = [
   MAP_LAYER_IDS.drainsHit,
   MAP_LAYER_IDS.importChangesHit,
 ] as const;
+
+/** The box around a finger in which a tap looks for drains and routes, in CSS pixels. */
+export const MAP_TAP_BOX_PX = 44;
 
 /** In OpenFreeMap's glyphs and in the fixture's. */
 export const MAP_LABEL_FONT = ["Noto Sans Bold"];
@@ -139,6 +146,43 @@ export function waypointLayers(): LayerSpecification[] {
   ];
 }
 
+/** Where the person stands: a translucent circle of the accuracy under the drains, and above
+ *  them a dot larger than a drain, with a thick white edge and a faint blue halo, so it is never
+ *  hidden by a drain or mistaken for one. Not clickable: there is no hit layer, so a tap on the
+ *  dot still finds the drain under it. */
+export function locationLayers(): LayerSpecification[] {
+  const source = MAP_SOURCE_IDS.location;
+  const point: ExpressionSpecification = ["==", ["geometry-type"], "Point"];
+  return [
+    {
+      id: MAP_LAYER_IDS.locationAccuracy,
+      type: "fill",
+      source,
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "fill-color": MAP_COLORS.locationAccuracy },
+    },
+    {
+      id: MAP_LAYER_IDS.locationHalo,
+      type: "circle",
+      source,
+      filter: point,
+      paint: { "circle-radius": 16, "circle-color": MAP_COLORS.locationHalo },
+    },
+    {
+      id: MAP_LAYER_IDS.locationDot,
+      type: "circle",
+      source,
+      filter: point,
+      paint: {
+        "circle-radius": 9,
+        "circle-color": MAP_COLORS.location,
+        "circle-stroke-color": MAP_COLORS.casing,
+        "circle-stroke-width": 3,
+      },
+    },
+  ];
+}
+
 export function drainLayers(): LayerSpecification[] {
   const source = MAP_SOURCE_IDS.drains;
   const [circle, ring] = circleLayers(
@@ -235,4 +279,34 @@ export function targetFromFeatures(
   const line = find(MAP_LAYER_IDS.transectsHit);
   const lineId = idOf(line);
   return lineId !== null ? { kind: "transect", id: lineId } : null;
+}
+
+export type TapCandidate = {
+  layerId: string;
+  id: string;
+  /** Where a point feature lies on screen; absent for a line. */
+  pixel?: { x: number; y: number };
+};
+
+/** What a tap in the box chose: the drain or import change nearest to the finger, else the first
+ *  route, else nothing. */
+export function pickTapTarget(
+  candidates: readonly TapCandidate[],
+  tap: { x: number; y: number },
+): MapTarget | null {
+  let nearest: { candidate: TapCandidate; distance: number } | null = null;
+  for (const candidate of candidates) {
+    const isPoint =
+      candidate.layerId === MAP_LAYER_IDS.drainsHit ||
+      candidate.layerId === MAP_LAYER_IDS.importChangesHit;
+    if (!isPoint || !candidate.pixel) continue;
+    const distance = Math.hypot(candidate.pixel.x - tap.x, candidate.pixel.y - tap.y);
+    if (!nearest || distance < nearest.distance) nearest = { candidate, distance };
+  }
+  if (nearest) {
+    const { layerId, id } = nearest.candidate;
+    return { kind: layerId === MAP_LAYER_IDS.drainsHit ? "drain" : "importChange", id };
+  }
+  const line = candidates.find((c) => c.layerId === MAP_LAYER_IDS.transectsHit);
+  return line ? { kind: "transect", id: line.id } : null;
 }

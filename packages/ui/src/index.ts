@@ -215,3 +215,12 @@ export {
 } from "./components/transects/transect-drain-list";
 export { TransectFields, type TransectFieldsProps } from "./components/transects/transect-fields";
 export { RouteEditorBox, type RouteEditorBoxProps } from "./components/transects/route-editor-box";
+export { MapSheet, type MapSheetProps } from "./components/app-map/map-sheet";
+export { DrainSheet, type DrainSheetProps } from "./components/app-map/drain-sheet";
+export { TransectSheet, type TransectSheetProps } from "./components/app-map/transect-sheet";
+export {
+  LocationIntroSheet,
+  type LocationIntroSheetProps,
+} from "./components/app-map/location-intro-sheet";
+export { LocationButton, type LocationButtonProps } from "./components/app-map/location-button";
+export { MapNotice, type MapNoticeProps } from "./components/app-map/map-notice";

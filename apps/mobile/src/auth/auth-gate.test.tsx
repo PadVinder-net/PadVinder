@@ -17,6 +17,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { AuthGate } from "./auth-gate";
+import { readRememberedView, writeRememberedView } from "../screens/map/remembered-view";
 
 const unauthorized = () =>
   Response.json(
@@ -178,6 +179,39 @@ test("a 401 on another query brings back the login screen", async () => {
   expect(await screen.findByRole("heading", { name: "Log in bij PadVinder" })).toBeVisible();
   // What the previous user saw is gone, so the next one on this phone does not see it.
   expect(client.getQueryData(getHealthQueryKey())).toBeUndefined();
+});
+
+test("logging out forgets the remembered map view", async () => {
+  localStorage.clear();
+  writeRememberedView("u1", { longitude: 5.17, latitude: 52.03, zoom: 15 });
+  const routes: Record<string, unknown> = { "/api/me": meFixture, "/api/health": healthyFixture };
+  mockFetch(routes);
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false } });
+  render(
+    <QueryClientProvider client={client}>
+      <AuthGate>
+        <Probe />
+      </AuthGate>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("de app")).toBeVisible();
+  // Still logged in: the view stays.
+  expect(readRememberedView("u1", [5.1, 52, 5.2, 52.1])).not.toBeNull();
+  routes["/api/me"] = unauthorized();
+  routes["/api/health"] = unauthorized();
+  await client.invalidateQueries({ queryKey: getHealthQueryKey() });
+  expect(await screen.findByRole("heading", { name: "Log in bij PadVinder" })).toBeVisible();
+  expect(readRememberedView("u1", [5.1, 52, 5.2, 52.1])).toBeNull();
+});
+
+test("a start without a session forgets the remembered map view", async () => {
+  localStorage.clear();
+  writeRememberedView("u1", { longitude: 5.17, latitude: 52.03, zoom: 15 });
+  mockFetch({ "/api/me": unauthorized() });
+  renderGate();
+  expect(await screen.findByRole("heading", { name: "Log in bij PadVinder" })).toBeVisible();
+  expect(readRememberedView("u1", [5.1, 52, 5.2, 52.1])).toBeNull();
 });
 
 async function logIn() {
