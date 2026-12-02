@@ -40,3 +40,4 @@ export * from "./drains";
 export * from "./drain-import-rows";
 export * from "./transect-route";
 export * from "./transects";
+export * from "./app-map";

@@ -598,6 +598,50 @@ export type VersionResponseInput = {
     commit: string;
 };
 
+export type AppMapDrainTransectInput = {
+    id: string;
+    name: string;
+    color: string;
+    workingGroupName: string;
+    shown: boolean;
+};
+
+export type AppMapDrainInput = {
+    id: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    transects: Array<AppMapDrainTransectInput>;
+};
+
+export type AppMapTransectInput = {
+    id: string;
+    name: string;
+    kind: TransectKindInput;
+    color: string;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+    line: LineStringInput;
+};
+
+export type AppMapOrganizationInput = {
+    id: string;
+    name: string;
+    drains: Array<AppMapDrainInput>;
+    transects: Array<AppMapTransectInput>;
+};
+
+export type AppMapInput = {
+    organizations: Array<AppMapOrganizationInput>;
+};
+
 export type AccountSummary = {
     id: string;
     name: string;
@@ -1190,6 +1234,50 @@ export type StreetNetwork = {
 export type VersionResponse = {
     minimumAppVersion: string;
     commit: string;
+};
+
+export type AppMapDrainTransect = {
+    id: string;
+    name: string;
+    color: string;
+    workingGroupName: string;
+    shown: boolean;
+};
+
+export type AppMapDrain = {
+    id: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    transects: Array<AppMapDrainTransect>;
+};
+
+export type AppMapTransect = {
+    id: string;
+    name: string;
+    kind: TransectKind;
+    color: string;
+    workingGroup: {
+        id: string;
+        name: string;
+    };
+    drainCount: number;
+    lengthM: number;
+    line: LineString;
+};
+
+export type AppMapOrganization = {
+    id: string;
+    name: string;
+    drains: Array<AppMapDrain>;
+    transects: Array<AppMapTransect>;
+};
+
+export type AppMap = {
+    organizations: Array<AppMapOrganization>;
 };
 
 export type GetHealthData = {
@@ -2497,6 +2585,31 @@ export type GetDrainResponses = {
 };
 
 export type GetDrainResponse = GetDrainResponses[keyof GetDrainResponses];
+
+export type GetAppMapData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/map';
+};
+
+export type GetAppMapErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+};
+
+export type GetAppMapError = GetAppMapErrors[keyof GetAppMapErrors];
+
+export type GetAppMapResponses = {
+    /**
+     * Default Response
+     */
+    200: AppMap;
+};
+
+export type GetAppMapResponse = GetAppMapResponses[keyof GetAppMapResponses];
 
 export type CreateDrainImportData = {
     body?: never;
