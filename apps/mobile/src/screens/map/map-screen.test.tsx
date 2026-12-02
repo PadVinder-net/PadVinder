@@ -8,8 +8,8 @@ import {
   meFixture,
   twoOrganizationsMeFixture,
 } from "@padvinder/contracts/fixtures";
-import { createQueryClient, refetchAppMap } from "@padvinder/api-client";
-import { mockFetch } from "@padvinder/api-client/testing";
+import { createQueryClient, getAppMapQueryKey, refetchAppMap } from "@padvinder/api-client";
+import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -68,6 +68,15 @@ function withoutDrain(map: AppMap, id: string): AppMap {
     organizations: map.organizations.map((organization) => ({
       ...organization,
       drains: organization.drains.filter((drain) => drain.id !== id),
+    })),
+  };
+}
+
+function withoutTransect(map: AppMap, id: string): AppMap {
+  return {
+    organizations: map.organizations.map((organization) => ({
+      ...organization,
+      transects: organization.transects.filter((transect) => transect.id !== id),
     })),
   };
 }
@@ -214,6 +223,18 @@ test("an unknown drain in the address opens nothing and is removed", async () =>
   expect(router.state.historyAction).toBe("REPLACE");
   expect(screen.queryByRole("region", { name: /^Put / })).toBeNull();
   expect(map).not.toHaveAttribute("data-selected");
+});
+
+test("a route in the address that only the fresh answer holds opens, and keeps its ID", async () => {
+  // The cached answer is from before the route was made; the refetch on opening the tab has it.
+  const client = createTestQueryClient();
+  client.setQueryData(getAppMapQueryKey(), withoutTransect(appMapFixture, rondjeNoord.id));
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  const { router } = renderApp(`/app/map?transect=${rondjeNoord.id}`, client);
+  expect(
+    await screen.findByRole("region", { name: "Rondje Noord" }, { timeout: 5000 }),
+  ).toBeVisible();
+  expect(router.state.location.search).toBe(`?transect=${rondjeNoord.id}`);
 });
 
 test("a sheet closes when its drain leaves the answer", async () => {
@@ -398,6 +419,19 @@ test("no position shows its message", async () => {
   expect(watchPosition).toHaveBeenCalledTimes(1);
 });
 
+test("the location message sits above the compass", async () => {
+  localStorage.setItem(introKey, "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  await userEvent.click(locationButton());
+  act(() => onError(failure(2)));
+  const wrapper = screen.getByRole("status").parentElement!;
+  // From the map's bottom: the attribution (20 px), MapLibre's margin (10), Mijn locatie (44),
+  // the gap (8) and the compass (44) end at 126 px; the bar starts above that.
+  expect(parseFloat(wrapper.style.bottom)).toBeGreaterThanOrEqual(126 + 10);
+});
+
 test("a tap while showing brings the dot back to the middle", async () => {
   localStorage.setItem(introKey, "1");
   mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
@@ -435,7 +469,7 @@ test("leaving the tab removes the dot", async () => {
   expect(watchPosition).toHaveBeenCalledTimes(1);
 });
 
-test("storage that throws shows the intro every time", async () => {
+test("storage that throws shows the intro on every tap that starts asking, never while the dot shows or waits", async () => {
   mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
   renderApp("/app/map");
   await findMap();
@@ -449,8 +483,24 @@ test("storage that throws shows the intro every time", async () => {
     await userEvent.click(locationButton());
     await userEvent.click(screen.getByRole("button", { name: "Toon mijn locatie" }));
     expect(watchPosition).toHaveBeenCalledTimes(1);
-    act(() => onPosition(fix(5.1752, 52.0333, 12)));
 
+    // Waiting: a tap opens no intro and asks no second time.
+    await userEvent.click(locationButton());
+    expect(intro()).toBeNull();
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+
+    act(() => onPosition(fix(5.1752, 52.0333, 12)));
+    stubEaseTo.mockClear();
+
+    // Showing: a tap moves the map to the dot, without the intro.
+    await userEvent.click(locationButton());
+    expect(intro()).toBeNull();
+    expect(stubEaseTo).toHaveBeenCalledTimes(1);
+    expect(stubEaseTo).toHaveBeenCalledWith({ center: { lng: 5.1752, lat: 52.0333 } });
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+
+    // Refused: the next tap starts asking again, so the intro shows again.
+    act(() => onError(failure(1)));
     await userEvent.click(locationButton());
     expect(intro()).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Niet nu" }));

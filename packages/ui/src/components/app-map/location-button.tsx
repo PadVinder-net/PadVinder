@@ -1,9 +1,11 @@
+import { MAP_COLORS } from "../map/map-colors";
+
 export type LocationButtonProps = {
   state: "off" | "waiting" | "showing";
   onClick(): void;
 };
 
-/** The round "Mijn locatie" button on the map: a spinner while waiting, the icon filled blue while showing. */
+/** The round "Mijn locatie" button on the map: a spinner while waiting, the icon filled with the dot's blue while showing. */
 export function LocationButton({ state, onClick }: LocationButtonProps) {
   return (
     <button
@@ -17,15 +19,16 @@ export function LocationButton({ state, onClick }: LocationButtonProps) {
       {state === "waiting" ? (
         <span
           aria-hidden="true"
-          className="size-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600"
+          className="size-5 animate-spin rounded-full border-2 border-gray-300"
+          style={{ borderTopColor: MAP_COLORS.location }}
         />
       ) : (
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
           className="size-6"
-          fill={state === "showing" ? "#1a73e8" : "none"}
-          stroke={state === "showing" ? "#1a73e8" : "currentColor"}
+          fill={state === "showing" ? MAP_COLORS.location : "none"}
+          stroke={state === "showing" ? MAP_COLORS.location : "currentColor"}
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"

@@ -205,6 +205,15 @@ test("logging out forgets the remembered map view", async () => {
   expect(readRememberedView("u1", [5.1, 52, 5.2, 52.1])).toBeNull();
 });
 
+test("a start without a session forgets the remembered map view", async () => {
+  localStorage.clear();
+  writeRememberedView("u1", { longitude: 5.17, latitude: 52.03, zoom: 15 });
+  mockFetch({ "/api/me": unauthorized() });
+  renderGate();
+  expect(await screen.findByRole("heading", { name: "Log in bij PadVinder" })).toBeVisible();
+  expect(readRememberedView("u1", [5.1, 52, 5.2, 52.1])).toBeNull();
+});
+
 async function logIn() {
   await userEvent.type(await screen.findByLabelText("E-mailadres"), "noor@example.test");
   await userEvent.click(screen.getByRole("button", { name: "Stuur code" }));

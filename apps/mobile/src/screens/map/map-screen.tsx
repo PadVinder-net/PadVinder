@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePosition, type PositionState } from "../../hooks/use-position";
 import { locationIntroShown, markLocationIntroShown } from "./location-intro";
+import { MapSpinner } from "./map-spinner";
 import {
   emptyStateOf,
   findDrain,
@@ -38,9 +39,11 @@ const LOCATION_ZOOM = 16;
 
 /**
  * How far above the sheet (or the bottom of the map) the location message sits, so it stays
- * clear of the Mijn locatie button (44 px and its margin) and the attribution under it.
+ * clear of the controls in the bottom right corner: the attribution (20 px), MapLibre's margin
+ * (10), Mijn locatie (44), the gap (8) and the compass (44, while the map is turned) end at
+ * 126 px, and the bar keeps 10 px above that.
  */
-const NOTICE_CLEARANCE_PX = 96;
+const NOTICE_CLEARANCE_PX = 136;
 
 const LOCATION_MESSAGES = {
   denied:
@@ -71,7 +74,12 @@ export function MapScreen() {
         empty === "noDrains" ? (
           <p className="text-lg">Er staan nog geen putten op de kaart.</p>
         ) : (
-          <MapWithSheets map={map} userId={userId} noRoutes={empty === "noRoutes"} />
+          <MapWithSheets
+            map={map}
+            fetching={query.isFetching}
+            userId={userId}
+            noRoutes={empty === "noRoutes"}
+          />
         )
       ) : query.isError ? (
         <div className="flex flex-col gap-4 p-4 text-lg">
@@ -81,20 +89,9 @@ export function MapScreen() {
           </Button>
         </div>
       ) : (
-        <Spinner />
+        <MapSpinner />
       )}
     </section>
-  );
-}
-
-function Spinner() {
-  return (
-    <div role="status" aria-label="De kaart laadt" className="flex justify-center p-8">
-      <span
-        aria-hidden="true"
-        className="size-8 animate-spin rounded-full border-4 border-gray-300 border-t-primary"
-      />
-    </div>
   );
 }
 
@@ -111,10 +108,13 @@ function sheetOf(map: AppMap, selected: MapSelection | null) {
 
 function MapWithSheets({
   map,
+  fetching,
   userId,
   noRoutes,
 }: {
   map: AppMap;
+  /** True while an answer is on its way, such as the refetch each time the tab opens. */
+  fetching: boolean;
   userId: string | null;
   noRoutes: boolean;
 }) {
@@ -216,7 +216,9 @@ function MapWithSheets({
   };
 
   const onLocationTap = () => {
-    if (locationIntroShown()) {
+    // While the dot shows or is on its way, the person has accepted already: never the intro.
+    const asking = positionState.status === "waiting" || positionState.status === "showing";
+    if (asking || locationIntroShown()) {
       showPosition();
       return;
     }
@@ -226,8 +228,9 @@ function MapWithSheets({
 
   const sheet = sheetOf(map, selected);
   // An ID the answer lacks (a stale link, or gone after a refetch) opens nothing and leaves the
-  // address; in place, so a repeated render can never go back twice.
-  const missing = selected !== null && sheet === null;
+  // address; in place, so a repeated render can never go back twice. Only against a fresh answer:
+  // a cached one may predate a route just made, which the refetch on opening the tab brings.
+  const missing = selected !== null && sheet === null && !fetching;
   useEffect(() => {
     if (missing) closeSelection({ replace: true });
   }, [missing, closeSelection]);

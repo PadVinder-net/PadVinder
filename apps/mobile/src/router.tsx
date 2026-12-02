@@ -3,6 +3,7 @@ import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
 import { MoreScreen } from "./screens/more-screen";
+import { MapSpinner } from "./screens/map/map-spinner";
 import { NotFoundScreen } from "./screens/not-found-screen";
 import { MemberScreen } from "./screens/more/member-screen";
 import { MembersScreen } from "./screens/more/members-screen";
@@ -53,9 +54,11 @@ export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
 
 const screens: RouteObject[] = [
   { index: true, element: <TonightScreen /> },
-  // Lazy, so MapLibre loads only when someone opens the map.
+  // Lazy, so MapLibre loads only when someone opens the map. A cold start on this tab shows the
+  // layout with the spinner until the code arrives; without a fallback the router draws nothing.
   {
     path: "map",
+    hydrateFallbackElement: <MapSpinner />,
     lazy: () => import("./screens/map/map-screen").then((m) => ({ Component: m.MapScreen })),
   },
   { path: "results", element: <ResultsScreen /> },

@@ -15,6 +15,7 @@ import {
   previewLineLayers,
   waypointLayers,
 } from "./layers";
+import { MAP_COLORS } from "./map-colors";
 
 const all = () => [
   ...transectLayers(),
@@ -88,7 +89,6 @@ describe("layers", () => {
       "padvinder-preview-line",
       "padvinder-waypoints",
       "padvinder-location-accuracy",
-      "padvinder-location-dot",
       "padvinder-import-moves-connector",
       "padvinder-import-moves-previous",
       "padvinder-drains-circle",
@@ -96,19 +96,40 @@ describe("layers", () => {
       "padvinder-drains-label",
       "padvinder-import-changes-circle",
       "padvinder-import-changes-ring",
+      "padvinder-location-halo",
+      "padvinder-location-dot",
     ]);
   });
 
-  test("the location layers lie above the transect lines and under the drains", () => {
+  test("the accuracy circle lies under the drains, the dot and its halo above them", () => {
     const ids = sortMapLayers(all()).map((l) => l.id);
-    for (const id of [MAP_LAYER_IDS.locationAccuracy, MAP_LAYER_IDS.locationDot]) {
-      expect(ids.indexOf(id)).toBeGreaterThan(ids.indexOf(MAP_LAYER_IDS.transectsLine));
-      expect(ids.indexOf(id)).toBeLessThan(ids.indexOf(MAP_LAYER_IDS.drainsCircle));
+    const at = (id: string) => ids.indexOf(id);
+    expect(at(MAP_LAYER_IDS.locationAccuracy)).toBeGreaterThan(at(MAP_LAYER_IDS.transectsLine));
+    expect(at(MAP_LAYER_IDS.locationAccuracy)).toBeLessThan(at(MAP_LAYER_IDS.drainsCircle));
+    for (const id of [MAP_LAYER_IDS.locationHalo, MAP_LAYER_IDS.locationDot]) {
+      expect(at(id)).toBeGreaterThan(at(MAP_LAYER_IDS.drainsLabel));
+      expect(at(id)).toBeGreaterThan(at(MAP_LAYER_IDS.importChangesRing));
+      expect(at(id)).toBeLessThan(at(MAP_HIT_LAYER_IDS[0]));
     }
-    expect(ids.indexOf(MAP_LAYER_IDS.locationAccuracy)).toBeLessThan(
-      ids.indexOf(MAP_LAYER_IDS.locationDot),
+    expect(at(MAP_LAYER_IDS.locationHalo)).toBeLessThan(at(MAP_LAYER_IDS.locationDot));
+    for (const id of MAP_HIT_LAYER_IDS) {
+      expect(locationLayers().map((l) => l.id)).not.toContain(id);
+    }
+  });
+
+  test("the dot is larger than a drain, with a thick white edge and a blue halo", () => {
+    const paintOf = (id: string) =>
+      (locationLayers().find((l) => l.id === id) as { paint: Record<string, unknown> }).paint;
+    const dot = paintOf(MAP_LAYER_IDS.locationDot);
+    expect(dot["circle-color"]).toBe(MAP_COLORS.location);
+    expect(dot["circle-radius"]).toBeGreaterThanOrEqual(9);
+    expect(dot["circle-stroke-color"]).toBe(MAP_COLORS.casing);
+    expect(dot["circle-stroke-width"]).toBeGreaterThanOrEqual(3);
+    const halo = paintOf(MAP_LAYER_IDS.locationHalo);
+    expect(halo["circle-color"]).toBe(MAP_COLORS.locationHalo);
+    expect(halo["circle-radius"] as number).toBeGreaterThan(
+      (dot["circle-radius"] as number) + (dot["circle-stroke-width"] as number),
     );
-    expect(locationLayers().map((l) => l.id)).not.toContain(MAP_HIT_LAYER_IDS[0]);
   });
 
   test("the drain label takes its colour from the feature", () => {

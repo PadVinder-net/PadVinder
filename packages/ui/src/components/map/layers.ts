@@ -19,7 +19,6 @@ export const MAP_LAYER_IDS = {
   previewLine: "padvinder-preview-line",
   waypoints: "padvinder-waypoints",
   locationAccuracy: "padvinder-location-accuracy",
-  locationDot: "padvinder-location-dot",
   importMovesConnector: "padvinder-import-moves-connector",
   importMovesPrevious: "padvinder-import-moves-previous",
   drainsCircle: "padvinder-drains-circle",
@@ -27,6 +26,8 @@ export const MAP_LAYER_IDS = {
   drainsLabel: "padvinder-drains-label",
   importChangesCircle: "padvinder-import-changes-circle",
   importChangesRing: "padvinder-import-changes-ring",
+  locationHalo: "padvinder-location-halo",
+  locationDot: "padvinder-location-dot",
   transectsHit: "padvinder-transects-hit",
   drainsHit: "padvinder-drains-hit",
   importChangesHit: "padvinder-import-changes-hit",
@@ -145,10 +146,13 @@ export function waypointLayers(): LayerSpecification[] {
   ];
 }
 
-/** Where the person stands: a translucent circle of the accuracy and a dot with a white edge.
- *  Not clickable: there is no hit layer. */
+/** Where the person stands: a translucent circle of the accuracy under the drains, and above
+ *  them a dot larger than a drain, with a thick white edge and a faint blue halo, so it is never
+ *  hidden by a drain or mistaken for one. Not clickable: there is no hit layer, so a tap on the
+ *  dot still finds the drain under it. */
 export function locationLayers(): LayerSpecification[] {
   const source = MAP_SOURCE_IDS.location;
+  const point: ExpressionSpecification = ["==", ["geometry-type"], "Point"];
   return [
     {
       id: MAP_LAYER_IDS.locationAccuracy,
@@ -158,15 +162,22 @@ export function locationLayers(): LayerSpecification[] {
       paint: { "fill-color": MAP_COLORS.locationAccuracy },
     },
     {
+      id: MAP_LAYER_IDS.locationHalo,
+      type: "circle",
+      source,
+      filter: point,
+      paint: { "circle-radius": 16, "circle-color": MAP_COLORS.locationHalo },
+    },
+    {
       id: MAP_LAYER_IDS.locationDot,
       type: "circle",
       source,
-      filter: ["==", ["geometry-type"], "Point"],
+      filter: point,
       paint: {
-        "circle-radius": 7,
+        "circle-radius": 9,
         "circle-color": MAP_COLORS.location,
         "circle-stroke-color": MAP_COLORS.casing,
-        "circle-stroke-width": 2,
+        "circle-stroke-width": 3,
       },
     },
   ];

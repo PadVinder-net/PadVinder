@@ -15,4 +15,5 @@ export const MAP_COLORS = {
   importMissing: "#4b5563",
   location: "#2563eb",
   locationAccuracy: "rgba(37, 99, 235, 0.15)",
+  locationHalo: "rgba(37, 99, 235, 0.25)",
 } as const;

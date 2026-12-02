@@ -521,7 +521,7 @@ test("the controls sit below the compass, both lifted by bottomInset", async () 
   expect(root.bottom - attribution.bottom).toBeGreaterThanOrEqual(inset);
 });
 
-test("a location draws its dot under the drains", async () => {
+test("a location draws its accuracy under the drains and its dot above them", async () => {
   const location = { position: { longitude, latitude: latitude + 0.0003 }, accuracyM: 40 };
   const { map } = await renderLayerMap({ phone: true, location });
   const source = map.getSource<GeoJSONSource>(MAP_SOURCE_IDS.location);
@@ -536,7 +536,13 @@ test("a location draws its dot under the drains", async () => {
     .getStyle()
     .layers.map((layer) => layer.id)
     .filter((id) => id.startsWith("padvinder-"));
-  expect(ours.indexOf(MAP_LAYER_IDS.locationDot)).toBeLessThan(
+  expect(ours.indexOf(MAP_LAYER_IDS.locationAccuracy)).toBeLessThan(
     ours.indexOf(MAP_LAYER_IDS.drainsCircle),
+  );
+  expect(ours.indexOf(MAP_LAYER_IDS.locationDot)).toBeGreaterThan(
+    ours.indexOf(MAP_LAYER_IDS.drainsLabel),
+  );
+  expect(ours.indexOf(MAP_LAYER_IDS.locationHalo)).toBeLessThan(
+    ours.indexOf(MAP_LAYER_IDS.locationDot),
   );
 });
