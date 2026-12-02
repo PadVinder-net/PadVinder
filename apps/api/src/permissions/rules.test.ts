@@ -606,13 +606,13 @@ describe("drain permissions", () => {
     expect(decide(both, { action: "drain.download", target: org })).toBe("confirm");
   });
 
-  test("an unconfirmed admin who is no member there must confirm to see the drains", () => {
-    expect(
-      decide(unconfirmed(actors.organizationAdmin), { action: "drain.view", target: org }),
-    ).toBe("confirm");
-    expect(decide(unconfirmed(actors.platformAdmin), { action: "drain.view", target: org })).toBe(
-      "confirm",
-    );
+  test("an unconfirmed admin sees the drains without a passkey, but must confirm to import or download", () => {
+    for (const a of [actors.organizationAdmin, actors.platformAdmin]) {
+      const u = unconfirmed(a);
+      expect(decide(u, { action: "drain.view", target: org })).toBe("allowed");
+      expect(decide(u, { action: "drain.import", target: org, apply: false })).toBe("confirm");
+      expect(decide(u, { action: "drain.download", target: org })).toBe("confirm");
+    }
   });
 
   test("the street network is for admins and coordinators of the organization", () => {
@@ -631,7 +631,9 @@ describe("drain permissions", () => {
     expect(requiredConfirmation({ action: "drain.import", target: org, apply: false })).toBe(
       "confirmed",
     );
-    expect(requiredConfirmation({ action: "drain.view", target: org })).toBe("confirmed");
+    expect(requiredConfirmation({ action: "drain.view", target: org })).toBe("none");
+    expect(requiredConfirmation({ action: "drain.download", target: org })).toBe("confirmed");
+    expect(requiredConfirmation({ action: "streetNetwork.view", target: org })).toBe("confirmed");
   });
 });
 
@@ -701,7 +703,7 @@ describe("transect permissions", () => {
     expect(decide(unconfirmed(actors.platformAdmin), create(groupA))).toBe("confirm");
     expect(
       decide(unconfirmed(actors.organizationAdmin), { action: "transect.view", target: org }),
-    ).toBe("confirm");
+    ).toBe("allowed");
   });
 
   test("a coordinator never needs a passkey for a transect", () => {
@@ -712,7 +714,7 @@ describe("transect permissions", () => {
   });
 
   test("requiredConfirmation", () => {
-    expect(requiredConfirmation({ action: "transect.view", target: org })).toBe("confirmed");
+    expect(requiredConfirmation({ action: "transect.view", target: org })).toBe("none");
     expect(requiredConfirmation({ action: "transect.create", target: groupA })).toBe("confirmed");
     expect(requiredConfirmation({ action: "transect.update", target: groupA })).toBe("confirmed");
   });

@@ -2380,6 +2380,174 @@
           "commit"
         ]
       },
+      "AppMapDrainTransectInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroupName": {
+            "type": "string"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "workingGroupName",
+          "shown"
+        ]
+      },
+      "AppMapDrainInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrainTransectInput"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "type",
+          "street",
+          "houseNumber",
+          "longitude",
+          "latitude",
+          "transects"
+        ]
+      },
+      "AppMapTransectInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKindInput"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineStringInput"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "workingGroup",
+          "drainCount",
+          "lengthM",
+          "line"
+        ]
+      },
+      "AppMapOrganizationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrainInput"
+            }
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapTransectInput"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "drains",
+          "transects"
+        ]
+      },
+      "AppMapInput": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapOrganizationInput"
+            }
+          }
+        },
+        "required": [
+          "organizations"
+        ]
+      },
       "AccountSummary": {
         "type": "object",
         "properties": {
@@ -4852,6 +5020,180 @@
           "commit"
         ],
         "additionalProperties": false
+      },
+      "AppMapDrainTransect": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroupName": {
+            "type": "string"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "workingGroupName",
+          "shown"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapDrain": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "municipalId": {
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          },
+          "street": {
+            "nullable": true,
+            "type": "string"
+          },
+          "houseNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrainTransect"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "municipalId",
+          "type",
+          "street",
+          "houseNumber",
+          "longitude",
+          "latitude",
+          "transects"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapTransect": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransectKind"
+          },
+          "color": {
+            "type": "string"
+          },
+          "workingGroup": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "drainCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lengthM": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineString"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "color",
+          "workingGroup",
+          "drainCount",
+          "lengthM",
+          "line"
+        ],
+        "additionalProperties": false
+      },
+      "AppMapOrganization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "drains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapDrain"
+            }
+          },
+          "transects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapTransect"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "drains",
+          "transects"
+        ],
+        "additionalProperties": false
+      },
+      "AppMap": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMapOrganization"
+            }
+          }
+        },
+        "required": [
+          "organizations"
+        ],
+        "additionalProperties": false
       }
     }
   },
@@ -7214,6 +7556,34 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map": {
+      "get": {
+        "operationId": "getAppMap",
+        "summary": "The drains and routes of the organizations the person belongs to, for the app's map",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppMap"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Default Response",
             "content": {
               "application/json": {

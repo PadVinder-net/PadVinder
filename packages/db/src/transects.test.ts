@@ -376,6 +376,7 @@ test("an update writes only what changed, with its audit details", async () => {
 test("moving to another group and switching off write updated and deactivated", async () => {
   const { transectId } = await create(org);
   const before = await current(transectId);
+  const events = await listen();
   await updateTransect(
     t!.db,
     { transectId, updatedAt: before.updatedAt, patch: { workingGroupId: org.zuid, active: false } },
@@ -403,6 +404,11 @@ test("moving to another group and switching off write updated and deactivated", 
   expect((await auditOf(transectId)).slice(3).map((e) => [e.action, e.details])).toEqual([
     ["transect.activated", { workingGroupId: org.zuid }],
   ]);
+  expect(await events.drain()).toEqual([
+    { type: "transects-changed", organizationId: org.organizationId },
+    { type: "transects-changed", organizationId: org.organizationId },
+  ]);
+  await events.close();
 });
 
 test("a stale updatedAt is transect_changed and changes nothing", async () => {

@@ -22,3 +22,4 @@ export * from "./species";
 export * from "./transects";
 export * from "./version";
 export * from "./working-groups";
+export * from "./app-map";
