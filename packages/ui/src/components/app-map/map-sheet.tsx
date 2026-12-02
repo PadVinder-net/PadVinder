@@ -34,11 +34,11 @@ export function MapSheet({ title, label, onClose, children, footer, onHeight }: 
       ref={root}
       role="region"
       aria-label={name}
-      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex max-h-[50dvh] flex-col rounded-t-2xl bg-white pb-4 text-foreground shadow-[0_-2px_12px_rgba(0,0,0,0.2)]"
+      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex max-h-[50dvh] flex-col rounded-t-2xl bg-white px-3 pb-4 text-foreground shadow-[0_-2px_12px_rgba(0,0,0,0.2)]"
     >
       <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-gray-300" />
-      <div className="flex shrink-0 items-start justify-between gap-2 pr-3 pl-4">
-        <h2 className="flex min-w-0 items-center gap-2 pt-2.5 text-xl leading-snug font-semibold">
+      <div className="flex shrink-0 items-start justify-between gap-2">
+        <h2 className="flex min-w-0 items-center gap-2 pt-2.5 pl-2.5 text-xl leading-snug font-semibold">
           {title}
         </h2>
         <button
@@ -61,8 +61,8 @@ export function MapSheet({ title, label, onClose, children, footer, onHeight }: 
           </svg>
         </button>
       </div>
-      <div className="min-h-0 overflow-y-auto px-4">{children}</div>
-      <div data-slot="sheet-footer" className="px-4 empty:hidden">
+      <div className="min-h-0 overflow-y-auto px-2.5">{children}</div>
+      <div data-slot="sheet-footer" className="px-2.5 empty:hidden">
         {footer}
       </div>
     </section>
