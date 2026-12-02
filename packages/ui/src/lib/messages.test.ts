@@ -16,6 +16,10 @@ import {
   personOutsideOrganizationMessage,
   speciesNameTakenMessage,
   workingGroupNameTakenMessage,
+  transectTooLongMessage,
+  transectTooManyBendsMessage,
+  transectTooManyDrainsMessage,
+  transectTooManyPointsMessage,
 } from "./messages";
 
 test("every login error has its own Dutch text", () => {
@@ -236,6 +240,23 @@ describe("drainFileIssueMessage", () => {
     expect(apiErrorMessage("invalid_drain_file")).toContain("niet geïmporteerd");
     expect(apiErrorMessage("coordinate_system_required")).toBe(
       "Kies het coördinatenstelsel van het bestand.",
+    );
+  });
+});
+
+describe("transect texts", () => {
+  test("API errors have their own text", () => {
+    expect(apiErrorMessage("transect_changed")).toMatch(/^Iemand anders heeft dit traject/);
+    expect(apiErrorMessage("drain_not_along_line")).toMatch(/^Er staat een put op het traject/);
+  });
+  test("limits come from the contract constants", () => {
+    expect(transectTooManyPointsMessage).toBe("Een traject kan niet meer dan 50 punten hebben.");
+    expect(transectTooLongMessage).toBe("Een traject kan niet langer zijn dan 5 km.");
+    expect(transectTooManyBendsMessage).toBe(
+      "De lijn heeft te veel bochten. Maak het traject korter.",
+    );
+    expect(transectTooManyDrainsMessage).toBe(
+      "Een traject kan niet meer dan 200 putten hebben. Haal er putten af of maak het traject korter.",
     );
   });
 });

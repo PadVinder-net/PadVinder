@@ -9,9 +9,17 @@ import {
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
+  previewLineLayers,
+  waypointLayers,
 } from "./layers";
 
-const all = () => [...transectLayers(), ...importLayers(), ...drainLayers()];
+const all = () => [
+  ...transectLayers(),
+  ...previewLineLayers(),
+  ...waypointLayers(),
+  ...importLayers(),
+  ...drainLayers(),
+];
 
 describe("layers", () => {
   test("every layer validates against the MapLibre style spec", () => {
@@ -33,21 +41,46 @@ describe("layers", () => {
     expect(validateStyleMin(style as never)).toEqual([]);
   });
 
+  test("the preview line is drawn at half opacity in its feature's color, with no hit layer", () => {
+    const [layer] = previewLineLayers();
+    expect(previewLineLayers()).toHaveLength(1);
+    expect(layer).toMatchObject({
+      id: MAP_LAYER_IDS.previewLine,
+      type: "line",
+      paint: { "line-color": ["get", "color"], "line-opacity": 0.5 },
+    });
+    expect(MAP_HIT_LAYER_IDS).not.toContain(MAP_LAYER_IDS.previewLine);
+  });
+
   test("layers come in the documented order, hit layers on top", () => {
     const ids: string[] = Object.values(MAP_LAYER_IDS);
     expect(ids.slice(-3)).toEqual([...MAP_HIT_LAYER_IDS]);
     expect(sortMapLayers(all()).map((l) => l.id)).toEqual(ids);
     expect(
-      sortMapLayers([...drainLayers(), ...importLayers(), ...transectLayers()]).map((l) => l.id),
+      sortMapLayers([
+        ...drainLayers(),
+        ...waypointLayers(),
+        ...importLayers(),
+        ...previewLineLayers(),
+        ...transectLayers(),
+      ]).map((l) => l.id),
     ).toEqual(ids);
-    for (const layers of [transectLayers(), drainLayers(), importLayers()]) {
+    for (const layers of [
+      transectLayers(),
+      previewLineLayers(),
+      waypointLayers(),
+      drainLayers(),
+      importLayers(),
+    ]) {
       const order = layers.map((l) => ids.indexOf(l.id));
       expect(order).toEqual([...order].sort((a, b) => a - b));
       expect(order).not.toContain(-1);
     }
-    expect(ids.slice(0, 9)).toEqual([
+    expect(ids.slice(0, 11)).toEqual([
       "padvinder-transects-casing",
       "padvinder-transects-line",
+      "padvinder-preview-line",
+      "padvinder-waypoints",
       "padvinder-import-moves-connector",
       "padvinder-import-moves-previous",
       "padvinder-drains-circle",

@@ -17,6 +17,8 @@ import { OrganizationsPage } from "./pages/organizations-page";
 import { PasskeysPage } from "./pages/passkeys-page";
 import { PlatformAdminsPage } from "./pages/platform-admins-page";
 import { ProfilePage } from "./pages/profile-page";
+import { TransectPage } from "./pages/transect-page";
+import { TransectsPage } from "./pages/transects-page";
 import { SpeciesPage } from "./pages/species-page";
 import { SystemPage } from "./pages/system-page";
 import { WorkingGroupPage } from "./pages/working-group-page";
@@ -95,6 +97,38 @@ const pages: RouteObject[] = [
       <RequireAdminRole>
         <DrainImportOverviewPage />
       </RequireAdminRole>
+    ),
+  },
+  {
+    path: "transects",
+    element: (
+      <RequireManagesSomething>
+        <TransectsPage />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "transects/new",
+    element: (
+      <RequireManagesSomething>
+        <TransectPage mode="new" />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "transects/:transectId",
+    element: (
+      <RequireManagesSomething>
+        <TransectPage mode="view" />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "transects/:transectId/edit",
+    element: (
+      <RequireManagesSomething>
+        <TransectPage mode="edit" />
+      </RequireManagesSomething>
     ),
   },
   { path: "organizations", element: <OrganizationsPage /> },

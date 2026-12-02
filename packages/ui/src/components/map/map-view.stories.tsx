@@ -88,8 +88,27 @@ export const HoveredTransect: Story = {
   args: { ...drainsArgs, hovered: { kind: "transect", id: "transect-station" } },
 };
 
+const editorWaypoints = [
+  { longitude: 5.17388, latitude: 52.03091 },
+  { longitude: 5.17527, latitude: 52.0316 },
+  { longitude: 5.17717, latitude: 52.03231 },
+];
+
 export const TransectEditor: Story = {
   args: {
+    waypoints: editorWaypoints,
+    onMapClick: (position, metersPerPixel) => console.log("map click", position, metersPerPixel),
+    onMapPointerMove: (position, metersPerPixel) =>
+      console.log("pointer", position, metersPerPixel),
+    // The leg the next click would add, from the last waypoint (made up).
+    previewLine: {
+      line: [
+        [5.17717, 52.03231],
+        [5.1779, 52.0327],
+        [5.1786, 52.0325],
+      ],
+      color: mapFixtureEditorTransects[0]!.color,
+    },
     view: fit(mapBounds({ drains: mapFixtureEditorDrains, transects: mapFixtureEditorTransects })),
     drains: mapFixtureEditorDrains,
     transects: mapFixtureEditorTransects,

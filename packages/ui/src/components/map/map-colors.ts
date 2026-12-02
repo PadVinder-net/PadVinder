@@ -6,6 +6,7 @@ export const MAP_COLORS = {
   farFromStreetRing: "#f97316",
   muted: "#9ca3af",
   accent: "#111827",
+  waypointFill: "#ffffff",
   casing: "#ffffff",
   label: "#ffffff",
   importNew: "#16a34a",

@@ -53,7 +53,9 @@ test.each([
   [{ change: "unchanged" }, "Ongewijzigd"],
   [{ change: "missing" }, "Niet meer in het bestand · blijft staan"],
 ])("importChangeText %j", (row, expected) =>
-  expect(importChangeText(row as unknown as DrainImportRow)).toBe(expected),
+  expect(importChangeText({ noLongerAlong: [], ...row } as unknown as DrainImportRow)).toBe(
+    expected,
+  ),
 );
 
 test.each([
@@ -64,3 +66,13 @@ test.each([
   [{ new: 0, changed: 3 }, "Er veranderen 3 putten."],
   [{ new: 0, changed: 0 }, "Er verandert niets aan de putten."],
 ])("importConfirmText %j", (counts, expected) => expect(importConfirmText(counts)).toBe(expected));
+
+test("a moved drain names each transect it left", () =>
+  expect(
+    importChangeText({
+      change: "changed",
+      typeChanged: false,
+      movedM: 4.2,
+      noLongerAlong: [{ transectId: "t", name: "Esdoornlaan" }],
+    } as unknown as DrainImportRow),
+  ).toBe("4 m verplaatst · ligt niet meer langs traject Esdoornlaan"));

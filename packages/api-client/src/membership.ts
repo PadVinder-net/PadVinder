@@ -322,3 +322,18 @@ export function otherWorkingGroups(
 export function hasAdminRole(me: MeResponse): boolean {
   return me.user.isPlatformAdmin || me.organizationAdminOf.length > 0;
 }
+
+/**
+ * Whether the user may make a transect in an organization: a platform admin, an admin of it, or a
+ * coordinator of one of its working groups. For showing buttons only; the API decides.
+ */
+export function mayCreateTransect(me: MeResponse, organizationId: string): boolean {
+  return (
+    me.user.isPlatformAdmin ||
+    me.organizationAdminOf.some((organization) => organization.id === organizationId) ||
+    me.memberships.some(
+      (membership) =>
+        membership.isCoordinator && membership.workingGroup.organization.id === organizationId,
+    )
+  );
+}

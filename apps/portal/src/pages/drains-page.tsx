@@ -7,6 +7,7 @@ import {
   useDrains,
   useMe,
   useOrganizations,
+  useTransectMap,
 } from "@padvinder/api-client";
 import type { DrainListFilter, MeResponse } from "@padvinder/contracts";
 import {
@@ -19,6 +20,7 @@ import {
   Label,
   MapSplitLayout,
   showToast,
+  transectLegendLabel,
 } from "@padvinder/ui";
 import {
   DrainPopup,
@@ -28,6 +30,7 @@ import {
   type MapInitialView,
   type MapLegendItem,
   type MapRef,
+  type MapTransect,
   type MapTarget,
 } from "@padvinder/ui/map";
 import { useEffect, useRef, useState } from "react";
@@ -46,13 +49,14 @@ const NETHERLANDS_VIEW: MapInitialView = { bounds: [3.2, 50.7, 7.3, 53.6] };
 /** The drain's own spot is shown at least this close. */
 const SELECTED_DRAIN_ZOOM = 17;
 
-const legend: MapLegendItem[] = [
+const legendTail: MapLegendItem[] = [
   { label: "niet in een traject", symbol: { kind: "drain", color: null } },
   { label: "ver van een straat", symbol: { kind: "drain", color: null, farFromStreet: true } },
 ];
 
 const filterItems: { value: DrainListFilter; label: string }[] = [
   { value: "all", label: "Alles" },
+  { value: "notInTransect", label: "Niet in een traject" },
   { value: "farFromStreet", label: "Ver van een straat" },
 ];
 
@@ -164,10 +168,12 @@ function Drains({
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const search = params.get("search") ?? "";
+  const filterParam = params.get("filter");
   const filter: DrainListFilter =
-    params.get("filter") === "farFromStreet" ? "farFromStreet" : "all";
+    filterParam === "farFromStreet" || filterParam === "notInTransect" ? filterParam : "all";
   const list = useDrains(organizationId, { search, filter });
   const map = useDrainMap(organizationId, { search, filter });
+  const transectMap = useTransectMap(organizationId, { status: "active" });
   const download = useDownloadDrains({
     onError: (error) => {
       // A missing confirmation opens the passkey modal and resends; no toast on top of it.
@@ -218,8 +224,21 @@ function Drains({
     color: point.transectColor,
     farFromStreet: point.farFromStreet,
   }));
+  const activeTransects = transectMap.data?.transects ?? [];
+  const mapTransects: MapTransect[] = activeTransects.map((transect) => ({
+    id: transect.id,
+    line: transect.line.coordinates,
+    color: transect.color,
+  }));
+  const legend: MapLegendItem[] = [
+    ...activeTransects.map((transect) => ({
+      label: transectLegendLabel(transect.name, transect.lengthM),
+      symbol: { kind: "line" as const, color: transect.color },
+    })),
+    ...legendTail,
+  ];
   const mapReady = map.data !== undefined;
-  const bounds = mapBounds({ drains: mapDrains });
+  const bounds = mapBounds({ drains: mapDrains, transects: mapTransects });
   const view: MapInitialView = bounds ? { bounds, padding: 48 } : NETHERLANDS_VIEW;
 
   const mapRef = useRef<MapRef>(null);
@@ -339,12 +358,14 @@ function Drains({
                   ariaLabel="Kaart van de putten"
                   view={view}
                   drains={mapDrains}
+                  transects={mapTransects}
                   legend={legend}
                   hovered={hovered}
                   selected={selected}
                   onHover={setHovered}
                   onSelect={(target) => {
                     if (target.kind === "drain") select(target.id);
+                    if (target.kind === "transect") void navigate(`/transects/${target.id}`);
                   }}
                 >
                   {drain && drain.id === drainId ? (

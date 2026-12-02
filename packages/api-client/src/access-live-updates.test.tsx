@@ -10,6 +10,8 @@ import {
   getDrainQueryKey,
   getOrganizationQueryKey,
   listDrainsQueryKey,
+  getStreetNetworkQueryKey,
+  listTransectsQueryKey,
   listManagedWorkingGroupsQueryKey,
   listOrganizationsQueryKey,
   listMembershipRequestsQueryKey,
@@ -162,6 +164,47 @@ test("a reopened stream refetches the drains", () => {
   const { queryClient } = setup();
   const key = listDrainsQueryKey({ path: { organizationId } });
   queryClient.setQueryData(key, { drains: [] });
+  latestSource().onopen?.();
+  expect(isInvalidated(queryClient, key)).toBe(true);
+});
+
+test("a transects-changed event refetches that organization's transects and drains only", () => {
+  const { queryClient } = setup();
+  const otherId = "0192f3c0-0000-7000-8000-0000000000bb";
+  const mine = listTransectsQueryKey({ path: { organizationId } });
+  const theirs = listTransectsQueryKey({ path: { organizationId: otherId } });
+  const drains = listDrainsQueryKey({ path: { organizationId } });
+  const theirDrains = listDrainsQueryKey({ path: { organizationId: otherId } });
+  for (const key of [mine, theirs, drains, theirDrains]) queryClient.setQueryData(key, {});
+  emit("transects-changed", { type: "transects-changed", organizationId });
+  expect(isInvalidated(queryClient, mine)).toBe(true);
+  expect(isInvalidated(queryClient, drains)).toBe(true);
+  expect(isInvalidated(queryClient, theirs)).toBe(false);
+  expect(isInvalidated(queryClient, theirDrains)).toBe(false);
+  expect(isInvalidated(queryClient, getMeQueryKey())).toBe(false);
+});
+
+test("a drains-changed event refetches the transects and the street network of that organization", () => {
+  const { queryClient } = setup();
+  const otherId = "0192f3c0-0000-7000-8000-0000000000bb";
+  const transects = listTransectsQueryKey({ path: { organizationId } });
+  const theirTransects = listTransectsQueryKey({ path: { organizationId: otherId } });
+  const streets = getStreetNetworkQueryKey({ query: { organizationId } });
+  const theirStreets = getStreetNetworkQueryKey({ query: { organizationId: otherId } });
+  for (const key of [transects, theirTransects, streets, theirStreets]) {
+    queryClient.setQueryData(key, {});
+  }
+  emit("drains-changed", { type: "drains-changed", organizationId });
+  expect(isInvalidated(queryClient, transects)).toBe(true);
+  expect(isInvalidated(queryClient, streets)).toBe(true);
+  expect(isInvalidated(queryClient, theirTransects)).toBe(false);
+  expect(isInvalidated(queryClient, theirStreets)).toBe(false);
+});
+
+test("a reopened stream refetches the transects", () => {
+  const { queryClient } = setup();
+  const key = listTransectsQueryKey({ path: { organizationId } });
+  queryClient.setQueryData(key, {});
   latestSource().onopen?.();
   expect(isInvalidated(queryClient, key)).toBe(true);
 });

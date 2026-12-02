@@ -694,6 +694,15 @@ importers:
       tailwind-merge:
         specifier: ^3.7.1
         version: 3.7.1
+      terra-draw:
+        specifier: 1.40.0
+        version: 1.40.0
+      terra-draw-route-snap-mode:
+        specifier: 0.4.1
+        version: 0.4.1(terra-draw@1.40.0)
+      terra-route:
+        specifier: 0.0.19
+        version: 0.0.19
     devDependencies:
       '@maplibre/maplibre-gl-style-spec':
         specifier: 26.11.0
@@ -6514,6 +6523,17 @@ packages:
   tempy@0.6.0:
     resolution: {integrity: sha512-G13vtMYPT/J8A4X2SjdtBTphZlrp1gKv6hZiOjw14RCWg6GbHuQBGtjlx75xLbYV/wEc0D7G5K4rxKP/cXk8Bw==}
     engines: {node: '>=10'}
+
+  terra-draw-route-snap-mode@0.4.1:
+    resolution: {integrity: sha512-xkSy+1eKfuemnKK94l+JQVwJATjT7/+WdUH8ovQj5gvReuJD+TtfcJwPVXJCT/iCHa4vR6AXl+9TrP7x2H8aZg==}
+    peerDependencies:
+      terra-draw: ^1.22.0
+
+  terra-draw@1.40.0:
+    resolution: {integrity: sha512-HMq/Eo0pU5nAm+KqKYYCoTChenh5PWXOFguIwIM1+w6jy7+smBElC3a7NRRqLGBb9oq/zOVZYypFUMui+JeqIA==}
+
+  terra-route@0.0.19:
+    resolution: {integrity: sha512-xB4W4KonTE6uEY+8MPWqkorpi4KvncpiwUpn1JcmpPrXS/U9EnJAytxLiuQ0pUOCotPsALXT68S472RVZ6Yjkw==}
 
   terser@5.51.3:
     resolution: {integrity: sha512-j5jPZZ6Sz0Eg2unusKhdRzUhUlHXJ3Bw2AkIXyJ6AqajWwihUlZOdJS+KSnZzmtVk6mFGdm3hHg0+M2sgyEz5Q==}
@@ -12487,6 +12507,14 @@ snapshots:
       temp-dir: 2.0.0
       type-fest: 0.16.0
       unique-string: 2.0.0
+
+  terra-draw-route-snap-mode@0.4.1(terra-draw@1.40.0):
+    dependencies:
+      terra-draw: 1.40.0
+
+  terra-draw@1.40.0: {}
+
+  terra-route@0.0.19: {}
 
   terser@5.51.3:
     dependencies:

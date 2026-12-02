@@ -1,9 +1,12 @@
-import type {
-  AccountDeletionBlocker,
-  AddMemberOutcome,
-  DrainFileIssueCode,
-  LoginError,
-  PasskeyError,
+import {
+  MAX_TRANSECT_DRAINS,
+  MAX_TRANSECT_LENGTH_M,
+  MAX_TRANSECT_WAYPOINTS,
+  type AccountDeletionBlocker,
+  type AddMemberOutcome,
+  type DrainFileIssueCode,
+  type LoginError,
+  type PasskeyError,
 } from "@padvinder/contracts";
 
 // Dutch texts that more than one screen shows. Written once, here.
@@ -78,6 +81,10 @@ const apiErrorMessages: Record<string, string> = {
   import_closed: "Deze import is al afgerond.",
   invalid_drain_file: "Dit bestand is niet geïmporteerd. Pas het aan en probeer het opnieuw.",
   coordinate_system_required: "Kies het coördinatenstelsel van het bestand.",
+  transect_changed:
+    "Iemand anders heeft dit traject intussen gewijzigd. Laad het opnieuw en maak je wijziging nog een keer.",
+  drain_not_along_line:
+    "Er staat een put op het traject die niet langs de lijn ligt. Haal hem eraf of trek de lijn erlangs.",
 };
 
 /**
@@ -205,3 +212,14 @@ export function drainFileIssueMessage(issue: { path: string; code?: string }): s
   }
   return texts?.file ?? "Dit bestand klopt niet.";
 }
+
+export const transectNameTakenMessage = "Er is al een traject met deze naam in deze werkgroep.";
+export const transectNameMissingMessage = "Geef het traject een naam.";
+export const transectTooFewPointsMessage = "Zet minstens twee punten op de kaart.";
+export const transectDrainsNotAlongMessage =
+  "Haal de putten die niet meer langs het traject liggen eraf, of trek de lijn erlangs.";
+export const transectTooManyPointsMessage = `Een traject kan niet meer dan ${MAX_TRANSECT_WAYPOINTS} punten hebben.`;
+export const transectTooLongMessage = `Een traject kan niet langer zijn dan ${MAX_TRANSECT_LENGTH_M / 1000} km.`;
+export const transectTooManyBendsMessage =
+  "De lijn heeft te veel bochten. Maak het traject korter.";
+export const transectTooManyDrainsMessage = `Een traject kan niet meer dan ${MAX_TRANSECT_DRAINS} putten hebben. Haal er putten af of maak het traject korter.`;

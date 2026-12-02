@@ -32,9 +32,13 @@ export function importChangeText(row: DrainImportRow): string {
       if (row.movedM !== null) {
         parts.push(`${formatLength(Math.max(1, Math.round(row.movedM)))} verplaatst`);
       }
-      return parts.join(" · ");
+      return withNoLongerAlong(parts, row).join(" · ");
     }
   }
+}
+
+function withNoLongerAlong(parts: string[], row: DrainImportRow): string[] {
+  return [...parts, ...row.noLongerAlong.map((t) => `ligt niet meer langs traject ${t.name}`)];
 }
 
 /** The sentence of the import dialog, before "Dit kun je niet ongedaan maken." */

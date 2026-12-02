@@ -18,6 +18,7 @@ export type {
   MapInitialView,
   MapLegendItem,
   MapPosition,
+  MapPreviewLine,
   MapSymbol,
   MapTarget,
   MapTransect,
@@ -35,11 +36,15 @@ export {
   importMoveFeatures,
   mapBounds,
   transectFeatures,
+  previewLineFeatures,
+  waypointFeatures,
 } from "./components/map/features";
 export type {
   DrainFeatureProperties,
   ImportMoveFeatureProperties,
   TransectFeatureProperties,
+  PreviewLineFeatureProperties,
+  WaypointFeatureProperties,
 } from "./components/map/features";
 export { MAP_IMAGE_COLORS, MAP_IMAGE_IDS, dashedRingImage } from "./components/map/dashed-ring";
 export type { DashedRingOptions } from "./components/map/dashed-ring";
@@ -53,6 +58,8 @@ export {
   sortMapLayers,
   targetFromFeatures,
   transectLayers,
+  previewLineLayers,
+  waypointLayers,
 } from "./components/map/layers";
 export {
   mapFixtureDrains,
@@ -65,3 +72,25 @@ export {
 } from "./components/map/fixtures";
 export { DrainPopup } from "./components/drains/drain-popup";
 export type { DrainPopupProps } from "./components/drains/drain-popup";
+export { useRouteEditor } from "./components/route-editor/use-route-editor";
+export type { RouteEditor, RouteEditorInput } from "./components/route-editor/use-route-editor";
+export {
+  ROUTE_EDITOR_SETTINGS,
+  createRouteFinder,
+  densifyNetwork,
+  snapMetersAt,
+} from "./components/route-editor/route-network";
+export {
+  EMPTY_ROUTE,
+  addPoint,
+  fromSaved,
+  fromWaypoints,
+  lineOf,
+  undo,
+} from "./components/route-editor/route-state";
+export type {
+  AddPointResult,
+  RouteFinder,
+  RouteLimit,
+  RouteState,
+} from "./components/route-editor/route-state";

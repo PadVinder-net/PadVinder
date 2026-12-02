@@ -75,7 +75,10 @@ export function OrganizationChooser({
  * whose page sets it from the drain). `choose` goes to the list of that organization, without a
  * search, a filter or a selected drain.
  */
-export function useChosenOrganization(organizations: readonly DrainOrganization[]) {
+export function useChosenOrganization(
+  organizations: readonly DrainOrganization[],
+  listPath = "/drains",
+) {
   const [params, setParams] = useSearchParams();
   const { drainId } = useParams();
   const navigate = useNavigate();
@@ -97,6 +100,6 @@ export function useChosenOrganization(organizations: readonly DrainOrganization[
   }, [drainId, valid, first, setParams]);
 
   const choose = (id: string) =>
-    void navigate({ pathname: "/drains", search: `?${new URLSearchParams({ organization: id })}` });
+    void navigate({ pathname: listPath, search: `?${new URLSearchParams({ organization: id })}` });
   return { organizationId, choose };
 }
