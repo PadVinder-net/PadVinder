@@ -1,8 +1,8 @@
-import type { AppMap, AppMapDrain, AppMapTransect } from "@padvinder/contracts";
-import { sql } from "drizzle-orm";
+import type { AppMap, AppMapDrainTransect, AppMapTransect } from "@padvinder/contracts";
+import { and, eq, inArray, or, sql, type AnyColumn } from "drizzle-orm";
 import type { Access } from "./access";
 import type { Db } from "./client";
-import { parseEwkbLineString } from "./schema/geometry";
+import { drains, organizations, transectDrains, transects, workingGroups } from "./schema";
 
 export type AppMapAccess = Pick<Access, "memberships" | "adminOfOrganizationIds">;
 
@@ -16,36 +16,7 @@ export function appMapOrganizationIds(access: AppMapAccess): string[] {
   ];
 }
 
-const uuidArray = (ids: readonly string[]) =>
-  sql`array[${sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  )}]::uuid[]`;
-
-type OrganizationRow = { id: string; name: string };
-type DrainRow = {
-  organization_id: string;
-  id: string;
-  municipal_id: string;
-  type: string | null;
-  street: string | null;
-  house_number: string | null;
-  longitude: number;
-  latitude: number;
-  transects: AppMapDrain["transects"];
-};
-type TransectRow = {
-  organization_id: string;
-  id: string;
-  name: string;
-  kind: AppMapTransect["kind"];
-  color: string;
-  working_group_id: string;
-  working_group_name: string;
-  drain_count: number;
-  length_m: number;
-  line: string;
-};
+const dutch = (column: AnyColumn) => sql`${column} collate "nl-NL-x-icu"`;
 
 /**
  * What the app's map shows: per organization the person belongs to, every drain and the active
@@ -59,89 +30,120 @@ export async function getAppMap(
 ): Promise<AppMap> {
   const { access, organizationIds } = input;
   if (organizationIds.length === 0) return { organizations: [] };
-  const ids = uuidArray(organizationIds);
-  const adminIds = uuidArray(access.adminOfOrganizationIds);
-  const groupIds = uuidArray(access.memberships.map((m) => m.workingGroupId));
-  const shown = (organizationId: string, workingGroupId: string) =>
-    sql`(${sql.raw(organizationId)} = any(${adminIds}) or ${sql.raw(workingGroupId)} = any(${groupIds}))`;
+  const ids = [...organizationIds];
+  // One rule for "shown", used for a drain's routes and for the routes with their lines.
+  const shown = or(
+    inArray(transects.organizationId, access.adminOfOrganizationIds),
+    inArray(
+      transects.workingGroupId,
+      access.memberships.map((m) => m.workingGroupId),
+    ),
+  )!;
+  const visibleTransect = and(transects.active, workingGroups.active);
 
   // One snapshot: a transect saved between the reads must not leave a shown route out of `transects`.
-  const [organizationRows, drainRows, transectRows] = await db.transaction(
+  const [organizationRows, drainRows, drainTransectRows, transectRows] = await db.transaction(
     async (tx) =>
       [
-        await tx.execute<OrganizationRow>(sql`
-      select id, name from organizations where id = any(${ids})
-      order by name collate "nl-NL-x-icu", id`),
-        await tx.execute<DrainRow>(sql`
-      select d.organization_id, d.id, d.municipal_id, d.type, d.street, d.house_number,
-        st_x(d.location) as longitude, st_y(d.location) as latitude,
-        (
-          select coalesce(
-            jsonb_agg(
-              jsonb_build_object(
-                'id', t.id, 'name', t.name, 'color', t.color,
-                'workingGroupName', wg.name,
-                'shown', ${shown("t.organization_id", "t.working_group_id")}
-              )
-              order by t.name collate "nl-NL-x-icu", t.id
+        await tx
+          .select({ id: organizations.id, name: organizations.name })
+          .from(organizations)
+          .where(inArray(organizations.id, ids))
+          .orderBy(dutch(organizations.name), organizations.id),
+        await tx
+          .select({
+            organizationId: drains.organizationId,
+            id: drains.id,
+            municipalId: drains.municipalId,
+            type: drains.type,
+            street: drains.street,
+            houseNumber: drains.houseNumber,
+            location: drains.location,
+          })
+          .from(drains)
+          .where(inArray(drains.organizationId, ids))
+          .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id),
+        await tx
+          .select({
+            drainId: transectDrains.drainId,
+            id: transects.id,
+            name: transects.name,
+            color: transects.color,
+            workingGroupName: workingGroups.name,
+            shown: sql<boolean>`${shown}`,
+          })
+          .from(transectDrains)
+          .innerJoin(transects, eq(transects.id, transectDrains.transectId))
+          .innerJoin(workingGroups, eq(workingGroups.id, transects.workingGroupId))
+          .innerJoin(
+            drains,
+            and(
+              eq(drains.id, transectDrains.drainId),
+              eq(drains.organizationId, transects.organizationId),
             ),
-            '[]'::jsonb
           )
-          from transect_drains td
-          join transects t on t.id = td.transect_id
-          join working_groups wg on wg.id = t.working_group_id
-          where td.drain_id = d.id and t.organization_id = d.organization_id
-            and t.active and wg.active
-        ) as transects
-      from drains d
-      where d.organization_id = any(${ids})
-      order by d.municipal_id collate natural_order, d.id`),
-        await tx.execute<TransectRow>(sql`
-      select t.organization_id, t.id, t.name, t.kind, t.color, t.working_group_id,
-        wg.name as working_group_name,
-        (select count(*)::int from transect_drains td where td.transect_id = t.id) as drain_count,
-        t.length_m, t.line
-      from transects t
-      join working_groups wg on wg.id = t.working_group_id
-      where t.organization_id = any(${ids}) and t.active and wg.active
-        and ${shown("t.organization_id", "t.working_group_id")}
-      order by t.name collate "nl-NL-x-icu", t.id`),
+          .where(and(inArray(transects.organizationId, ids), visibleTransect))
+          .orderBy(dutch(transects.name), transects.id),
+        await tx
+          .select({
+            organizationId: transects.organizationId,
+            id: transects.id,
+            name: transects.name,
+            kind: transects.kind,
+            color: transects.color,
+            workingGroupId: transects.workingGroupId,
+            workingGroupName: workingGroups.name,
+            lengthM: transects.lengthM,
+            line: transects.line,
+          })
+          .from(transects)
+          .innerJoin(workingGroups, eq(workingGroups.id, transects.workingGroupId))
+          .where(and(inArray(transects.organizationId, ids), visibleTransect, shown))
+          .orderBy(dutch(transects.name), transects.id),
       ] as const,
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
 
+  // Rows come ordered by route name, so each drain's list keeps that order.
+  const transectsOfDrain = new Map<string, AppMapDrainTransect[]>();
+  const drainCounts = new Map<string, number>();
+  for (const { drainId, ...transect } of drainTransectRows) {
+    const list = transectsOfDrain.get(drainId) ?? [];
+    list.push(transect);
+    transectsOfDrain.set(drainId, list);
+    drainCounts.set(transect.id, (drainCounts.get(transect.id) ?? 0) + 1);
+  }
+
   return {
-    organizations: organizationRows.rows.map((organization) => ({
+    organizations: organizationRows.map((organization) => ({
       id: organization.id,
       name: organization.name,
-      drains: drainRows.rows
-        .filter((d) => d.organization_id === organization.id)
+      drains: drainRows
+        .filter((d) => d.organizationId === organization.id)
         .map((d) => ({
           id: d.id,
-          municipalId: d.municipal_id,
+          municipalId: d.municipalId,
           type: d.type,
           street: d.street,
-          houseNumber: d.house_number,
-          longitude: d.longitude,
-          latitude: d.latitude,
-          transects: d.transects,
+          houseNumber: d.houseNumber,
+          longitude: d.location.x,
+          latitude: d.location.y,
+          transects: transectsOfDrain.get(d.id) ?? [],
         })),
-      transects: transectRows.rows
-        .filter((t) => t.organization_id === organization.id)
+      transects: transectRows
+        .filter((t) => t.organizationId === organization.id)
         .map((t) => ({
           id: t.id,
           name: t.name,
-          kind: t.kind,
+          kind: t.kind as AppMapTransect["kind"],
           color: t.color,
-          workingGroup: { id: t.working_group_id, name: t.working_group_name },
-          drainCount: t.drain_count,
-          lengthM: t.length_m,
+          workingGroup: { id: t.workingGroupId, name: t.workingGroupName },
+          drainCount: drainCounts.get(t.id) ?? 0,
+          lengthM: t.lengthM,
           line: {
             type: "LineString" as const,
-            // The contract's line type is [number, number][], the parser's is GeoJSON's Position[].
-            coordinates: parseEwkbLineString(t.line).coordinates.map(
-              ([x, y]) => [x!, y!] as [number, number],
-            ),
+            // The contract's line type is [number, number][], the column's is GeoJSON's Position[].
+            coordinates: t.line.coordinates.map(([x, y]) => [x!, y!] as [number, number]),
           },
         })),
     })),
