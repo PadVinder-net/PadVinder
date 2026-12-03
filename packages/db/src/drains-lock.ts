@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { count, eq, max } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
+import { drains, organizations, transectDrains, transects } from "./schema";
+import { advisoryXactLock, utcMicrosText } from "./sql";
 
 /** First key of the advisory lock that serializes changes to one organization's drains. */
 export const DRAINS_LOCK_NAMESPACE = 7_301_200;
@@ -9,9 +11,7 @@ export async function lockOrganizationDrains(
   tx: DbTransaction,
   organizationId: string,
 ): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(${DRAINS_LOCK_NAMESPACE}, hashtext(${organizationId}))`,
-  );
+  await advisoryXactLock(tx, DRAINS_LOCK_NAMESPACE, organizationId);
 }
 
 /**
@@ -25,28 +25,41 @@ export async function lockOrganizationDrains(
  * such an import counts as outdated and is made again.
  */
 export async function drainsStamp(tx: Db | DbTransaction, organizationId: string): Promise<string> {
-  const result = await tx.execute<{ stamp: string }>(sql`
-    select
-      (select count(*)::text || ':' || coalesce(
-        to_char(max(updated_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US'), '')
-       from drains where organization_id = ${organizationId})
-      || '|' ||
-      (select (select count(*) from transect_drains td
-                 join transects t on t.id = td.transect_id
-                where t.organization_id = ${organizationId})::text
-         || ':' || coalesce(
-           to_char(max(updated_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US'), '')
-       from transects where organization_id = ${organizationId}) as stamp
-  `);
-  return result.rows[0]!.stamp;
+  // One statement, so all three parts come from the same snapshot.
+  const d = tx
+    .select({ count: count().as("count"), at: utcMicrosText(max(drains.updatedAt)).as("at") })
+    .from(drains)
+    .where(eq(drains.organizationId, organizationId))
+    .as("d");
+  const td = tx
+    .select({ count: count().as("count") })
+    .from(transectDrains)
+    .innerJoin(transects, eq(transects.id, transectDrains.transectId))
+    .where(eq(transects.organizationId, organizationId))
+    .as("td");
+  const t = tx
+    .select({ at: utcMicrosText(max(transects.updatedAt)).as("at") })
+    .from(transects)
+    .where(eq(transects.organizationId, organizationId))
+    .as("t");
+  const [row] = await tx
+    .select({ drains: d.count, drainsAt: d.at, transectDrains: td.count, transectsAt: t.at })
+    .from(d)
+    .crossJoin(td)
+    .crossJoin(t);
+  // `utcMicrosText` ends in "Z"; a stamp's moments never had it, so stored stamps still match.
+  const moment = (at: string | null) => (at === null ? "" : at.replace(/Z$/, ""));
+  return `${row!.drains}:${moment(row!.drainsAt)}|${row!.transectDrains}:${moment(row!.transectsAt)}`;
 }
 
 export async function organizationExists(
   db: Db | DbTransaction,
   organizationId: string,
 ): Promise<boolean> {
-  const result = await db.execute<{ found: boolean }>(
-    sql`select exists (select 1 from organizations where id = ${organizationId}) as found`,
-  );
-  return result.rows[0]!.found;
+  const found = await db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  return found.length > 0;
 }

@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import type { Db } from "../client";
 import { streetNetworkCells } from "../schema";
 
@@ -83,9 +83,10 @@ export async function missingStreetCells(
     .select({ cellX: streetNetworkCells.cellX, cellY: streetNetworkCells.cellY })
     .from(streetNetworkCells)
     .where(
-      inArray(
-        sql`(${streetNetworkCells.cellX}, ${streetNetworkCells.cellY})`,
-        cells.map((cell) => sql`(${cell.cellX}, ${cell.cellY})`),
+      or(
+        ...cells.map((cell) =>
+          and(eq(streetNetworkCells.cellX, cell.cellX), eq(streetNetworkCells.cellY, cell.cellY)),
+        ),
       ),
     );
   const have = new Set(loaded.map((cell) => `${cell.cellX},${cell.cellY}`));

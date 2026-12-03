@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
 import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { uuidv7 } from "../sql";
 import { users } from "./auth";
 import { organizations } from "./organizations";
 
@@ -10,9 +10,7 @@ export const auditActorKind = pgEnum("audit_actor_kind", ["user", "system"]);
 export const auditLogEntries = pgTable(
   "audit_log_entries",
   {
-    id: uuid("id")
-      .default(sql`uuidv7()`)
-      .primaryKey(),
+    id: uuid("id").default(uuidv7()).primaryKey(),
     occurredAt: timestamp("occurred_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),

@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
 import { customType } from "drizzle-orm/pg-core";
 import type { LineString, MultiPoint } from "geojson";
+import { geomFromGeoJson } from "../sql";
 
 const EWKB_SRID_FLAG = 0x20000000;
 const EWKB_Z_FLAG = 0x80000000;
@@ -82,8 +82,7 @@ export function parseEwkbMultiPoint(hex: string): MultiPoint {
 export const geoJsonLineString = (name: string) =>
   customType<{ data: LineString; driverData: string }>({
     dataType: () => "geometry(LineString, 4326)",
-    toDriver: (value) =>
-      sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(value)}), 4326)` as unknown as string,
+    toDriver: (value) => geomFromGeoJson(value) as unknown as string,
     fromDriver: (hex) => parseEwkbLineString(hex),
   })(name);
 
@@ -91,7 +90,6 @@ export const geoJsonLineString = (name: string) =>
 export const geoJsonMultiPoint = (name: string) =>
   customType<{ data: MultiPoint; driverData: string }>({
     dataType: () => "geometry(MultiPoint, 4326)",
-    toDriver: (value) =>
-      sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(value)}), 4326)` as unknown as string,
+    toDriver: (value) => geomFromGeoJson(value) as unknown as string,
     fromDriver: (hex) => parseEwkbMultiPoint(hex),
   })(name);

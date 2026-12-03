@@ -6,12 +6,12 @@ import {
   getDrainImportErrorLog,
   parseOverpassResponse,
   retryDrainImport,
+  streetNetworkCells,
   type MailJob,
 } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { collectLines } from "@padvinder/logging";
 import { createTestLogger } from "@padvinder/logging/testing";
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import {
   DRAIN_IMPORT_DEAD_QUEUE,
@@ -129,7 +129,7 @@ test("a second import in the same area fetches nothing", async () => {
 test("when Overpass stays unavailable the import fails and the failed mail is queued", async () => {
   const id = await upload();
   // Another area than the earlier tests, so something is missing.
-  await t!.db.execute(sql`delete from street_network_cells`);
+  await t!.db.delete(streetNetworkCells);
   const overpass = {
     fetchBox: vi.fn<OverpassClient["fetchBox"]>(async () => {
       throw new OverpassUnavailableError();
@@ -172,7 +172,7 @@ const crashing = () => ({
 
 test("the last failed try fails the import and queues the failed mail; an earlier one does not", async () => {
   const id = await upload();
-  await t!.db.execute(sql`delete from street_network_cells`);
+  await t!.db.delete(streetNetworkCells);
   await expect(handleDrainImportJob(deps(crashing()), job(id, 1))).rejects.toThrow("boom");
   expect((await getDrainImport(t!.db, id))?.status).toBe("preparing");
   expect(jobs).toEqual([]);
@@ -247,7 +247,7 @@ const parseLog = (log: string | null | undefined) =>
 
 test("when Overpass stays unavailable the error log holds one line per attempt, and no coordinate", async () => {
   const id = await upload();
-  await t!.db.execute(sql`delete from street_network_cells`);
+  await t!.db.delete(streetNetworkCells);
   const overpass = createOverpassClient({
     endpoints: ["https://one.overpass.test/api", "https://two.overpass.test/api"],
     fetch: (async () => new Response("busy", { status: 503 })) as unknown as typeof fetch,
@@ -280,7 +280,7 @@ test("a successful import has no error log; a retry clears the log of a failed o
   expect(await getDrainImportErrorLog(t!.db, ok)).toBeNull();
 
   const failed = await upload();
-  await t!.db.execute(sql`delete from street_network_cells`);
+  await t!.db.delete(streetNetworkCells);
   const unavailable = {
     fetchBox: vi.fn<OverpassClient["fetchBox"]>(async () => {
       throw new OverpassUnavailableError();
@@ -298,7 +298,7 @@ test("a successful import has no error log; a retry clears the log of a failed o
 
 test("the last failed try stores its lines, ending with the error", async () => {
   const id = await upload();
-  await t!.db.execute(sql`delete from street_network_cells`);
+  await t!.db.delete(streetNetworkCells);
   await expect(handleDrainImportJob(deps(crashing()), job(id, 2))).rejects.toThrow("boom");
   const lines = parseLog(await getDrainImportErrorLog(t!.db, id));
   expect(lines.at(-1)).toMatchObject({

@@ -6,12 +6,13 @@ import {
   type RunningRoundResponse,
   type TransectKind,
 } from "@padvinder/contracts";
-import { and, asc, eq, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, notInArray } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { selectDrainChecks, toDrainCheck } from "./drain-checks";
 import { notifyRoundsChanged } from "./notifications";
 import { drainChecks, drains, rounds, transectDrains, transects } from "./schema";
 import { isUniqueViolation } from "./unique-violation";
+import { advisoryXactLock, naturalOrder } from "./sql";
 
 // The first key of the two-key advisory lock: a fixed number for "rounds of one user". Login
 // codes use 7_310_001, membership requests 7_310_002, safety clearances 7_310_004.
@@ -100,7 +101,7 @@ export async function getRoundTarget(
  * drain checks (`recordDrainCheck`), so a start and a check of the same person never interleave.
  */
 export async function lockRoundsOfUser(tx: DbTransaction, userId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_CLASS}, hashtext(${userId}))`);
+  await advisoryXactLock(tx, LOCK_CLASS, userId);
 }
 
 /**
@@ -309,7 +310,7 @@ export async function getRoundDetail(
     .from(drains)
     .where(and(inArray(drains.id, checkedInRound), notInArray(drains.id, onTransect)))
     // A collation has no Drizzle operator.
-    .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
+    .orderBy(naturalOrder(drains.municipalId), drains.id);
   const checks = await selectDrainChecks(db, eq(drainChecks.roundId, roundId));
 
   return {

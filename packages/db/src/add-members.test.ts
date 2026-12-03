@@ -1,5 +1,5 @@
 import type { LiveEvent } from "@padvinder/contracts";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import pg from "pg";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
@@ -12,7 +12,13 @@ import { createOrganization, createWorkingGroup, lockWorkingGroup } from "./admi
 import { mailJobSchema, type MailJob, type QueueMail } from "./mail-jobs";
 import { createMembershipRequest } from "./membership-requests";
 import { liveEventsChannel, notify } from "./notifications";
-import { auditLogEntries, membershipRequests, users, workingGroupMemberships } from "./schema";
+import {
+  auditLogEntries,
+  membershipRequests,
+  users,
+  workingGroupMemberships,
+  workingGroups,
+} from "./schema";
 import { createTestDatabase, holdLock, waitUntilBlocked, type TestDatabase } from "./testing";
 
 const system = { kind: "system" } as const;
@@ -428,7 +434,10 @@ test("the same call twice: added, then already_member, and one mail in total", a
 
 test("adding to a working group that is switched off works", async () => {
   const { workingGroupId, addedBy } = await setup();
-  await db().execute(sql`update working_groups set active = false where id = ${workingGroupId}`);
+  await db()
+    .update(workingGroups)
+    .set({ active: false })
+    .where(eq(workingGroups.id, workingGroupId));
   const result = await addMemberByEmail(db(), {
     workingGroupId,
     email: "uit@example.test",

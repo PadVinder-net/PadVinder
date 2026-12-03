@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -9,6 +8,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { uuidv7 } from "../sql";
 
 // The tables of Better Auth 1.7.27 (user, session, account, verification, rate limit), with
 // plural snake_case names and `timestamptz`. Better Auth is configured with
@@ -18,10 +18,7 @@ import {
 // Better Auth checks this schema against its own when it is first used.
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
-const id = () =>
-  uuid("id")
-    .default(sql`uuidv7()`)
-    .primaryKey();
+const id = () => uuid("id").default(uuidv7()).primaryKey();
 
 export const users = pgTable("users", {
   id: id(),

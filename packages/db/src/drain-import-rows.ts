@@ -5,10 +5,11 @@ import {
   type DrainImportRow,
   type DrainImportRowFilter,
 } from "@padvinder/contracts";
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import type { Db } from "./client";
 import { encodeOrderCursor, requireOrderCursor } from "./order-cursor";
 import { drainImportRows } from "./schema";
+import { cast, naturalOrder, rowAfter } from "./sql";
 
 function rowFilter(drainImportId: string, filter: DrainImportRowFilter): SQL {
   const conditions: SQL[] = [eq(drainImportRows.drainImportId, drainImportId)];
@@ -33,7 +34,10 @@ export async function listDrainImportRows(
   const page = after
     ? and(
         where,
-        sql`row(${drainImportRows.municipalId} collate natural_order, ${drainImportRows.id}) > row(${after.municipalId} collate natural_order, ${after.id}::uuid)`,
+        rowAfter(
+          [naturalOrder(drainImportRows.municipalId), drainImportRows.id],
+          [naturalOrder(cast(after.municipalId, "text")), cast(after.id, "uuid")],
+        ),
       )
     : where;
   const found = await db
@@ -52,7 +56,7 @@ export async function listDrainImportRows(
     })
     .from(drainImportRows)
     .where(page)
-    .orderBy(sql`${drainImportRows.municipalId} collate natural_order`, drainImportRows.id)
+    .orderBy(naturalOrder(drainImportRows.municipalId), drainImportRows.id)
     .limit(pageSize + 1);
   const shown = found.slice(0, pageSize);
   const last = shown.at(-1);
@@ -78,7 +82,7 @@ export async function listDrainImportMap(
     })
     .from(drainImportRows)
     .where(rowFilter(input.drainImportId, input.filter))
-    .orderBy(sql`${drainImportRows.municipalId} collate natural_order`, drainImportRows.id);
+    .orderBy(naturalOrder(drainImportRows.municipalId), drainImportRows.id);
   return found.map((r) => ({
     id: r.id,
     municipalId: r.municipalId,

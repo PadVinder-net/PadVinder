@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import {
   boolean,
   check,
@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { dutchOrder, lower, uuidv7 } from "../sql";
 import { drains } from "./drains";
 import { geoJsonLineString, geoJsonMultiPoint } from "./geometry";
 import { organizations, workingGroups } from "./organizations";
@@ -29,9 +30,7 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode
 export const transects = pgTable(
   "transects",
   {
-    id: uuid("id")
-      .default(sql`uuidv7()`)
-      .primaryKey(),
+    id: uuid("id").default(uuidv7()).primaryKey(),
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id),
@@ -50,11 +49,11 @@ export const transects = pgTable(
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
   },
   (table) => [
-    check("transects_kind_check", sql`${table.kind} in ('drain', 'regular')`),
-    uniqueIndex("transects_name_key").on(table.workingGroupId, sql`lower(${table.name})`),
+    check("transects_kind_check", inArray(table.kind, ["drain", "regular"])),
+    uniqueIndex("transects_name_key").on(table.workingGroupId, lower(table.name)),
     index("transects_organization_name_idx").on(
       table.organizationId,
-      sql`${table.name} collate "nl-NL-x-icu"`,
+      dutchOrder(table.name),
       table.id,
     ),
     index("transects_line_idx").using("gist", table.line),

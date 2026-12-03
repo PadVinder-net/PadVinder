@@ -1,9 +1,10 @@
 import type { Organization, OrganizationAdmin, OrganizationDetail } from "@padvinder/contracts";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Access } from "./access";
 import type { Db } from "./client";
 import { organizationAdmins, organizations, users } from "./schema";
 import { userHasPasskey } from "./passkeys";
+import { dutchOrder } from "./sql";
 import { userHasLoggedIn } from "./users";
 
 export type OrganizationRecord = Organization;
@@ -19,7 +20,7 @@ const columns = {
   contactEmail: organizations.contactEmail,
 };
 
-const byDutchName = [asc(sql`${organizations.name} collate "nl-NL-x-icu"`), asc(organizations.id)];
+const byDutchName = [asc(dutchOrder(organizations.name)), asc(organizations.id)];
 
 /**
  * The organizations someone administers: all for a platform admin, otherwise those in
@@ -69,7 +70,7 @@ export async function getOrganization(
     .from(organizationAdmins)
     .innerJoin(users, eq(users.id, organizationAdmins.userId))
     .where(and(eq(organizationAdmins.organizationId, organizationId), isNull(users.deletedAt)))
-    .orderBy(asc(sql`${users.name} collate "nl-NL-x-icu"`), asc(users.id));
+    .orderBy(asc(dutchOrder(users.name)), asc(users.id));
   // The route decides `mayResetPasskeys`; the database layer never says yes.
   return {
     ...organization,

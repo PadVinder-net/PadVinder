@@ -1,5 +1,5 @@
 import { drainCheckOutcomeSchema, failureReasonSchema } from "@padvinder/contracts";
-import { and, eq, gte, inArray, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, not, or, type SQL } from "drizzle-orm";
 import {
   type AnyPgColumn,
   check,
@@ -18,6 +18,7 @@ import { drains } from "./drains";
 import { organizations } from "./organizations";
 import { species } from "./species";
 import { transects } from "./transects";
+import { uuidv7 } from "../sql";
 
 // Field writes of slice 4: a safety clearance, a round and a drain check. Their `id` has NO
 // default: the app makes the UUIDv7 once and resends it on every retry (see `membership_requests`).
@@ -135,9 +136,7 @@ export const drainChecks = pgTable(
 export const drainCheckAnimals = pgTable(
   "drain_check_animals",
   {
-    id: uuid("id")
-      .default(sql`uuidv7()`)
-      .primaryKey(),
+    id: uuid("id").default(uuidv7()).primaryKey(),
     drainCheckId: uuid("drain_check_id")
       .notNull()
       .references(() => drainChecks.id, { onDelete: "cascade" }),

@@ -1,5 +1,6 @@
 import { gunzipSync, gzipSync } from "node:zlib";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, type SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import {
   DRAIN_IMPORT_EXPIRY_DAYS,
   drainFileName,
@@ -15,7 +16,20 @@ import { recordAudit, type AuditActor } from "./audit-log";
 import type { QueueDrainImport } from "./drain-import-jobs";
 import { drainsStamp, lockOrganizationDrains } from "./drains-lock";
 import { notifyDrainsChanged } from "./notifications";
-import { drainImportRows, drainImports } from "./schema";
+import { drainImportRows, drainImports, drainRevisions, drains } from "./schema";
+import {
+  caseWhen,
+  coalesce,
+  daysBefore,
+  emptyJsonbObject,
+  jsonbMerge,
+  jsonbObject,
+  latitudeOf,
+  longitudeOf,
+  now,
+  pointToWgs84,
+  unnestPoints,
+} from "./sql";
 
 /** Rows per insert: 7 parameters each stays far below PostgreSQL's limit of 65535. */
 const ROW_BATCH = 2000;
@@ -57,17 +71,15 @@ export async function transformToWgs84(
   srid: DrainSrid,
 ): Promise<{ longitude: number; latitude: number }[]> {
   if (points.length === 0) return [];
-  const xs = `{${points.map((p) => p.x).join(",")}}`;
-  const ys = `{${points.map((p) => p.y).join(",")}}`;
-  const result = await db.execute<{ longitude: number; latitude: number }>(sql`
-    select st_x(g) as longitude, st_y(g) as latitude
-    from (
-      select st_transform(st_setsrid(st_makepoint(c.x, c.y), ${srid}::int), 4326) as g, c.n
-      from unnest(${xs}::float8[], ${ys}::float8[]) with ordinality as c(x, y, n)
-    ) t
-    order by n
-  `);
-  return result.rows.map((r) => ({ longitude: Number(r.longitude), latitude: Number(r.latitude) }));
+  const c = unnestPoints(points);
+  const converted = db
+    .select({ g: pointToWgs84(c.x, c.y, srid).as("g"), n: c.n.as("n") })
+    .from(c.source)
+    .as("t");
+  return db
+    .select({ longitude: longitudeOf(converted.g), latitude: latitudeOf(converted.g) })
+    .from(converted)
+    .orderBy(converted.n);
 }
 
 const columns = {
@@ -229,15 +241,16 @@ export type ApplyDrainImportResult =
  * the organization's drains.
  */
 async function lockImport(tx: DbTransaction, drainImportId: string) {
-  const locked = await tx.execute<{
-    organization_id: string;
-    status: DrainImportRecord["status"];
-    overview_drains_stamp: string | null;
-  }>(sql`
-    select organization_id, status, overview_drains_stamp
-    from drain_imports where id = ${drainImportId} for update
-  `);
-  return locked.rows[0] ?? null;
+  const [locked] = await tx
+    .select({
+      organizationId: drainImports.organizationId,
+      status: drainImports.status,
+      overviewDrainsStamp: drainImports.overviewDrainsStamp,
+    })
+    .from(drainImports)
+    .where(eq(drainImports.id, drainImportId))
+    .for("update");
+  return locked ? { ...locked, status: locked.status as DrainImportRecord["status"] } : null;
 }
 
 /**
@@ -264,73 +277,146 @@ export async function applyDrainImport(
     }
     if (found.status !== "ready") return { outcome: "closed", drainImport: await current() };
 
-    const organizationId = found.organization_id;
+    const organizationId = found.organizationId;
     await lockOrganizationDrains(tx, organizationId);
 
-    if ((await drainsStamp(tx, organizationId)) !== found.overview_drains_stamp) {
-      await tx.execute(sql`
-        update drain_imports set status = 'preparing', streets_ready_at = null,
-          new_count = null, changed_count = null, unchanged_count = null, missing_count = null,
-          far_from_street_count = null, overview_drains_stamp = null, ready_at = null,
-          updated_at = now()
-        where id = ${id}
-      `);
+    if ((await drainsStamp(tx, organizationId)) !== found.overviewDrainsStamp) {
+      await tx
+        .update(drainImports)
+        .set({
+          status: "preparing",
+          streetsReadyAt: null,
+          newCount: null,
+          changedCount: null,
+          unchangedCount: null,
+          missingCount: null,
+          farFromStreetCount: null,
+          overviewDrainsStamp: null,
+          readyAt: null,
+          updatedAt: now(),
+        })
+        .where(eq(drainImports.id, id));
       await options.queueDrainImport(tx, { drainImportId: id });
       return { outcome: "outdated", drainImport: await current() };
     }
 
-    const inserted = await tx.execute<{ id: string }>(sql`
-      insert into drains (organization_id, municipal_id, location, original_x, original_y,
-        original_srid, type, street, house_number, distance_to_street_m, created_by_import_id)
-      select di.organization_id, r.municipal_id, r.location, r.original_x, r.original_y,
-        di.srid, r.type, r.street, r.house_number, r.distance_to_street_m, di.id
-      from drain_import_rows r join drain_imports di on di.id = r.drain_import_id
-      where r.drain_import_id = ${id} and r.change = 'new'
-      returning drains.id
-    `);
-    await tx.execute(sql`
-      insert into drain_revisions (drain_id, drain_import_id, before, after)
-      select d.id, di.id,
-        (case when r.type_changed then jsonb_build_object('type', d.type) else '{}'::jsonb end) ||
-        (case when r.moved_m is not null then jsonb_build_object(
-          'location', jsonb_build_object('longitude', st_x(d.location), 'latitude', st_y(d.location)),
-          'originalX', d.original_x, 'originalY', d.original_y, 'originalSrid', d.original_srid,
-          'street', d.street, 'houseNumber', d.house_number,
-          'distanceToStreetM', d.distance_to_street_m) else '{}'::jsonb end),
-        (case when r.type_changed then jsonb_build_object('type', r.type) else '{}'::jsonb end) ||
-        (case when r.moved_m is not null then jsonb_build_object(
-          'location', jsonb_build_object('longitude', st_x(r.location), 'latitude', st_y(r.location)),
-          'originalX', r.original_x, 'originalY', r.original_y, 'originalSrid', di.srid,
-          'street', r.street, 'houseNumber', r.house_number,
-          'distanceToStreetM', r.distance_to_street_m) else '{}'::jsonb end)
-      from drain_import_rows r
-      join drain_imports di on di.id = r.drain_import_id
-      join drains d on d.id = r.drain_id
-      where r.drain_import_id = ${id} and r.change = 'changed'
-    `);
-    const updated = await tx.execute<{ id: string }>(sql`
-      update drains d set
-        type = case when r.type_changed then r.type else d.type end,
-        location = case when r.moved_m is not null then r.location else d.location end,
-        original_x = case when r.moved_m is not null then r.original_x else d.original_x end,
-        original_y = case when r.moved_m is not null then r.original_y else d.original_y end,
-        original_srid = case when r.moved_m is not null then di.srid else d.original_srid end,
-        street = case when r.moved_m is not null then r.street else d.street end,
-        house_number = case when r.moved_m is not null then r.house_number else d.house_number end,
-        distance_to_street_m =
-          case when r.moved_m is not null then r.distance_to_street_m else d.distance_to_street_m end,
-        updated_at = now()
-      from drain_import_rows r join drain_imports di on di.id = r.drain_import_id
-      where r.drain_id = d.id and r.drain_import_id = ${id} and r.change = 'changed'
-      returning d.id
-    `);
-    await tx.execute(sql`
-      update drain_imports set status = 'applied', applied_at = now(),
-        applied_by = ${actor.kind === "user" ? actor.userId : null}, updated_at = now()
-      where id = ${id}
-    `);
+    const r = drainImportRows;
+    const di = drainImports;
+    const inserted = await tx
+      .insert(drains)
+      .select(
+        tx
+          .select({
+            organizationId: di.organizationId,
+            municipalId: r.municipalId,
+            location: r.location,
+            originalX: r.originalX,
+            originalY: r.originalY,
+            originalSrid: di.srid,
+            type: r.type,
+            street: r.street,
+            houseNumber: r.houseNumber,
+            distanceToStreetM: r.distanceToStreetM,
+            createdByImportId: di.id,
+          })
+          .from(r)
+          .innerJoin(di, eq(di.id, r.drainImportId))
+          .where(and(eq(r.drainImportId, id), eq(r.change, "new"))),
+      )
+      .returning({ id: drains.id });
+    const d = alias(drains, "d");
+    const moved = isNotNull(r.movedM);
+    // What changed, as JSON: the type when it changed, the place and its street when it moved.
+    const revision = (
+      typeOf: SQLWrapper,
+      place: {
+        location: SQLWrapper;
+        originalX: SQLWrapper;
+        originalY: SQLWrapper;
+        originalSrid: SQLWrapper;
+        street: SQLWrapper;
+        houseNumber: SQLWrapper;
+        distanceToStreetM: SQLWrapper;
+      },
+    ) =>
+      jsonbMerge(
+        caseWhen(r.typeChanged, jsonbObject({ type: typeOf }), emptyJsonbObject()),
+        caseWhen(
+          moved,
+          jsonbObject({
+            location: jsonbObject({
+              longitude: longitudeOf(place.location),
+              latitude: latitudeOf(place.location),
+            }),
+            originalX: place.originalX,
+            originalY: place.originalY,
+            originalSrid: place.originalSrid,
+            street: place.street,
+            houseNumber: place.houseNumber,
+            distanceToStreetM: place.distanceToStreetM,
+          }),
+          emptyJsonbObject(),
+        ),
+      );
+    await tx.insert(drainRevisions).select(
+      tx
+        .select({
+          drainId: d.id,
+          drainImportId: di.id,
+          before: revision(d.type, {
+            location: d.location,
+            originalX: d.originalX,
+            originalY: d.originalY,
+            originalSrid: d.originalSrid,
+            street: d.street,
+            houseNumber: d.houseNumber,
+            distanceToStreetM: d.distanceToStreetM,
+          }).as("before"),
+          after: revision(r.type, {
+            location: r.location,
+            originalX: r.originalX,
+            originalY: r.originalY,
+            originalSrid: di.srid,
+            street: r.street,
+            houseNumber: r.houseNumber,
+            distanceToStreetM: r.distanceToStreetM,
+          }).as("after"),
+        })
+        .from(r)
+        .innerJoin(di, eq(di.id, r.drainImportId))
+        .innerJoin(d, eq(d.id, r.drainId))
+        .where(and(eq(r.drainImportId, id), eq(r.change, "changed"))),
+    );
+    const unlessMoved = <T>(value: SQLWrapper, current: SQLWrapper) =>
+      caseWhen<T>(moved, value, current);
+    const updated = await tx
+      .update(drains)
+      .set({
+        type: caseWhen(r.typeChanged, r.type, drains.type),
+        location: unlessMoved(r.location, drains.location),
+        originalX: unlessMoved(r.originalX, drains.originalX),
+        originalY: unlessMoved(r.originalY, drains.originalY),
+        originalSrid: unlessMoved(di.srid, drains.originalSrid),
+        street: unlessMoved(r.street, drains.street),
+        houseNumber: unlessMoved(r.houseNumber, drains.houseNumber),
+        distanceToStreetM: unlessMoved(r.distanceToStreetM, drains.distanceToStreetM),
+        updatedAt: now(),
+      })
+      .from(r)
+      .innerJoin(di, eq(di.id, r.drainImportId))
+      .where(and(eq(r.drainId, drains.id), eq(r.drainImportId, id), eq(r.change, "changed")))
+      .returning({ id: drains.id });
+    await tx
+      .update(drainImports)
+      .set({
+        status: "applied",
+        appliedAt: now(),
+        appliedBy: actor.kind === "user" ? actor.userId : null,
+        updatedAt: now(),
+      })
+      .where(eq(drainImports.id, id));
     const applied = await current();
-    if (inserted.rows.length + updated.rows.length > 0) {
+    if (inserted.length + updated.length > 0) {
       await recordAudit(tx, {
         actor,
         organizationId,
@@ -356,14 +442,11 @@ export type DrainImportChangeResult<Outcome extends string> =
 /** Throws the rows and the stored file away: an import that is `discarded` or `expired`. */
 async function dropContents(tx: DbTransaction, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
-  const list = sql.join(
-    ids.map((i) => sql`${i}::uuid`),
-    sql`, `,
-  );
-  await tx.execute(sql`delete from drain_import_rows where drain_import_id in (${list})`);
-  await tx.execute(
-    sql`update drain_imports set file_gzip = null, error_log_gzip = null where id in (${list})`,
-  );
+  await tx.delete(drainImportRows).where(inArray(drainImportRows.drainImportId, ids));
+  await tx
+    .update(drainImports)
+    .set({ fileGzip: null, errorLogGzip: null })
+    .where(inArray(drainImports.id, ids));
 }
 
 /** Discards an import that is not applied yet: its rows and file go. Safe to repeat. */
@@ -381,9 +464,10 @@ export async function discardDrainImport(
     if (found.status === "applied") {
       return { outcome: "closed", drainImport: await current() } as const;
     }
-    await tx.execute(sql`
-      update drain_imports set status = 'discarded', updated_at = now() where id = ${drainImportId}
-    `);
+    await tx
+      .update(drainImports)
+      .set({ status: "discarded", updatedAt: now() })
+      .where(eq(drainImports.id, drainImportId));
     await dropContents(tx, [drainImportId]);
     return { outcome: "discarded", drainImport: await current() } as const;
   });
@@ -410,30 +494,41 @@ export async function retryDrainImport(
         drainImport: (await getDrainImport(tx, drainImportId))!,
       } as const;
     }
-    await tx.execute(sql`
-      update drain_imports set status = 'preparing', failed_at = null, streets_ready_at = null,
-        error_log_gzip = null, updated_at = now()
-      where id = ${drainImportId}
-    `);
+    await tx
+      .update(drainImports)
+      .set({
+        status: "preparing",
+        failedAt: null,
+        streetsReadyAt: null,
+        errorLogGzip: null,
+        updatedAt: now(),
+      })
+      .where(eq(drainImports.id, drainImportId));
     await options.queueDrainImport(tx, { drainImportId });
     return { outcome: "queued", drainImport: (await getDrainImport(tx, drainImportId))! } as const;
   });
 }
 
 /** Expires the overviews that waited more than `DRAIN_IMPORT_EXPIRY_DAYS` days; returns how many. */
-export async function expireDrainImports(db: Db, now: Date): Promise<number> {
+export async function expireDrainImports(db: Db, moment: Date): Promise<number> {
   return db.transaction(async (tx) => {
-    const expired = await tx.execute<{ id: string }>(sql`
-      update drain_imports set status = 'expired', updated_at = now()
-      where status in ('preparing', 'ready', 'failed')
-        and coalesce(ready_at, created_at) <
-          ${now.toISOString()}::timestamptz - make_interval(days => ${DRAIN_IMPORT_EXPIRY_DAYS}::int)
-      returning id
-    `);
+    const expired = await tx
+      .update(drainImports)
+      .set({ status: "expired", updatedAt: now() })
+      .where(
+        and(
+          inArray(drainImports.status, ["preparing", "ready", "failed"]),
+          lt(
+            coalesce(drainImports.readyAt, drainImports.createdAt),
+            daysBefore(moment, DRAIN_IMPORT_EXPIRY_DAYS),
+          ),
+        ),
+      )
+      .returning({ id: drainImports.id });
     await dropContents(
       tx,
-      expired.rows.map((r) => r.id),
+      expired.map((r) => r.id),
     );
-    return expired.rows.length;
+    return expired.length;
   });
 }

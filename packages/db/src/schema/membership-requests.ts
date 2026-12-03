@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { index, pgEnum, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { workingGroups } from "./organizations";
@@ -36,7 +36,7 @@ export const membershipRequests = pgTable(
   (table) => [
     uniqueIndex("membership_requests_one_pending_key")
       .on(table.userId, table.workingGroupId)
-      .where(sql`${table.status} = 'pending'`),
+      .where(eq(table.status, "pending")),
     index("membership_requests_group_status_idx").on(table.workingGroupId, table.status),
   ],
 );

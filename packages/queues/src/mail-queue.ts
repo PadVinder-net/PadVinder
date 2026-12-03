@@ -1,6 +1,6 @@
 import { mailJobSchema, type MailJob, type QueueMail } from "@padvinder/db";
-import { sql } from "drizzle-orm";
-import { fromDrizzle, type PgBoss, type QueueOptions } from "pg-boss";
+import { type PgBoss, type QueueOptions } from "pg-boss";
+import { transactionDb } from "./transaction-db";
 
 /** The pg-boss queue of the mails the worker sends. */
 export const MAIL_QUEUE = "mail";
@@ -41,7 +41,7 @@ export async function ensureMailQueue(
 export function createQueueMail(boss: PgBoss): QueueMail {
   return async (tx, job) => {
     const data = mailJobSchema.parse(job);
-    await boss.send(MAIL_QUEUE, data, { db: fromDrizzle(tx, sql) });
+    await boss.send(MAIL_QUEUE, data, { db: transactionDb(tx) });
   };
 }
 
