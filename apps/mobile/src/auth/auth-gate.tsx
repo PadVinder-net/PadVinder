@@ -13,6 +13,7 @@ import { forgetRememberedViews } from "../screens/map/remembered-view";
 import { PasskeyConfirmationHost } from "./passkey-confirmation-host";
 import { ApplicantShell } from "./applicant-shell";
 import { FieldQueueProvider } from "../lib/field-queue/field-queue-provider";
+import { SafetyGateProvider } from "../safety/safety-gate";
 import { mailAppUrl, openMailApp } from "../hooks/open-mail-app";
 
 /** Keeps `me` and the requests current for as long as someone is logged in. */
@@ -80,7 +81,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       >
         {me.data ? (
           <FieldQueueProvider key={me.data.user.id} accountId={me.data.user.id}>
-            {children}
+            <SafetyGateProvider>{children}</SafetyGateProvider>
           </FieldQueueProvider>
         ) : (
           children

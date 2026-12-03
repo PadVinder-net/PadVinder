@@ -57,7 +57,15 @@ test("asks for the name when it is empty", async () => {
 });
 
 test("saving the name shows the app", async () => {
-  mockFetch({ "/api/me": meWithoutNameFixture, "PATCH /api/me": meFixture });
+  // Like the server: once the name is saved, me has it.
+  let named = false;
+  mockFetch({
+    "/api/me": () => (named ? meFixture : meWithoutNameFixture),
+    "PATCH /api/me": () => {
+      named = true;
+      return meFixture;
+    },
+  });
   renderGate();
   await userEvent.type(await screen.findByLabelText("Naam"), "Noor de Vries");
   await userEvent.click(screen.getByRole("button", { name: "Ga verder" }));

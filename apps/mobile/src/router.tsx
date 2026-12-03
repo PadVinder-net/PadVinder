@@ -13,6 +13,7 @@ import { MembershipRequestsScreen } from "./screens/more/membership-requests-scr
 import { PasskeysScreen } from "./screens/more/passkeys-screen";
 import { ProfileScreen } from "./screens/more/profile-screen";
 import { ReportProblemScreen } from "./screens/more/report-problem-screen";
+import { SafetyTestScreen } from "./screens/more/safety-test-screen";
 import { SystemScreen } from "./screens/more/system-screen";
 import { ResultsScreen } from "./screens/results-screen";
 import { TonightScreen } from "./screens/tonight-screen";
@@ -76,6 +77,7 @@ const screens: RouteObject[] = [
       { path: "profile", element: <ProfileScreen /> },
       { path: "profile/passkeys", element: <PasskeysScreen /> },
       { path: "profile/join", element: <JoinAnotherScreen /> },
+      { path: "safety-test", element: <SafetyTestScreen /> },
       // The link in the coordinator's mail points to one request.
       { path: "membership-requests", element: <MembershipRequestsScreen /> },
       { path: "membership-requests/:requestId", element: <MembershipRequestScreen /> },

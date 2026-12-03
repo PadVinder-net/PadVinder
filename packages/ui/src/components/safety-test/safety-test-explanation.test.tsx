@@ -19,3 +19,16 @@ test("lists the steps and the unsafe paragraph, and goes on with Verder", async 
   await userEvent.click(screen.getByRole("button", { name: "Verder" }));
   expect(onNext).toHaveBeenCalledOnce();
 });
+
+test("is a modal dialog that takes the focus", () => {
+  render(
+    <SafetyTestExplanation
+      explanation={SAFETY_TEST.explanation}
+      onNext={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  const dialog = screen.getByRole("dialog", { name: SAFETY_TEST.explanation.title });
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  expect(dialog).toHaveFocus();
+});

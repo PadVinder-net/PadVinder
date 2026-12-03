@@ -33,11 +33,16 @@ const menuLinks = async () =>
     .getAllByRole("link")
     .map((link) => link.textContent);
 
-test("a volunteer's menu has Profiel, Leden and Log uit", async () => {
+test("a volunteer's menu has Profiel, Veiligheidstoets, Leden and Log uit", async () => {
   const { calls } = mockFetch({ "/api/me": meFixture, "/api/working-groups": directory });
   renderApp("/app/more");
   await waitFor(async () =>
-    expect(await menuLinks()).toEqual(["Profiel", "Leden", "Meld een probleem"]),
+    expect(await menuLinks()).toEqual([
+      "Profiel",
+      "Veiligheidstoets",
+      "Leden",
+      "Meld een probleem",
+    ]),
   );
   expect(screen.getByRole("link", { name: "Profiel" })).toHaveAttribute(
     "href",
@@ -64,7 +69,13 @@ test("a coordinator's menu shows Aanmeldingen with the count", async () => {
   expect(link).toHaveAttribute("href", "/app/more/membership-requests");
   expect(await within(link).findByText("2")).toBeVisible();
   expect(link).toHaveAccessibleName("Aanmeldingen, 2 open");
-  expect(await menuLinks()).toEqual(["Profiel", "Aanmeldingen2", "Leden", "Meld een probleem"]);
+  expect(await menuLinks()).toEqual([
+    "Profiel",
+    "Veiligheidstoets",
+    "Aanmeldingen2",
+    "Leden",
+    "Meld een probleem",
+  ]);
 });
 
 test("the count is left out when there are no open requests", async () => {
@@ -102,7 +113,13 @@ test("an organization admin without a membership sees Aanmeldingen and Leden for
   renderApp("/app/more");
   const link = await screen.findByRole("link", { name: /Aanmeldingen/ });
   expect(await within(link).findByText("3")).toBeVisible();
-  expect(await menuLinks()).toEqual(["Profiel", "Aanmeldingen3", "Leden", "Meld een probleem"]);
+  expect(await menuLinks()).toEqual([
+    "Profiel",
+    "Veiligheidstoets",
+    "Aanmeldingen3",
+    "Leden",
+    "Meld een probleem",
+  ]);
   // Groups of another organization are not asked for.
   expect(calls).not.toContain(requestsOf(group("Dorp").id));
 });
@@ -147,7 +164,13 @@ test("an unconfirmed admin's menu keeps its items, asks for no hidden group and 
   const { calls } = mockFetch({ "/api/me": admin, "/api/working-groups": directory });
   renderApp("/app/more");
   await waitFor(async () =>
-    expect(await menuLinks()).toEqual(["Profiel", "Aanmeldingen", "Leden", "Meld een probleem"]),
+    expect(await menuLinks()).toEqual([
+      "Profiel",
+      "Veiligheidstoets",
+      "Aanmeldingen",
+      "Leden",
+      "Meld een probleem",
+    ]),
   );
   expect(calls.some((path) => path.endsWith("/membership-requests"))).toBe(false);
 });

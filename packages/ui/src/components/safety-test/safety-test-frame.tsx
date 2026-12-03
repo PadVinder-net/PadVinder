@@ -1,5 +1,5 @@
 import { SAFETY_TEST } from "@padvinder/contracts";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export type SafetyTestFrameProps = {
   title: string;
@@ -9,13 +9,22 @@ export type SafetyTestFrameProps = {
   children: ReactNode;
 };
 
-/** Every screen of the safety test: full screen, over the tab bar, with Sluit at the top left. */
+/**
+ * Every screen of the safety test: full screen, over the tab bar, with Sluit at the top left. A
+ * modal dialog that takes the focus when it appears, as `BottomSheet` does, so no button shows a
+ * focus ring; the app behind it is made `inert` by whoever opens it.
+ */
 export function SafetyTestFrame({ title, onClose, footer, children }: SafetyTestFrameProps) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => dialog.current?.focus(), []);
   return (
     <div
+      ref={dialog}
       role="dialog"
+      aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-40 flex flex-col bg-background text-foreground"
+      tabIndex={-1}
+      className="fixed inset-0 z-40 flex flex-col bg-background text-foreground outline-none"
     >
       <div className="shrink-0 px-2 pt-[env(safe-area-inset-top)]">
         <button
