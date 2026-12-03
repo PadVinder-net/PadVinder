@@ -9,7 +9,7 @@ test("alive and dead are counted apart", async () => {
   expect(screen.getByText("Gewone pad")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "+1 dood" }));
   expect(onChange).toHaveBeenCalledWith({ alive: 2, dead: 1 });
-  await userEvent.click(screen.getByRole("button", { name: "Een erbij" }));
+  await userEvent.click(screen.getByRole("button", { name: "Een levend erbij" }));
   expect(onChange).toHaveBeenLastCalledWith({ alive: 3, dead: 0 });
 });
 

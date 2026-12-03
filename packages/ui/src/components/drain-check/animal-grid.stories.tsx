@@ -46,4 +46,6 @@ const meta = {
 } satisfies Meta<typeof AnimalGrid>;
 export default meta;
 
-export const Default: StoryObj<typeof meta> = {};
+export const Default: StoryObj<typeof meta> = {
+  parameters: { visualViewport: { width: 390, height: 1300 } },
+};

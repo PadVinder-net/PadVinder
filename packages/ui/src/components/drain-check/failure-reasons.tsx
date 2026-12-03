@@ -1,4 +1,8 @@
-import { failureReasonSchema, type FailureReason } from "@padvinder/contracts";
+import {
+  FAILURE_TEXT_MAX_LENGTH,
+  failureReasonSchema,
+  type FailureReason,
+} from "@padvinder/contracts";
 import { failureReasonLabel } from "../../lib/drain-checks";
 import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
@@ -39,7 +43,7 @@ export function FailureReasons({ reason, text, onChange }: FailureReasonsProps) 
           <Input
             id="failure-text"
             required
-            maxLength={200}
+            maxLength={FAILURE_TEXT_MAX_LENGTH}
             value={text}
             onChange={(event) => onChange({ reason: "other", text: event.target.value })}
             className="h-12 text-base"

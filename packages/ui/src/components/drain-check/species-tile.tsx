@@ -13,11 +13,13 @@ export function SpeciesTile({ name, picture, alive, dead, onChange }: SpeciesTil
     <div
       role="group"
       aria-label={name}
-      className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-muted [--tile-inset:0.5rem] [--tile-radius:1rem]"
+      className="relative aspect-[1/2] overflow-hidden rounded-2xl bg-muted [--tile-inset:0.5rem] [--tile-radius:1rem]"
     >
       <img src={picture} alt="" className="absolute inset-0 size-full object-cover object-top" />
-      <div className="absolute inset-x-0 bottom-0 flex h-1/2 flex-col justify-end gap-2 bg-gradient-to-t from-black/80 to-black/30 p-[var(--tile-inset)] backdrop-blur-md">
-        <p className="text-center text-base font-semibold text-white">{name}</p>
+      <div className="absolute inset-x-0 bottom-0 flex min-h-1/2 flex-col justify-end gap-2 bg-gradient-to-t from-black/90 to-black/60 p-[var(--tile-inset)] backdrop-blur-md">
+        <p className="flex min-h-12 items-center justify-center text-center text-base leading-tight font-semibold text-white">
+          {name}
+        </p>
         <CountButton
           tone="alive"
           count={alive}
