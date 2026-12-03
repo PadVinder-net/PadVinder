@@ -25,14 +25,16 @@ export const POSITION_TIMEOUT_MS = 15_000;
 const PERMISSION_DENIED = 1;
 
 /**
- * The device feature "position". The position lives in this state and nowhere else: it is never
- * logged, stored or sent. The watch runs only while the page is visible and the hook is mounted.
+ * The device feature "position". The watch starts by a tap, or by itself on mount once location
+ * was allowed (`padvinder.location-allowed`). The position is kept in this state only and never
+ * logged; it is stored only with a saved check. The watch runs only while the page is visible and
+ * the hook is mounted.
  * It never calls `navigator.permissions.query`, which cannot be trusted on an iPhone.
  */
 export function usePosition() {
   const [state, setPublicState] = useState<PositionState>({ status: "off" });
   const latestState = useRef<PositionState>({ status: "off" });
-  const waiters = useRef(new Set<(position: DevicePosition) => void>());
+  const waiters = useRef(new Set<(position: DevicePosition | null) => void>());
   const setState = useCallback((next: PositionState) => {
     latestState.current = next;
     setPublicState(next);
@@ -55,6 +57,7 @@ export function usePosition() {
       watchId.current = null;
     }
     hasPosition.current = false;
+    for (const resolve of waiters.current) resolve(null);
   }, [clearTimer]);
 
   const start = useCallback(() => {
