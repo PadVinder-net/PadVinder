@@ -107,7 +107,7 @@ test("isClearanceCurrent needs this season and at least minimumVersion", ...);
   - `drainCheckContentSchema`: `{ outcome, failureReason: FailureReason | null, failureText: string | null (1–200 after trim, only with other), note: string | null (≤ 500), animals: DrainCheckAnimal[] (≤ 50) }` with a `superRefine`: `animals` non-empty exactly for `animals`; `failureReason` exactly for `failed`; `failureText` exactly for `other`; no two animals with the same kind, species or name and condition. Issues at the field's path.
   - `checkLocationSchema`: `{ longitude, latitude, accuracyM: number ≥ 0 }`.
   - `createDrainCheckRequestSchema` [`CreateDrainCheckRequest`]: strict, content plus `id: z.uuidv7()`, `drainId: uuid`, `roundId: uuid | null`, `observedAt`, `location: checkLocationSchema | null`.
-  - `updateDrainCheckRequestSchema` [`UpdateDrainCheckRequest`]: strict, the content fields (`outcome`, `failureReason`, `failureText`, `animals` required; `note` optional, `null` empties it). The content is replaced as a whole (design, "Corrections"); `PATCH` twice gives the same result.
+  - `updateDrainCheckRequestSchema` [`UpdateDrainCheckRequest`]: strict, every content field optional (`AGENTS.md`'s `PATCH` rule: a present field is changed, an absent one stays, `null` empties `failureReason`, `failureText` or `note`; `animals` replaces the whole list), with a refine that needs at least one field. The `superRefine` rules of `drainCheckContentSchema` are checked on the check after the change is merged (Task 6), not on the body. `PATCH` twice gives the same result.
   - `drainCheckSchema` [`DrainCheck`]: `{ id, drainId, roundId, observedAt, receivedAt, updatedAt, changed: boolean (updatedAt > receivedAt), outcome, failureReason, failureText, note, animals, location: checkLocation | null, mayChangeUntil: timestamp }`. Only ever answered to the person who made it.
   - `checkPersonSchema` [`CheckPerson`]: discriminated on `kind`: `named { name }`, `memberOf { workingGroupName }`, `organizationAdmin`, `formerMember`, `deletedAccount`.
   - `drainCheckStatusSchema` [`DrainCheckStatus`]: `{ status: DrainStatus, lastCheckedAt: timestamp | null, lastAttempt: { observedAt, outcome, failureReason } | null, failedThreeTimes: boolean }`.
@@ -119,7 +119,7 @@ test("isClearanceCurrent needs this season and at least minimumVersion", ...);
 - `errors.ts`: `safetyTestRequired: "safety_test_required"`, `transectNotWalkable: "transect_not_walkable"`, `roundUnknown: "round_unknown"`, `checkLocked: "check_locked"`.
 - `events.ts`: `rounds-changed` `{ organizationId, transectId }` and `drain-checks-changed` `{ organizationId, drainId }`, both audience `organization`.
 
-- [ ] **Step 1: Write the failing tests.** `drain-checks.test.ts`: each `superRefine` rule with its issue path (`animals`, `failureReason`, `failureText`); `normalizeOtherAnimalName("  Grote  MUIS ")` is `"grote muis"`; an `@` or 51 characters refused; a duplicate animal refused; `updateDrainCheckRequestSchema` refuses an unknown key. `events.test.ts`: both new types parse and have audience `organization`.
+- [ ] **Step 1: Write the failing tests.** `drain-checks.test.ts`: each `superRefine` rule with its issue path (`animals`, `failureReason`, `failureText`); `normalizeOtherAnimalName("  Grote  MUIS ")` is `"grote muis"`; an `@` or 51 characters refused; a duplicate animal refused; `updateDrainCheckRequestSchema` refuses an unknown key and an empty body, and accepts `{ note: "x" }` alone. `events.test.ts`: both new types parse and have audience `organization`.
 - [ ] **Step 2: Run.** `pnpm test packages/contracts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Keep the new `app-map.ts` fields required: an old app ignores them.
 - [ ] **Step 4: Fill the new fields** so the type check passes: `appMapFixture` (`@padvinder/contracts/fixtures`) gets `checkStatus` `due` with nulls, `ownChecks: []` and `runningRounds: []`; `GET /api/me` answers `safetyClearance: null` until Task 4, and `getAppMap` the same defaults until Task 7, each marked `// Filled in Task 4` or `// Filled in Task 7`. Run `pnpm check`. Expected: PASS.
@@ -141,9 +141,9 @@ test("isClearanceCurrent needs this season and at least minimumVersion", ...);
 - `rounds`: `id uuid pk` (no default), `organization_id`, `transect_id → transects`, `user_id → users`, `started_at`, `ended_at`, `ended_by text` (check `in ('person','system')`, and `(ended_at is null) = (ended_by is null)`), `last_activity_at`, `received_at default now()`; unique `rounds_one_running_key` on `(user_id) where ended_at is null`; index `(transect_id) where ended_at is null`; index `(last_activity_at) where ended_at is null`.
 - `drain_checks`: the design's columns; `location` is `geometry(point, 4326)` mode `xy` as in `drains`; checks: outcome in the three, `failure_reason` set exactly when `failed`, `failure_text` exactly when `other`, `(deleted_at is null) = (deleted_by is null)`; index `drain_checks_drain_idx` on `(drain_id, observed_at desc, id desc) where deleted_at is null`; index `(round_id)`; index `(organization_id, observed_at)`.
 - `drain_check_animals`: `drain_check_id → drain_checks on delete cascade`, `kind`, `species_id → species`, `other_name`, `condition`, `count int check (count >= 1)`; checks that `species_id` is set exactly for `species` and `other_name` exactly for `other`; primary key on an `id uuid default uuidv7()` (the server makes it: a part of the check, not a field write of its own).
-- `Access` gains `safetyClearanceSeason: number | null`: the highest `season` of the user's clearances with `test_version >= SAFETY_TEST.minimumVersion`. Every literal `Access` or `Actor` in tests gains `safetyClearanceSeason: null`.
+- `Access` gains `safetyClearanceSeasons: number[]`: every `season` of the user's clearances with `test_version >= SAFETY_TEST.minimumVersion`, each once. Every literal `Access` or `Actor` in tests gains `safetyClearanceSeasons: []`.
 
-- [ ] **Step 1: Write the failing tests.** `access.test.ts`: `safetyClearanceSeason` is null without a clearance, the season with one, and ignores a clearance below `minimumVersion` (stub `SAFETY_TEST` through `vi.mock` of `@padvinder/contracts` with `minimumVersion: 2`). `drain-checks.test.ts` (schema): a second running round for one user violates `rounds_one_running_key`; `failed` without a reason violates its check; an animal row with `count` 0 is refused.
+- [ ] **Step 1: Write the failing tests.** `access.test.ts`: `safetyClearanceSeasons` is empty without a clearance, lists each season with one, and ignores a clearance below `minimumVersion` (stub `SAFETY_TEST` through `vi.mock` of `@padvinder/contracts` with `minimumVersion: 2`). `drain-checks.test.ts` (schema): a second running round for one user violates `rounds_one_running_key`; `failed` without a reason violates its check; an animal row with `count` 0 is refused.
 - [ ] **Step 2: Run.** `pnpm test packages/db/src/access.test.ts packages/db/src/schema`. Expected: FAIL.
 - [ ] **Step 3: Implement** the schema and `getAccess`, then `pnpm db:generate` and read the SQL: four `create table`, the partial indexes, no change to other tables.
 - [ ] **Step 4: Run.** `pnpm check`. Expected: PASS.
@@ -161,10 +161,10 @@ test("isClearanceCurrent needs this season and at least minimumVersion", ...);
 
 **Interfaces:**
 
-- `Permission` gains: `{ action: "round.start"; target: WorkingGroupTarget }` (the transect's group), `{ action: "round.stop" | "round.view"; ownerId: string }`, `{ action: "drainCheck.record"; target: OrganizationTarget }`, `{ action: "drainCheck.change"; ownerId: string }`, `{ action: "safetyTest.pass" }`, `{ action: "drainCheck.list"; target: OrganizationTarget }`. All `none` in `requiredConfirmation`. (`round.view` is added for `GET /api/rounds/{id}`: the owner only.)
+- `Permission` gains: `{ action: "round.start"; target: WorkingGroupTarget; at: Date }` (the transect's group; `at` is `startedAt`), `{ action: "round.stop" | "round.view"; ownerId: string }`, `{ action: "drainCheck.record"; target: OrganizationTarget; at: Date }` (`at` is `observedAt`), `{ action: "drainCheck.change"; ownerId: string }`, `{ action: "safetyTest.pass" }`, `{ action: "drainCheck.list"; target: OrganizationTarget }`. All `none` in `requiredConfirmation`. (`round.view` is added for `GET /api/rounds/{id}`: the owner only.)
 - `fieldRelationTo(actor, target: OrganizationTarget)`: `memberRelationTo` on the actor with `isPlatformAdmin: false`.
 - Roles: `round.start`: outsider to the organization (by `fieldRelationTo`) `hidden`; an admin row or a membership of the target group `allowed`; another member of the organization `forbidden`. `drainCheck.record`: `fieldRelationTo` outsider `hidden`, else `allowed`. `round.stop`, `round.view`, `drainCheck.change`: `actor.userId === ownerId` `allowed`, else `hidden`. `safetyTest.pass`: `allowed`. `drainCheck.list`: `memberRelationTo` (platform admins count here) outsider `hidden`, volunteer `forbidden`, else `allowed`.
-- `Decision` gains `"safetyTest"`. In `decide`, after `decideByRoles` allows `round.start` or `drainCheck.record`: `actor.safetyClearanceSeason === seasonOf(actor.now)` or answer `"safetyTest"`. `authorize` throws 403 `safety_test_required` for it; `fieldAccess` treats it as neither include nor reveal.
+- `Decision` gains `"safetyTest"`. In `decide`, after `decideByRoles` allows `round.start` or `drainCheck.record`: `actor.safetyClearanceSeasons.includes(seasonOf(permission.at))` or answer `"safetyTest"`. The season is that of the action, not of the arrival (the maintainer, 3 December 2026): a check made on 31 October and sent on 1 November counts under the clearance of the season it was made in. `authorize` throws 403 `safety_test_required` for it; `fieldAccess` treats it as neither include nor reveal.
 - `ExpectedStatuses` values gain `"safety_test_required"`, checked by the body's `code` like `passkey_required`.
 - `recordSafetyClearance(db, input: { id; userId; testVersion; passedAt: Date; now: Date }): Promise<{ outcome: "created" | "existing"; clearance: SafetyClearanceRecord } | { outcome: "id_in_use" }>`; `season` is `seasonOf(passedAt)`.
 - `POST /api/safety-clearances` (`operationId: "passSafetyTest"`): 400 at `testVersion` unless it equals `SAFETY_TEST.version`; 400 at `answers` unless `gradeSafetyTest(answers).passed`; 400 at `passedAt` beyond `MAX_CLOCK_AHEAD_MS`; then 201 `created`, 200 `existing`, 409 `id_in_use`. Response `safetyClearanceSchema`.
@@ -176,9 +176,13 @@ test("isClearanceCurrent needs this season and at least minimumVersion", ...);
 // rules.test.ts
 test("round.start: members of the route's group and admins; others of the organization 403; outsiders and platform admins 404", ...);
 test("round.start and drainCheck.record need this season's clearance, after the roles", () => {
-  expect(decide({ ...actors.volunteer, safetyClearanceSeason: null }, start(cast.workingGroup))).toBe("safetyTest");
-  expect(decide({ ...actors.coordinatorOtherOrganization, safetyClearanceSeason: null }, start(cast.workingGroup))).toBe("hidden");
-  expect(decide({ ...actors.volunteer, safetyClearanceSeason: 2026, now: new Date("2026-11-01T00:00:00+01:00") }, record(org))).toBe("safetyTest");
+  expect(decide({ ...actors.volunteer, safetyClearanceSeasons: [] }, start(cast.workingGroup, now))).toBe("safetyTest");
+  expect(decide({ ...actors.coordinatorOtherOrganization, safetyClearanceSeasons: [] }, start(cast.workingGroup, now))).toBe("hidden");
+});
+test("the clearance counts for the season of the action, not of the arrival", () => {
+  const sent = { ...actors.volunteer, safetyClearanceSeasons: [2026], now: new Date("2026-11-01T00:05:00+01:00") };
+  expect(decide(sent, record(org, new Date("2026-10-31T23:55:00+01:00")))).toBe("allowed");
+  expect(decide(sent, record(org, new Date("2026-11-01T00:01:00+01:00")))).toBe("safetyTest");
 });
 test("drainCheck.change, round.stop and round.view are the owner's only", ...);
 test("drainCheck.list: coordinators, admins and platform admins; volunteers 403", ...);
@@ -216,7 +220,7 @@ test("me carries this season's clearance, and null for last season's", ...);
 - `stopRound(db, { roundId; userId; endedAt: Date }): Promise<{ outcome: "stopped" | "unchanged"; round } | { outcome: "not_found" | "invalid_end" }>`: row lock; an ended round is `unchanged` with its first `ended_at`; `endedAt` before `started_at` is `invalid_end` (400 at `endedAt`).
 - `getRoundDetail(db, roundId): Promise<RoundDetail & { userId } | null>`; `getRunningRound(db, userId)`.
 - `closeIdleRounds(db, now: Date): Promise<number>`: one statement `update rounds set ended_at = last_activity_at, ended_by = 'system' where ended_at is null and last_activity_at < now - ROUND_IDLE_CLOSE_MS returning organization_id, transect_id`, and `rounds-changed` per distinct pair, in one transaction.
-- Routes (all `requireActor`): `POST /api/rounds` (`startRound`): the stored round first (`existing` answers 200 without deciding: a resend never fails on a lost membership or clearance; 409 `id_in_use` for someone else's), else `getRoundTarget` (404 when missing), `authorize(round.start)`, then 201; `transect_not_walkable` 409. `POST /api/rounds/{roundId}/stop` (`stopRound`): 404 unless `round.stop` allows; 200 with the round. `GET /api/rounds/{roundId}` (`getRound`, `round.view`, 404 otherwise). `GET /api/me/running-round` (`getRunningRound`).
+- Routes (all `requireActor`): `POST /api/rounds` (`startRound`): the stored round first (`existing` answers 200 without deciding: a resend never fails on a lost membership or clearance; 409 `id_in_use` for someone else's), else `getRoundTarget` (404 when missing), `authorize` `round.start` with `at: startedAt`, then 201; `transect_not_walkable` 409. `POST /api/rounds/{roundId}/stop` (`stopRound`): 404 unless `round.stop` allows; 200 with the round. `GET /api/rounds/{roundId}` (`getRound`, `round.view`, 404 otherwise). `GET /api/me/running-round` (`getRunningRound`).
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -260,11 +264,11 @@ test("running-round answers the own running round with its route's name, or null
 
 - `recordDrainCheck(db, input: CreateDrainCheckRequest & { userId; now: Date }): Promise<{ outcome: "created" | "existing"; check: DrainCheckRecord } | { outcome: "id_in_use" | "drain_not_found" | "round_unknown" | "round_not_own" | "drain_outside_round" }>`: per-user lock; stored row first; the drain (its organization); with `roundId`: a round that does not exist is `round_unknown`, another person's `round_not_own`, a drain of another organization than the round's `drain_outside_round`; inserts the check and its animals; a running round's `last_activity_at` becomes `greatest(last_activity_at, observed_at)`, a closed round is left closed; `drain-checks-changed`. Takes no drains lock: drains are never deleted.
 - `getDrainCheckTarget(db, drainId): Promise<{ organizationId } | null>`.
-- `changeDrainCheck(db, { checkId; userId; now; content }): Promise<{ outcome: "changed" | "unchanged"; check } | { outcome: "not_found" | "locked" }>`: row lock; `deleted_at` set or another owner is `not_found`; `now - received_at > CHECK_CHANGE_WINDOW_MS` is `locked`; equal content is `unchanged` (no `updated_at`, no event); else replace content and animals, `updated_at = now()`, event.
+- `changeDrainCheck(db, { checkId; userId; now; change: UpdateDrainCheckRequest }): Promise<{ outcome: "changed" | "unchanged"; check } | { outcome: "not_found" | "locked" } | { outcome: "invalid"; issues }>`: row lock; `deleted_at` set or another owner is `not_found`; `now - received_at > CHECK_CHANGE_WINDOW_MS` is `locked`; the present fields are merged over the stored content and the result checked with `drainCheckContentSchema` (`invalid`, 400 `invalid_request` with its issues, for example `outcome: "empty"` without `animals: []` on a check with animals); an equal result is `unchanged` (no `updated_at`, no event); else write the content (the animals only when `animals` was sent), `updated_at = now()`, event.
 - `removeDrainCheck(db, { checkId; userId; now }): Promise<"removed" | "unchanged" | "not_found" | "locked">`: an already removed own check is `unchanged` (204 again, also after 24 hours); else as `changeDrainCheck`; sets `deleted_at`, `deleted_by`; event.
 - `getOwnDrainCheck(db, { checkId; userId })` for `GET /api/drain-checks/{checkId}` (owner only; 404 otherwise, removed included).
 - `toDrainCheck(record, now)`: `mayChangeUntil = received_at + CHECK_CHANGE_WINDOW_MS`, `changed`.
-- Routes: `POST /api/drain-checks` (`recordDrainCheck`): stored first (200, 409 `id_in_use`), then `getDrainCheckTarget` (404), `authorize(drainCheck.record)`, `observedAt` ahead check, then 201; `round_unknown` 409, `round_not_own` 400 at `roundId`, `drain_outside_round` 400 at `drainId`. `PATCH /api/drain-checks/{checkId}` (`changeDrainCheck`): 200, 404, 409 `check_locked`. `DELETE /api/drain-checks/{checkId}` (`removeDrainCheck`): 204, 404, 409. `GET /api/drain-checks/{checkId}` (`getDrainCheck`).
+- Routes: `POST /api/drain-checks` (`recordDrainCheck`): stored first (200, 409 `id_in_use`), then `getDrainCheckTarget` (404), `authorize` `drainCheck.record` with `at: observedAt`, `observedAt` ahead check, then 201; `round_unknown` 409, `round_not_own` 400 at `roundId`, `drain_outside_round` 400 at `drainId`. `PATCH /api/drain-checks/{checkId}` (`changeDrainCheck`): 200, 404, 409 `check_locked`. `DELETE /api/drain-checks/{checkId}` (`removeDrainCheck`): 204, 404, 409. `GET /api/drain-checks/{checkId}` (`getDrainCheck`).
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -279,7 +283,8 @@ test("an empty check is stored like any other, with no animals", ...);
 test("a check for a round the server does not know is 409 round_unknown", ...);
 test("a check after the system closed its round joins it and does not reopen it", ...);
 test("a check in a running round moves its last activity forward, never back", ...);
-test("PATCH replaces outcome, reason, texts and animals; twice changes nothing the second time", ...);
+test("PATCH changes only the fields it sends; twice changes nothing the second time", ...); // { note } alone keeps outcome and animals
+test("a PATCH whose merged check breaks a rule is 400 at that field", ...); // { outcome: "empty" } on a check with animals: 400 at animals
 test("PATCH after 24 hours is 409 check_locked; another person's check is 404", ...); // set received_at back in SQL
 test("DELETE twice answers 204 twice; a removed check is 404 for GET and PATCH", ...);
 test("observedAt 6 minutes ahead is 400 at observedAt", ...);
@@ -355,7 +360,33 @@ test("who may read the animal suggestions", () => expectStatuses(cast, { /* drai
 
 ---
 
-### Task 9: Seed, client hooks, live updates, AGENTS.md, pull request
+### Task 9: Status texts and the status chip
+
+**Files:**
+
+- Create: `packages/ui/src/lib/drain-checks.ts`, `packages/ui/src/components/drain-check/status-chip.tsx`, `status-chip.stories.tsx`
+- Modify: `packages/ui/src/index.ts`, the reference images
+- Test: `packages/ui/src/lib/drain-checks.test.ts`, `packages/ui/src/components/drain-check/status-chip.test.tsx`
+
+**Interfaces** (used by the app's round plan and the portal plan; Dutch texts from the design):
+
+- `drainStatusLabel(status: DrainStatus)` and `routeStatusLabel(status: RouteStatus)`: `Net gecontroleerd`, `Kan weer`, `Aan de beurt`, `Wordt nu gelopen`.
+- `failureReasonLabel(reason: FailureReason)`: `Auto op de put`, `Rooster zit vast`, `Te druk verkeer`, `Vol water of blad`, `Anders`.
+- `ageText(at: string, now: Date)`: `vandaag`, `gisteren`, `{n} dagen geleden` (by `amsterdamDaysBetween`); `lastCheckText(at: string | null, now: Date)`: `Laatste controle {ageText}`, or `Nog niet gecontroleerd`.
+- `lastAttemptText(status: DrainCheckStatus, now: Date): string | null`: `Laatste poging: niet gelukt ({reden}), {ageText}` when the newest attempt failed and is newer than `lastCheckedAt`, else null.
+- `checkResultText(check: Pick<DrainCheck, "outcome" | "failureReason" | "animals">)`: `Leeg`; `{n} levend, {m} dood` (one part when the other is 0); `Niet gelukt: {reden in lower case}`.
+- `checkPersonText(person: CheckPerson)`: the name, `Een lid van {werkgroep}`, `Een beheerder`, `Voormalig lid`, `Verwijderd account`.
+- `StatusChip({ status: DrainStatus | RouteStatus })`: a chip with the label; `due` stands out (the brand red), `beingWalked` blue, the others grey.
+
+- [ ] **Step 1: Write the failing tests:** each label; `ageText` at 23:59 and 00:01 Amsterdam and across the change to winter time; `lastAttemptText` null when a later check succeeded; `checkResultText` for the four shapes; the chip's accessible text.
+- [ ] **Step 2: Run.** `pnpm test packages/ui/src/lib/drain-checks.test.ts packages/ui/src/components/drain-check`. Expected: FAIL.
+- [ ] **Step 3: Implement** with the story `StatusChip` showing all four.
+- [ ] **Step 4: Run.** `pnpm screenshots:update`, then `pnpm check`. Expected: PASS.
+- [ ] **Step 5: Commit.** `git commit -m "Add the status texts and the status chip"`
+
+---
+
+### Task 10: Seed, client hooks, live updates, AGENTS.md, pull request
 
 **Files:**
 
@@ -376,7 +407,7 @@ test("who may read the animal suggestions", () => expectStatuses(cast, { /* drai
   - "Current state": one sentence with the date and this plan's path: the server of slice 4 (safety clearance, rounds, drain checks, check status, `GET /api/map` additions, idle closing) exists; the app and portal follow in the three plans named above.
   - "Data integrity", "Corrections keep history": add "Exception: a person's own drain check is changed in place within 24 hours, without earlier versions (slice 4 design, "Corrections")."
   - Glossary: the six rows of the design's "Glossary additions".
-  - "Roles and permissions": the six permissions, `round.view`, `Decision` `safetyTest` and 403 `safety_test_required`, `fieldRelationTo`.
+  - "Roles and permissions": the six permissions, `round.view`, `Decision` `safetyTest` and 403 `safety_test_required` (checked against the season of the action, `at`), `fieldRelationTo`.
   - A new section "### Rounds and drain checks" after "### The app's map": the design's path; the tables and functions; the write rules (stored ID first, then permission; `round_unknown`; a check after closing; corrections in 24 hours; removal); check status from `packages/contracts/src/check-status.ts`; whose name shows (`describeCheckPerson`, `effectiveActor`); the worker's `round-closing`; the seed.
   - "Seed data": the seeded rounds, checks and clearances.
 - [ ] **Step 5: Run.** `pnpm format && pnpm check`, then `pnpm dev` once and `pnpm db:seed` on the workspace database. Expected: PASS, and the seed runs twice without error.
@@ -389,6 +420,7 @@ test("who may read the animal suggestions", () => expectStatuses(cast, { /* drai
 - **Answers the queue sorts by** (plan 2): 201/200/204 done; 409 `round_unknown`, 408, 429, 5xx retry; 401 keep; every other 4xx refused, among them 403 `safety_test_required`, 409 `check_locked`, 409 `id_in_use`, 404, 400 `invalid_request`, 409 `transect_not_walkable`.
 - **Client** (`@padvinder/api-client`): `useRound`, `useRunningRound`, `useDrainCheck`, `useAnimalSuggestions`, `usePassSafetyTest`, `refetchRounds`, `refetchDrainCheck`; `useAppMap` carries the new fields.
 - **Events:** `rounds-changed` `{ organizationId, transectId }`, `drain-checks-changed` `{ organizationId, drainId }`, already handled in `useAccessLiveUpdates`.
+- **UI** (`@padvinder/ui`, Task 9): `StatusChip`, `drainStatusLabel`, `routeStatusLabel`, `failureReasonLabel`, `ageText`, `lastCheckText`, `lastAttemptText`, `checkResultText`, `checkPersonText`.
 - **For the portal** (`packages/db`): `drainCheckStats`, `toDrainCheckStatus`, `sqlDrainIsDue`, `loadCheckPeople`, `describeCheckPerson`, `CheckViewer`; the permission `drainCheck.list`.
 - **Seed:** `Rondje Noord` recently checked, `Stationsroute` due, one drain "3x niet gelukt", clearances for `vrijwilliger@example.test` and `coordinator@example.test`.
 
@@ -399,7 +431,7 @@ One migration (four new tables, nothing changed), run by the deploy before the r
 ## Decisions made while planning
 
 1. **The stored record answers before any permission or clearance is decided** on every `POST`, so a resend of a check made before the season turned, or before the person left their group, never turns into a refusal.
-2. **The clearance is part of `Access`** (`safetyClearanceSeason`), so `decide` stays pure and the rule holds on every request.
+2. **The clearance is part of `Access`** (`safetyClearanceSeasons`), so `decide` stays pure and the rule holds on every request. It is checked against the season of the action (`startedAt`, `observedAt`), decided by the maintainer on 3 December 2026.
 3. **`Decision` gains `safetyTest`** instead of reusing `forbidden`, so `authorize` can answer the code `safety_test_required`.
 4. **`round.view` and `GET /api/drain-checks/{checkId}`** are added (the owner only), so the round and edit screens survive a reload.
 5. **A check's round must be the person's own** (400 otherwise), and the drain of a round check must be of the round's organization.
@@ -407,6 +439,8 @@ One migration (four new tables, nothing changed), run by the deploy before the r
 7. **Names follow `effectiveActor`:** an admin without a passkey confirmation sees names as a member would. No `passkeyReveals` for names.
 8. **`unknown` is not in the animal suggestions:** the app always shows "Onbekend" first.
 9. **The safety test's server check needs `testVersion === SAFETY_TEST.version`;** an older app meets the minimum app version first.
+10. **`PATCH /api/drain-checks/{checkId}` takes any subset of the content fields** (`AGENTS.md`'s rule, the maintainer on 3 December 2026); the rules on outcome, reason and animals are checked on the merged check.
+11. **The status texts and `StatusChip` are built here** (Task 9), so the portal plan needs only this plan and can be built beside the app plans (the maintainer, 3 December 2026).
 
 ## Deviations
 

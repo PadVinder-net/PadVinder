@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`, mainly "The portal", "Check status" and "API". Read it and `AGENTS.md` in full before any task.
 
-**This is plan 4 of 4. Builds on**, both merged: plan 1 (`2026-12-03-drain-checks-server.md`, "What the later plans build on") and plan 3 (`2026-12-03-app-round.md`) for `StatusChip` (`packages/ui/src/components/drain-check/status-chip.tsx`) and the text helpers of `packages/ui/src/lib/drain-checks.ts` (`lastCheckText`, `lastAttemptText`, `checkPersonText`, `routeStatusLabel`, `failureReasonLabel`, `checkResultText`). Read their "Deviations" first and use the built names.
+**This is plan 4 of 4. Builds on** plan 1 (`2026-12-03-drain-checks-server.md`), merged: read its "What the later plans build on" and "Deviations" and use the built names, among them `StatusChip` and the texts of `packages/ui/src/lib/drain-checks.ts`. It does not need plans 2 and 3 and can be built beside them; it touches `useAccessLiveUpdates` only to add one refetch.
 
 ## What was looked up
 
