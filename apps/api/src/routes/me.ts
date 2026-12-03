@@ -2,11 +2,13 @@ import {
   accountDeletionBlockedSchema,
   apiErrorCodes,
   meResponseSchema,
+  seasonOf,
   updateMeRequestSchema,
   type MeResponse,
 } from "@padvinder/contracts";
 import {
   countPasskeys,
+  currentSafetyClearance,
   deleteAccount,
   getMeRoles,
   updateUserProfile,
@@ -59,13 +61,19 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
   async function toMe(actor: Actor, user: UserProfile): Promise<MeResponse> {
     const { membershipRequest, ...roles } = await getMeRoles(db, actor.userId);
     const hasPasskey = (await countPasskeys(db, actor.userId)) > 0;
+    const clearance = await currentSafetyClearance(db, {
+      userId: actor.userId,
+      season: seasonOf(actor.now),
+    });
     return {
       user: { ...user, isPlatformAdmin: actor.isPlatformAdmin, hasPasskey },
       ...roles,
       membershipRequest: membershipRequest && toMembershipRequest(membershipRequest),
       adminConfirmedUntil: adminConfirmedUntil(actor)?.toISOString() ?? null,
-      // Filled in Task 4
-      safetyClearance: null,
+      safetyClearance: clearance && {
+        season: clearance.season,
+        passedAt: clearance.passedAt.toISOString(),
+      },
     };
   }
 

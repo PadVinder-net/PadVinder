@@ -34,6 +34,7 @@ import { organizationRoutes } from "./routes/organizations";
 import { passkeyRoutes } from "./routes/passkeys";
 import { platformAdminRoutes } from "./routes/platform-admins";
 import { problemReportRoutes } from "./routes/problem-reports";
+import { safetyClearanceRoutes } from "./routes/safety-clearances";
 import { drainImportRoutes } from "./routes/drain-imports";
 import { appMapRoutes } from "./routes/app-map";
 import { drainRoutes } from "./routes/drains";
@@ -163,6 +164,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       await api.register(transectRoutes, { db: deps.db });
       await api.register(streetNetworkRoutes, { db: deps.db });
       await api.register(auditLogRoutes, { db: deps.db });
+      await api.register(safetyClearanceRoutes, { db: deps.db });
       await api.register(systemRoutes, { db: deps.db });
       await api.register(membershipRequestRoutes, {
         db: deps.db,

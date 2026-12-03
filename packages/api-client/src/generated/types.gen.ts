@@ -3584,6 +3584,43 @@ export type ListAuditLogEntriesResponses = {
 
 export type ListAuditLogEntriesResponse = ListAuditLogEntriesResponses[keyof ListAuditLogEntriesResponses];
 
+export type PassSafetyTestData = {
+    body: PassSafetyTestRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/safety-clearances';
+};
+
+export type PassSafetyTestErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type PassSafetyTestError = PassSafetyTestErrors[keyof PassSafetyTestErrors];
+
+export type PassSafetyTestResponses = {
+    /**
+     * Default Response
+     */
+    200: SafetyClearance;
+    /**
+     * Default Response
+     */
+    201: SafetyClearance;
+};
+
+export type PassSafetyTestResponse = PassSafetyTestResponses[keyof PassSafetyTestResponses];
+
 export type TriggerTestErrorData = {
     body?: never;
     path?: never;
