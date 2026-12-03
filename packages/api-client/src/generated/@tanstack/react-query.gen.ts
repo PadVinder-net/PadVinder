@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addMembers, addOrganizationAdmin, addPlatformAdmin, applyDrainImport, approveMembershipRequest, createDrainImport, createMembershipRequest, createOrganization, createSpecies, createTransect, createWorkingGroup, deleteMe, deleteUser, discardDrainImport, downloadDrains, findAccount, getAppMap, getDrain, getDrainImport, getHealth, getMe, getMembershipRequest, getOrganization, getStreetNetwork, getTransect, getVersion, listAuditLogEntries, listDrainImportMap, listDrainImportRows, listDrainMapPoints, listDrains, listManagedWorkingGroups, listMembers, listMembershipRequests, listOrganizations, listPasskeys, listPlatformAdmins, listReviewableMembershipRequests, listSpecies, listTransectMap, listTransects, listWorkingGroups, type Options, passSafetyTest, rejectMembershipRequest, removeMembership, removeOrganizationAdmin, removePasskey, removePlatformAdmin, reportProblem, resetOrganizationAdminPasskeys, resetPlatformAdminPasskeys, retryDrainImport, triggerTestError, updateMe, updateMembership, updateOrganization, updateSpecies, updateTransect, updateWorkingGroup, withdrawMembershipRequest } from '../sdk.gen';
-import type { AddMembersData, AddMembersError, AddMembersResponse2, AddOrganizationAdminData, AddOrganizationAdminError, AddOrganizationAdminResponse, AddPlatformAdminData, AddPlatformAdminError, AddPlatformAdminResponse, ApplyDrainImportData, ApplyDrainImportError, ApplyDrainImportResponse, ApproveMembershipRequestData, ApproveMembershipRequestError, ApproveMembershipRequestResponse, CreateDrainImportData, CreateDrainImportError, CreateDrainImportResponse, CreateMembershipRequestData, CreateMembershipRequestError, CreateMembershipRequestResponse, CreateOrganizationData, CreateOrganizationError, CreateOrganizationResponse, CreateSpeciesData, CreateSpeciesError, CreateSpeciesResponse, CreateTransectData, CreateTransectError, CreateTransectResponse, CreateWorkingGroupData, CreateWorkingGroupError, CreateWorkingGroupResponse, DeleteMeData, DeleteMeError, DeleteMeResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DiscardDrainImportData, DiscardDrainImportError, DiscardDrainImportResponse, DownloadDrainsData, DownloadDrainsError, DownloadDrainsResponse, FindAccountData, FindAccountError, FindAccountResponse, GetAppMapData, GetAppMapError, GetAppMapResponse, GetDrainData, GetDrainError, GetDrainImportData, GetDrainImportError, GetDrainImportResponse, GetDrainResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMembershipRequestData, GetMembershipRequestError, GetMembershipRequestResponse, GetMeResponse, GetOrganizationData, GetOrganizationError, GetOrganizationResponse, GetStreetNetworkData, GetStreetNetworkError, GetStreetNetworkResponse, GetTransectData, GetTransectError, GetTransectResponse, GetVersionData, GetVersionResponse, ListAuditLogEntriesData, ListAuditLogEntriesError, ListAuditLogEntriesResponse, ListDrainImportMapData, ListDrainImportMapError, ListDrainImportMapResponse, ListDrainImportRowsData, ListDrainImportRowsError, ListDrainImportRowsResponse, ListDrainMapPointsData, ListDrainMapPointsError, ListDrainMapPointsResponse, ListDrainsData, ListDrainsError, ListDrainsResponse, ListManagedWorkingGroupsData, ListManagedWorkingGroupsError, ListManagedWorkingGroupsResponse, ListMembersData, ListMembersError, ListMembershipRequestsData, ListMembershipRequestsError, ListMembershipRequestsResponse, ListMembersResponse, ListOrganizationsData, ListOrganizationsError, ListOrganizationsResponse, ListPasskeysData, ListPasskeysError, ListPasskeysResponse, ListPlatformAdminsData, ListPlatformAdminsError, ListPlatformAdminsResponse, ListReviewableMembershipRequestsData, ListReviewableMembershipRequestsError, ListReviewableMembershipRequestsResponse, ListSpeciesData, ListSpeciesError, ListSpeciesResponse, ListTransectMapData, ListTransectMapError, ListTransectMapResponse, ListTransectsData, ListTransectsError, ListTransectsResponse, ListWorkingGroupsData, ListWorkingGroupsError, ListWorkingGroupsResponse, PassSafetyTestData, PassSafetyTestError, PassSafetyTestResponse, RejectMembershipRequestData, RejectMembershipRequestError, RejectMembershipRequestResponse, RemoveMembershipData, RemoveMembershipError, RemoveMembershipResponse, RemoveOrganizationAdminData, RemoveOrganizationAdminError, RemoveOrganizationAdminResponse, RemovePasskeyData, RemovePasskeyError, RemovePasskeyResponse, RemovePlatformAdminData, RemovePlatformAdminError, RemovePlatformAdminResponse, ReportProblemData, ReportProblemError, ReportProblemResponse, ResetOrganizationAdminPasskeysData, ResetOrganizationAdminPasskeysError, ResetOrganizationAdminPasskeysResponse, ResetPlatformAdminPasskeysData, ResetPlatformAdminPasskeysError, ResetPlatformAdminPasskeysResponse, RetryDrainImportData, RetryDrainImportError, RetryDrainImportResponse, TriggerTestErrorData, TriggerTestErrorError, UpdateMeData, UpdateMeError, UpdateMembershipData, UpdateMembershipError, UpdateMembershipResponse, UpdateMeResponse, UpdateOrganizationData, UpdateOrganizationError, UpdateOrganizationResponse, UpdateSpeciesData, UpdateSpeciesError, UpdateSpeciesResponse, UpdateTransectData, UpdateTransectError, UpdateTransectResponse, UpdateWorkingGroupData, UpdateWorkingGroupError, UpdateWorkingGroupResponse, WithdrawMembershipRequestData, WithdrawMembershipRequestError, WithdrawMembershipRequestResponse } from '../types.gen';
+import { addMembers, addOrganizationAdmin, addPlatformAdmin, applyDrainImport, approveMembershipRequest, createDrainImport, createMembershipRequest, createOrganization, createSpecies, createTransect, createWorkingGroup, deleteMe, deleteUser, discardDrainImport, downloadDrains, findAccount, getAppMap, getDrain, getDrainImport, getHealth, getMe, getMembershipRequest, getOrganization, getRound, getRunningRound, getStreetNetwork, getTransect, getVersion, listAuditLogEntries, listDrainImportMap, listDrainImportRows, listDrainMapPoints, listDrains, listManagedWorkingGroups, listMembers, listMembershipRequests, listOrganizations, listPasskeys, listPlatformAdmins, listReviewableMembershipRequests, listSpecies, listTransectMap, listTransects, listWorkingGroups, type Options, passSafetyTest, rejectMembershipRequest, removeMembership, removeOrganizationAdmin, removePasskey, removePlatformAdmin, reportProblem, resetOrganizationAdminPasskeys, resetPlatformAdminPasskeys, retryDrainImport, startRound, stopRound, triggerTestError, updateMe, updateMembership, updateOrganization, updateSpecies, updateTransect, updateWorkingGroup, withdrawMembershipRequest } from '../sdk.gen';
+import type { AddMembersData, AddMembersError, AddMembersResponse2, AddOrganizationAdminData, AddOrganizationAdminError, AddOrganizationAdminResponse, AddPlatformAdminData, AddPlatformAdminError, AddPlatformAdminResponse, ApplyDrainImportData, ApplyDrainImportError, ApplyDrainImportResponse, ApproveMembershipRequestData, ApproveMembershipRequestError, ApproveMembershipRequestResponse, CreateDrainImportData, CreateDrainImportError, CreateDrainImportResponse, CreateMembershipRequestData, CreateMembershipRequestError, CreateMembershipRequestResponse, CreateOrganizationData, CreateOrganizationError, CreateOrganizationResponse, CreateSpeciesData, CreateSpeciesError, CreateSpeciesResponse, CreateTransectData, CreateTransectError, CreateTransectResponse, CreateWorkingGroupData, CreateWorkingGroupError, CreateWorkingGroupResponse, DeleteMeData, DeleteMeError, DeleteMeResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DiscardDrainImportData, DiscardDrainImportError, DiscardDrainImportResponse, DownloadDrainsData, DownloadDrainsError, DownloadDrainsResponse, FindAccountData, FindAccountError, FindAccountResponse, GetAppMapData, GetAppMapError, GetAppMapResponse, GetDrainData, GetDrainError, GetDrainImportData, GetDrainImportError, GetDrainImportResponse, GetDrainResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMembershipRequestData, GetMembershipRequestError, GetMembershipRequestResponse, GetMeResponse, GetOrganizationData, GetOrganizationError, GetOrganizationResponse, GetRoundData, GetRoundError, GetRoundResponse, GetRunningRoundData, GetRunningRoundError, GetRunningRoundResponse, GetStreetNetworkData, GetStreetNetworkError, GetStreetNetworkResponse, GetTransectData, GetTransectError, GetTransectResponse, GetVersionData, GetVersionResponse, ListAuditLogEntriesData, ListAuditLogEntriesError, ListAuditLogEntriesResponse, ListDrainImportMapData, ListDrainImportMapError, ListDrainImportMapResponse, ListDrainImportRowsData, ListDrainImportRowsError, ListDrainImportRowsResponse, ListDrainMapPointsData, ListDrainMapPointsError, ListDrainMapPointsResponse, ListDrainsData, ListDrainsError, ListDrainsResponse, ListManagedWorkingGroupsData, ListManagedWorkingGroupsError, ListManagedWorkingGroupsResponse, ListMembersData, ListMembersError, ListMembershipRequestsData, ListMembershipRequestsError, ListMembershipRequestsResponse, ListMembersResponse, ListOrganizationsData, ListOrganizationsError, ListOrganizationsResponse, ListPasskeysData, ListPasskeysError, ListPasskeysResponse, ListPlatformAdminsData, ListPlatformAdminsError, ListPlatformAdminsResponse, ListReviewableMembershipRequestsData, ListReviewableMembershipRequestsError, ListReviewableMembershipRequestsResponse, ListSpeciesData, ListSpeciesError, ListSpeciesResponse, ListTransectMapData, ListTransectMapError, ListTransectMapResponse, ListTransectsData, ListTransectsError, ListTransectsResponse, ListWorkingGroupsData, ListWorkingGroupsError, ListWorkingGroupsResponse, PassSafetyTestData, PassSafetyTestError, PassSafetyTestResponse, RejectMembershipRequestData, RejectMembershipRequestError, RejectMembershipRequestResponse, RemoveMembershipData, RemoveMembershipError, RemoveMembershipResponse, RemoveOrganizationAdminData, RemoveOrganizationAdminError, RemoveOrganizationAdminResponse, RemovePasskeyData, RemovePasskeyError, RemovePasskeyResponse, RemovePlatformAdminData, RemovePlatformAdminError, RemovePlatformAdminResponse, ReportProblemData, ReportProblemError, ReportProblemResponse, ResetOrganizationAdminPasskeysData, ResetOrganizationAdminPasskeysError, ResetOrganizationAdminPasskeysResponse, ResetPlatformAdminPasskeysData, ResetPlatformAdminPasskeysError, ResetPlatformAdminPasskeysResponse, RetryDrainImportData, RetryDrainImportError, RetryDrainImportResponse, StartRoundData, StartRoundError, StartRoundResponse, StopRoundData, StopRoundError, StopRoundResponse, TriggerTestErrorData, TriggerTestErrorError, UpdateMeData, UpdateMeError, UpdateMembershipData, UpdateMembershipError, UpdateMembershipResponse, UpdateMeResponse, UpdateOrganizationData, UpdateOrganizationError, UpdateOrganizationResponse, UpdateSpeciesData, UpdateSpeciesError, UpdateSpeciesResponse, UpdateTransectData, UpdateTransectError, UpdateTransectResponse, UpdateWorkingGroupData, UpdateWorkingGroupError, UpdateWorkingGroupResponse, WithdrawMembershipRequestData, WithdrawMembershipRequestError, WithdrawMembershipRequestResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1098,6 +1098,76 @@ export const passSafetyTestMutation = (options?: Partial<Options<PassSafetyTestD
     };
     return mutationOptions;
 };
+
+/**
+ * Start a round on a drain route. Sending the same id again returns the stored round
+ */
+export const startRoundMutation = (options?: Partial<Options<StartRoundData>>): UseMutationOptions<StartRoundResponse, StartRoundError, Options<StartRoundData>> => {
+    const mutationOptions: UseMutationOptions<StartRoundResponse, StartRoundError, Options<StartRoundData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startRound({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Stop one's own round. Stopping it again keeps the first endedAt
+ */
+export const stopRoundMutation = (options?: Partial<Options<StopRoundData>>): UseMutationOptions<StopRoundResponse, StopRoundError, Options<StopRoundData>> => {
+    const mutationOptions: UseMutationOptions<StopRoundResponse, StopRoundError, Options<StopRoundData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await stopRound({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getRoundQueryKey = (options: Options<GetRoundData>) => createQueryKey('getRound', options);
+
+/**
+ * One's own round with its route, its drains and its checks
+ */
+export const getRoundOptions = (options: Options<GetRoundData>) => queryOptions<GetRoundResponse, GetRoundError, GetRoundResponse, ReturnType<typeof getRoundQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getRound({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getRoundQueryKey(options)
+});
+
+export const getRunningRoundQueryKey = (options?: Options<GetRunningRoundData>) => createQueryKey('getRunningRound', options);
+
+/**
+ * One's own running round with its route's name, or null
+ */
+export const getRunningRoundOptions = (options?: Options<GetRunningRoundData>) => queryOptions<GetRunningRoundResponse, GetRunningRoundError, GetRunningRoundResponse, ReturnType<typeof getRunningRoundQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getRunningRound({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getRunningRoundQueryKey(options)
+});
 
 /**
  * Throw a test error, to check error reporting (platform admins)

@@ -3621,6 +3621,142 @@ export type PassSafetyTestResponses = {
 
 export type PassSafetyTestResponse = PassSafetyTestResponses[keyof PassSafetyTestResponses];
 
+export type StartRoundData = {
+    body: StartRoundRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/rounds';
+};
+
+export type StartRoundErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type StartRoundError = StartRoundErrors[keyof StartRoundErrors];
+
+export type StartRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: Round;
+    /**
+     * Default Response
+     */
+    201: Round;
+};
+
+export type StartRoundResponse = StartRoundResponses[keyof StartRoundResponses];
+
+export type StopRoundData = {
+    body: StopRoundRequestInput;
+    path: {
+        roundId: string;
+    };
+    query?: never;
+    url: '/api/rounds/{roundId}/stop';
+};
+
+export type StopRoundErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type StopRoundError = StopRoundErrors[keyof StopRoundErrors];
+
+export type StopRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: Round;
+};
+
+export type StopRoundResponse = StopRoundResponses[keyof StopRoundResponses];
+
+export type GetRoundData = {
+    body?: never;
+    path: {
+        roundId: string;
+    };
+    query?: never;
+    url: '/api/rounds/{roundId}';
+};
+
+export type GetRoundErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetRoundError = GetRoundErrors[keyof GetRoundErrors];
+
+export type GetRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: RoundDetail;
+};
+
+export type GetRoundResponse = GetRoundResponses[keyof GetRoundResponses];
+
+export type GetRunningRoundData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/me/running-round';
+};
+
+export type GetRunningRoundErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+};
+
+export type GetRunningRoundError = GetRunningRoundErrors[keyof GetRunningRoundErrors];
+
+export type GetRunningRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: RunningRoundResponse;
+};
+
+export type GetRunningRoundResponse = GetRunningRoundResponses[keyof GetRunningRoundResponses];
+
 export type TriggerTestErrorData = {
     body?: never;
     path?: never;
