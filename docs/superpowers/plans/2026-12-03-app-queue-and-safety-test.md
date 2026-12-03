@@ -8,7 +8,7 @@
 
 **Tech Stack:** The existing stack, plus `idb` 8.0.4 (exact, ISC) in `apps/mobile` and `fake-indexeddb` 6.2.8 (exact, Apache-2.0, dev) for tests.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`, mainly "The safety test", "Writes and the queue" and "What browsers do". Read it and `AGENTS.md` in full before any task.
+**Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`, mainly "The safety test", "Writes and the queue" and "What browsers do". Read it, `AGENTS.md` in full and the topic guides in `docs/agents/` that it names for the areas you touch before any task.
 
 **This is plan 2 of 4. Builds on** plan 1, `docs/superpowers/plans/2026-12-03-drain-checks-server.md`, merged: read its "What the later plans build on" and "Deviations" and use the built names. The round plan (`2026-12-03-app-round.md`) builds on this one through "What the round plan builds on".
 
@@ -25,7 +25,7 @@ On 3 December 2026, in the repository at `f7ec332`, on npm and on the web:
 
 ## Global Constraints
 
-- `AGENTS.md` applies in full: phone only, Dutch with "je", sentence case, device features in their own module, `pnpm check` before every commit, new stories with reference images from `pnpm screenshots:update` (Docker), committed.
+- `AGENTS.md` and its topic guides (`docs/agents/`) apply in full: phone only, Dutch with "je", sentence case, device features in their own module, `pnpm check` before every commit, new stories with reference images from `pnpm screenshots:update` (Docker), committed.
 - **A queued item is never thrown away silently.** It leaves the queue only after a 2xx, or when the person taps Verwijder on a refused item and confirms.
 - **The queue belongs to one account.** Items carry `accountId`; only the logged-in account's items are sent or shown. Logging out keeps them; logging in as the same account sends them; another account never sends or sees them.
 - **Passing the test is not queued:** "Ik ga akkoord" sends directly and needs a connection.
@@ -206,12 +206,12 @@ test("remove deletes a refused item and refuses to delete a waiting one", ...);
 
 ---
 
-### Task 5: The safety gate in the app, Meer, end-to-end test, AGENTS.md, pull request
+### Task 5: The safety gate in the app, Meer, end-to-end test, agent guides, pull request
 
 **Files:**
 
 - Create: `apps/mobile/src/safety/safety-gate.tsx` (provider, host and hook), `apps/mobile/src/safety/safety-test-flow.tsx`, `apps/mobile/src/screens/more/safety-test-screen.tsx`, `e2e/mobile-safety-test.spec.ts`, `e2e/helpers/safety.ts`
-- Modify: `apps/mobile/src/auth/auth-gate.tsx`, `apps/mobile/src/router.tsx` (`more/safety-test`), `apps/mobile/src/screens/more/more-menu.tsx`, `AGENTS.md`
+- Modify: `apps/mobile/src/auth/auth-gate.tsx`, `apps/mobile/src/router.tsx` (`more/safety-test`), `apps/mobile/src/screens/more/more-menu.tsx`, `AGENTS.md`, `docs/agents/drain-checks.md`, `docs/agents/frontend.md`, `docs/agents/testing.md`
 - Test: `apps/mobile/src/safety/safety-gate.test.tsx`, `apps/mobile/src/screens/more/safety-test-screen.test.tsx`
 
 **Interfaces:**
@@ -225,12 +225,11 @@ test("remove deletes a refused item and refuses to delete a waiting one", ...);
 - [ ] **Step 1: Write the failing tests.** `safety-gate.test.tsx`: with a clearance `next` runs at once; without one the sheet shows, `Niet nu` runs nothing, passing runs `next` once; `Sluit` halfway keeps nothing (opening again starts at the explanation); offline at `Ik ga akkoord` shows the text and a retry sends the same ID. `e2e/mobile-safety-test.spec.ts` (Pixel 7): a new volunteer opens Meer, Veiligheidstoets, answers question 1 wrong once, finishes, ticks three, is offline at `Ik ga akkoord` (`context.setOffline(true)`) and sees the text, goes online, accepts, and sees `Gedaan op`.
 - [ ] **Step 2: Run.** `pnpm test apps/mobile/src/safety apps/mobile/src/screens/more`, and with `pnpm dev` running `pnpm test:e2e e2e/mobile-safety-test.spec.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: AGENTS.md.**
-  - "Current state": one sentence with the date and this plan's path: the queue, the connection bar, the app's toaster and the safety test exist in the app; the round follows in `2026-12-03-app-round.md`.
-  - "Frontend": a paragraph "The field queue": `apps/mobile/src/lib/field-queue/` (the storage format `FieldQueueItem` version 1 in `padvinder-field-queue`, the classifier, the sender under the Web Lock `padvinder-field-queue`, `field-writes.ts` as the one place that makes items, `useFieldQueue`); every field write goes through it, never through a generated mutation; passing the test does not.
-  - "Frontend": the safety gate (`useSafetyGate().requireClearance`), the `RootLayout` with the bar and the toaster, `BottomSheet`.
-  - "Tests": `fake-indexeddb/auto` in the app's Vitest setup; `grantSafetyClearance` in `e2e/helpers/safety.ts`.
-  - "Tech stack" table, Frontend: a row "Field queue storage: IndexedDB through `idb` 8.0.4 (exact); `fake-indexeddb` 6.2.8 in tests (exact)", Decided.
+- [ ] **Step 4: AGENTS.md and the topic guides** (no progress notes).
+  - `docs/agents/drain-checks.md`, a section "## The field queue": `apps/mobile/src/lib/field-queue/` (the storage format `FieldQueueItem` version 1 in `padvinder-field-queue`, the classifier, the sender under the Web Lock `padvinder-field-queue`, `field-writes.ts` as the one place that makes items, `useFieldQueue`); every field write goes through it, never through a generated mutation; passing the test does not.
+  - `docs/agents/drain-checks.md`, a section "## The safety test in the app": `useSafetyGate().requireClearance`, the overlay, `/more/safety-test`. `docs/agents/frontend.md`: the `RootLayout` with the bar and the toaster, `BottomSheet`.
+  - `docs/agents/testing.md`: `fake-indexeddb/auto` in the app's Vitest setup; `grantSafetyClearance` in `e2e/helpers/safety.ts`.
+  - `AGENTS.md`, "Tech stack" table, Frontend: a row "Field queue storage: IndexedDB through `idb` 8.0.4 (exact); `fake-indexeddb` 6.2.8 in tests (exact)", Decided.
 - [ ] **Step 5: Run.** `pnpm format && pnpm check && pnpm build`, and `pnpm test:e2e`. Expected: PASS.
 - [ ] **Step 6: Commit, push, open the pull request** "The app's queue, connection bar and safety test (slice 4)", whose body lists "What the round plan builds on" and ends with the line your session's instructions give.
 

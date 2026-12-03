@@ -8,7 +8,7 @@
 
 **Tech Stack:** The existing stack. No new dependency, no migration.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`, mainly "The portal", "Check status" and "API". Read it and `AGENTS.md` in full before any task.
+**Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`, mainly "The portal", "Check status" and "API". Read it, `AGENTS.md` in full and the topic guides in `docs/agents/` that it names for the areas you touch before any task.
 
 **This is plan 4 of 4. Builds on** plan 1 (`2026-12-03-drain-checks-server.md`), merged: read its "What the later plans build on" and "Deviations" and use the built names, among them `StatusChip` and the texts of `packages/ui/src/lib/drain-checks.ts`. It does not need plans 2 and 3 and can be built beside them; it touches `useAccessLiveUpdates` only to add one refetch.
 
@@ -23,7 +23,7 @@ In the repository at `f7ec332` (3 December 2026):
 
 ## Global Constraints
 
-- `AGENTS.md` applies in full; the portal is for laptops (stories with `visualViewport`); `pnpm check` before every commit; reference images from `pnpm screenshots:update` (Docker).
+- `AGENTS.md` and its topic guides (`docs/agents/`) apply in full; the portal is for laptops (stories with `visualViewport`); `pnpm check` before every commit; reference images from `pnpm screenshots:update` (Docker).
 - **Names follow "Who sees names"** through `describeCheckPerson` with `effectiveActor(actor)` as the viewer; every answer that carries a person is tested on its raw JSON. No email address, phone number or user ID in any new field.
 - **A removed check counts nowhere and shows nowhere**; a changed one is marked `gewijzigd`.
 - **This season** is `seasonOf(now)` from contracts; counts and the list use it.
@@ -152,11 +152,11 @@ test("the raw JSON names only people the viewer may see", async () => {
 
 ---
 
-### Task 5: The pages, end-to-end test, AGENTS.md, pull request
+### Task 5: The pages, end-to-end test, agent guides, pull request
 
 **Files:**
 
-- Modify: `apps/portal/src/pages/drains-page.tsx`, `transects-page.tsx`, `transect-page.tsx`, `AGENTS.md`
+- Modify: `apps/portal/src/pages/drains-page.tsx`, `transects-page.tsx`, `transect-page.tsx`, `docs/agents/drains.md`, `docs/agents/transects.md`
 - Create: `e2e/portal-drain-checks.spec.ts`
 - Test: `apps/portal/src/pages/drains-page.test.tsx`, `transect-page.test.tsx`
 
@@ -168,10 +168,9 @@ test("the raw JSON names only people the viewer may see", async () => {
 - [ ] **Step 1: Write the failing tests:** the page reads `?filter=due`; a selected drain shows its checks and closing removes `drainId` from the address; the transect page shows `Wordt nu gelopen door …`. `e2e/portal-drain-checks.spec.ts` (laptop): a fresh organization with drains and a route (`importDrains`, `createDrainRoute`), a volunteer with `grantSafetyClearance` who posts a check through the API (`context.request` with `Origin`), then the admin (`confirmSession` not needed: no passkey) opens Putten, sees `Net gecontroleerd` on that drain, filters `Aan de beurt` and no longer sees it, opens it and sees the check with the volunteer's name.
 - [ ] **Step 2: Run.** `pnpm test apps/portal`, and with `pnpm dev` running `pnpm test:e2e e2e/portal-drain-checks.spec.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: AGENTS.md.**
-  - "Current state": one sentence with the date and this plan's path: the portal shows check status, the two filters, a drain's checks and the routes' status; with it slice 4 is done.
-  - "Drains in the portal": the new columns, the filters `due` and `failedThreeTimes`, `DrainChecksPanel` and `GET /api/drains/{drainId}/checks` (`drainCheck.list`).
-  - "Transects in the portal": the status column and the running round line.
+- [ ] **Step 4: The topic guides** (no progress notes).
+  - `docs/agents/drains.md`, "Drains in the portal": the new columns, the filters `due` and `failedThreeTimes`, `DrainChecksPanel` and `GET /api/drains/{drainId}/checks` (`drainCheck.list`).
+  - `docs/agents/transects.md`, "Transects in the portal": the status column and the running round line.
 - [ ] **Step 5: Run.** `pnpm format && pnpm check && pnpm build`, `pnpm test:e2e`. Expected: PASS.
 - [ ] **Step 6: Commit, push, open the pull request** "Drain checks in the portal: status, filters and a drain's checks (slice 4)", ending with the line your session's instructions give.
 

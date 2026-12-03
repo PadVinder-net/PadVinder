@@ -8,7 +8,7 @@
 
 **Tech Stack:** The existing stack. No new dependency; one migration.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`. Read it and `AGENTS.md` in full before any task.
+**Spec:** `docs/superpowers/specs/2026-12-03-drain-routes-and-drain-checks-design.md`. Read it, `AGENTS.md` in full and the topic guides in `docs/agents/` that it names for the areas you touch before any task.
 
 **This is plan 1 of 4.** The app's foundation (`2026-12-03-app-queue-and-safety-test.md`), the app's round (`2026-12-03-app-round.md`) and the portal (`2026-12-03-drain-checks-portal.md`) build on it through "What the later plans build on". The portal plan adds the portal's fields and filters to the drains and transects endpoints itself; this plan does not touch them.
 
@@ -28,7 +28,7 @@ In the repository at `f7ec332` (3 December 2026):
 
 ## Global Constraints
 
-- `AGENTS.md` applies in full: English code, Dutch copy, client-made UUIDv7 for every field write, `observedAt`/`receivedAt` kept apart, `timestamptz`, Amsterdam day boundaries, `pnpm check` before every commit, `pnpm db:generate` and `pnpm api:generate` committed.
+- `AGENTS.md` and its topic guides (`docs/agents/`) apply in full: English code, Dutch copy, client-made UUIDv7 for every field write, `observedAt`/`receivedAt` kept apart, `timestamptz`, Amsterdam day boundaries, `pnpm check` before every commit, `pnpm db:generate` and `pnpm api:generate` committed.
 - **The time of the action comes from the phone** (`startedAt`, `endedAt`, `observedAt`, `passedAt`); the server writes `received_at`, `last_activity_at`, `updated_at`, `ended_by`. A phone moment more than 5 minutes after the server's clock is 400 `invalid_request` at that field (`MAX_CLOCK_AHEAD_MS = 5 * 60_000`).
 - **Thresholds are constants in `packages/contracts`:** `DRAIN_RECHECK_DAYS = 2`, `DRAIN_DUE_DAYS = 7`, `CHECK_CHANGE_WINDOW_MS = 24 * 60 * 60_000`, `ROUND_IDLE_CLOSE_MS = 60 * 60_000`, `FAILED_ATTEMPTS_FLAG = 3`.
 - **No passkey for any of this:** `requiredConfirmation` is `none` for every new permission.
@@ -386,12 +386,13 @@ test("who may read the animal suggestions", () => expectStatuses(cast, { /* drai
 
 ---
 
-### Task 10: Seed, client hooks, live updates, AGENTS.md, pull request
+### Task 10: Seed, client hooks, live updates, agent guides, pull request
 
 **Files:**
 
 - Create: `packages/db/src/seed-drain-checks.ts`, `packages/api-client/src/drain-checks.ts`
-- Modify: `packages/db/src/seed.ts`, `packages/api-client/src/access-live-updates.ts`, `packages/api-client/src/index.ts`, `packages/api-client/openapi.json` and `src/generated/**` (by `pnpm api:generate`), `AGENTS.md`
+- Modify: `packages/db/src/seed.ts`, `packages/api-client/src/access-live-updates.ts`, `packages/api-client/src/index.ts`, `packages/api-client/openapi.json` and `src/generated/**` (by `pnpm api:generate`), `AGENTS.md`, `docs/agents/permissions.md`, `docs/agents/testing.md`
+- Create: `docs/agents/drain-checks.md`
 - Test: `packages/db/src/seed-drain-checks.test.ts`, `packages/api-client/src/drain-checks.test.tsx`, `access-live-updates.test.tsx`
 
 **Interfaces:**
@@ -403,13 +404,13 @@ test("who may read the animal suggestions", () => expectStatuses(cast, { /* drai
 - [ ] **Step 1: Write the failing tests.** The seed test: after `seed` on an empty database, `Rondje Noord`'s map status is `recentlyChecked`, `Stationsroute`'s `due`, one drain `failedThreeTimes`, both people have a current clearance; a second run adds nothing. The hook tests: `useRunningRound` loads; `rounds-changed` refetches the app map and the running round.
 - [ ] **Step 2: Run.** `pnpm test packages/db/src/seed-drain-checks.test.ts packages/api-client`. Expected: FAIL.
 - [ ] **Step 3: Implement**, then `pnpm api:generate`.
-- [ ] **Step 4: AGENTS.md.**
-  - "Current state": one sentence with the date and this plan's path: the server of slice 4 (safety clearance, rounds, drain checks, check status, `GET /api/map` additions, idle closing) exists; the app and portal follow in the three plans named above.
-  - "Data integrity", "Corrections keep history": add "Exception: a person's own drain check is changed in place within 24 hours, without earlier versions (slice 4 design, "Corrections")."
-  - Glossary: the six rows of the design's "Glossary additions".
-  - "Roles and permissions": the six permissions, `round.view`, `Decision` `safetyTest` and 403 `safety_test_required` (checked against the season of the action, `at`), `fieldRelationTo`.
-  - A new section "### Rounds and drain checks" after "### The app's map": the design's path; the tables and functions; the write rules (stored ID first, then permission; `round_unknown`; a check after closing; corrections in 24 hours; removal); check status from `packages/contracts/src/check-status.ts`; whose name shows (`describeCheckPerson`, `effectiveActor`); the worker's `round-closing`; the seed.
-  - "Seed data": the seeded rounds, checks and clearances.
+- [ ] **Step 4: AGENTS.md and the topic guides** (progress is not recorded there: GitHub is the source of truth).
+  - `AGENTS.md`, "Data integrity", "Corrections keep history": add "Exception: a person's own drain check is changed in place within 24 hours, without earlier versions (slice 4 design, "Corrections")."
+  - `AGENTS.md`, Glossary: the six rows of the design's "Glossary additions".
+  - `AGENTS.md`, "Topic guides": a row for `docs/agents/drain-checks.md` ("Rounds, drain checks, the safety test, check status, the field queue").
+  - `docs/agents/permissions.md`, "The permission module" (and `AGENTS.md`, "Permissions in code", where it lists permissions): the six permissions, `round.view`, `Decision` `safetyTest` and 403 `safety_test_required` (checked against the season of the action, `at`), `fieldRelationTo`.
+  - A new guide `docs/agents/drain-checks.md`, in the form of the other guides, section "## Rounds and drain checks": the design's path; the tables and functions; the write rules (stored ID first, then permission; `round_unknown`; a check after closing; corrections in 24 hours; removal); check status from `packages/contracts/src/check-status.ts`; whose name shows (`describeCheckPerson`, `effectiveActor`); the worker's `round-closing`; the seed.
+  - `docs/agents/testing.md`, "Seed data": the seeded rounds, checks and clearances; "Permission tests": `expectStatuses` takes `"safety_test_required"`.
 - [ ] **Step 5: Run.** `pnpm format && pnpm check`, then `pnpm dev` once and `pnpm db:seed` on the workspace database. Expected: PASS, and the seed runs twice without error.
 - [ ] **Step 6: Commit, push, open the pull request** "Drain checks on the server: safety clearance, rounds, checks and status (slice 4)", whose body lists "What the later plans build on" and ends with the line your session's instructions give.
 
