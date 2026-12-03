@@ -224,3 +224,14 @@ export {
 } from "./components/app-map/location-intro-sheet";
 export { LocationButton, type LocationButtonProps } from "./components/app-map/location-button";
 export { MapNotice, type MapNoticeProps } from "./components/app-map/map-notice";
+export {
+  ageText,
+  checkPersonText,
+  checkResultText,
+  drainStatusLabel,
+  failureReasonLabel,
+  lastAttemptText,
+  lastCheckText,
+  routeStatusLabel,
+} from "./lib/drain-checks";
+export { StatusChip, type StatusChipProps } from "./components/drain-check/status-chip";
