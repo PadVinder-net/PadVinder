@@ -7,7 +7,7 @@ import {
   Toaster,
   type RefusedItem,
 } from "@padvinder/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router";
 import { useFieldQueue } from "../lib/field-queue/field-queue-provider";
 import type { FieldQueueItem } from "../lib/field-queue/queue-item";
@@ -43,23 +43,50 @@ export function refusedItem(item: FieldQueueItem): RefusedItem {
 }
 
 /**
+ * Publishes the connection bar's height as `--connection-bar-height` on the root element (0px
+ * without a bar), so a screen sized to the viewport, such as the map, leaves room for it.
+ */
+function useConnectionBarHeight() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const style = document.documentElement.style;
+    const publish = () =>
+      style.setProperty("--connection-bar-height", `${element.getBoundingClientRect().height}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--connection-bar-height");
+    };
+  }, []);
+  return ref;
+}
+
+/**
  * Around every screen, tabbed or full screen: the connection bar, the refused items, the toasts.
  */
 export function RootLayout() {
   const { waiting, refused, online, remove } = useFieldQueue();
   const [showRefused, setShowRefused] = useState(false);
+  const barRef = useConnectionBarHeight();
   // Closed once nothing is refused, so a later refusal does not open the sheet by itself.
   if (showRefused && refused.length === 0) setShowRefused(false);
   return (
     <>
-      <ConnectionBar
-        online={online}
-        waitingCount={waiting.length}
-        waitingCheckCount={waiting.filter(isCheck).length}
-        refusedCheckCount={refused.filter(isCheck).length}
-        refusedRoundCount={refused.filter((item) => !isCheck(item)).length}
-        onOpenRefused={() => setShowRefused(true)}
-      />
+      {/* Sticky here, as the bar's own sticky only holds inside its parent. */}
+      <div ref={barRef} className="sticky top-0 z-20">
+        <ConnectionBar
+          online={online}
+          waitingCount={waiting.length}
+          waitingCheckCount={waiting.filter(isCheck).length}
+          refusedCheckCount={refused.filter(isCheck).length}
+          refusedRoundCount={refused.filter((item) => !isCheck(item)).length}
+          onOpenRefused={() => setShowRefused(true)}
+        />
+      </div>
       {showRefused ? (
         <RefusedItemsSheet
           items={refused.map(refusedItem)}
