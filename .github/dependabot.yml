@@ -25,7 +25,7 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # packages/api-client pins typescript 6.0.3 for @hey-api/openapi-ts, which crashes
-      # on TypeScript 7 (see AGENTS.md, "Toolchain notes"). Ignoring by version would also
+      # on TypeScript 7 (see docs/agents/development.md, "Toolchain notes"). Ignoring by version would also
       # block updates of the root TypeScript 7, so ignore majors: a new TypeScript major
       # is a deliberate change anyway. Remove this when hey-api supports TypeScript 7.
       - dependency-name: typescript
