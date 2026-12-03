@@ -1,5 +1,5 @@
 import type { LiveEvent } from "@padvinder/contracts";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
@@ -25,6 +25,7 @@ import {
   type WithdrawMembershipRequestResult,
 } from "./membership-requests";
 import { liveEventsChannel, notify } from "./notifications";
+import { lockWaitCount } from "./sql";
 import {
   auditLogEntries,
   membershipRequests,
@@ -366,13 +367,7 @@ async function holdUncommittedRow(row: typeof membershipRequests.$inferInsert) {
     async commitWhenBlocked() {
       let sawBlocked = false;
       for (let i = 0; i < 100 && !sawBlocked; i++) {
-        const [blocked] = await db()
-          .execute<{ n: number }>(
-            sql`select count(*)::int as n from pg_stat_activity
-              where datname = current_database() and wait_event_type = 'Lock'`,
-          )
-          .then((r) => r.rows);
-        sawBlocked = blocked!.n > 0;
+        sawBlocked = (await lockWaitCount(db())) > 0;
         if (!sawBlocked) await new Promise((resolve) => setTimeout(resolve, 20));
       }
       commit();
@@ -813,7 +808,11 @@ async function holdRowAndSetStatus(id: string, status: "approved" | "withdrawn")
   let locked!: () => void;
   const ready = new Promise<void>((resolve) => (locked = resolve));
   const done = db().transaction(async (tx) => {
-    await tx.execute(sql`select id from membership_requests where id = ${id} for update`);
+    await tx
+      .select({ id: membershipRequests.id })
+      .from(membershipRequests)
+      .where(eq(membershipRequests.id, id))
+      .for("update");
     await tx
       .update(membershipRequests)
       .set({ status, decidedAt: now })
@@ -826,13 +825,7 @@ async function holdRowAndSetStatus(id: string, status: "approved" | "withdrawn")
     async commitWhenBlocked() {
       let sawBlocked = false;
       for (let i = 0; i < 100 && !sawBlocked; i++) {
-        const [blocked] = await db()
-          .execute<{ n: number }>(
-            sql`select count(*)::int as n from pg_stat_activity
-              where datname = current_database() and wait_event_type = 'Lock'`,
-          )
-          .then((r) => r.rows);
-        sawBlocked = blocked!.n > 0;
+        sawBlocked = (await lockWaitCount(db())) > 0;
         if (!sawBlocked) await new Promise((resolve) => setTimeout(resolve, 20));
       }
       commit();

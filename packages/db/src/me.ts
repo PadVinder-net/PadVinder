@@ -1,4 +1,4 @@
-import { and, asc, eq, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "./client";
 import { getCurrentMembershipRequest, type MembershipRequestRecord } from "./membership-requests";
 import {
@@ -7,6 +7,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { dutchOrder } from "./sql";
 
 /**
  * The working groups and organizations of a user, with their names, for `/api/me`. The profile
@@ -27,8 +28,6 @@ export type MeRoles = {
   /** See `getCurrentMembershipRequest`. */
   membershipRequest: MembershipRequestRecord | null;
 };
-
-const dutch = (column: AnyColumn) => sql`${column} collate "nl-NL-x-icu"`;
 
 /**
  * The memberships and administrator rights of a user, sorted in Dutch order. Memberships of
@@ -52,8 +51,8 @@ export async function getMeRoles(db: Db, userId: string): Promise<MeRoles> {
       .innerJoin(organizations, eq(organizations.id, workingGroups.organizationId))
       .where(and(eq(workingGroupMemberships.userId, userId), eq(workingGroups.active, true)))
       .orderBy(
-        asc(dutch(organizations.name)),
-        asc(dutch(workingGroups.name)),
+        asc(dutchOrder(organizations.name)),
+        asc(dutchOrder(workingGroups.name)),
         asc(workingGroups.id),
       ),
     db
@@ -61,7 +60,7 @@ export async function getMeRoles(db: Db, userId: string): Promise<MeRoles> {
       .from(organizationAdmins)
       .innerJoin(organizations, eq(organizations.id, organizationAdmins.organizationId))
       .where(eq(organizationAdmins.userId, userId))
-      .orderBy(asc(dutch(organizations.name)), asc(organizations.id)),
+      .orderBy(asc(dutchOrder(organizations.name)), asc(organizations.id)),
     getCurrentMembershipRequest(db, userId),
   ]);
   return {

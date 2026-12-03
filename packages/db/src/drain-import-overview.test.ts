@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createOrganization, createWorkingGroup } from "./admin";
@@ -11,6 +11,7 @@ import { createDrainImport, getDrainImport } from "./drain-imports";
 import { drainsStamp } from "./drains-lock";
 import type { MailJob } from "./mail-jobs";
 import { drainImportRows, drainImports, drains } from "./schema";
+import { distanceM } from "./sql";
 import { importTestDrains } from "./drains-testing";
 import { createTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -218,14 +219,17 @@ test("type_changed, moved_m and far_from_street are generated: SQL cannot write 
   await storeDrains(org, [{ id: "1", lon: LON, lat: south(3) }]);
   const id = await upload(org, [{ id: "1", lon: LON, lat: south(3) + 4 * M, type: "kolk 2" }]);
   await buildDrainImportOverview(t!.db, id, { queueMail });
-  for (const column of ["type_changed", "moved_m", "far_from_street"]) {
-    const value = column === "moved_m" ? "1" : "true";
+  const writes = [
+    ["type_changed", { typeChanged: true }],
+    ["moved_m", { movedM: 1 }],
+    ["far_from_street", { farFromStreet: true }],
+  ] as const;
+  for (const [column, set] of writes) {
+    // The schema's types leave generated columns out of `set`; the database is what refuses.
     const refused = await t!.db
-      .execute(
-        sql.raw(
-          `update drain_import_rows set ${column} = ${value} where drain_import_id = '${id}'`,
-        ),
-      )
+      .update(drainImportRows)
+      .set(set as never)
+      .where(eq(drainImportRows.drainImportId, id))
       .then(
         () => undefined,
         (error: Error) => error,
@@ -238,21 +242,21 @@ test("type_changed, moved_m and far_from_street are generated: SQL cannot write 
   const [row] = await rowsOf(id);
   expect(row).toMatchObject({ typeChanged: true });
   // The generated distance is the measured one, on geography.
-  const measured = await t!.db.execute<{ d: number }>(sql`
-    select st_distance(previous_location::geography, location::geography) as d
-    from drain_import_rows where drain_import_id = ${id}
-  `);
-  expect(row!.movedM).toBe(measured.rows[0]!.d);
+  const [measured] = await t!.db
+    .select({ d: distanceM(drainImportRows.previousLocation, drainImportRows.location) })
+    .from(drainImportRows)
+    .where(eq(drainImportRows.drainImportId, id));
+  expect(row!.movedM).toBe(measured!.d);
   expect(row!.movedM).toBeCloseTo(4, 0);
 });
 
 test("identical original coordinates are unchanged even when the stored location differs", async () => {
   const org = await newOrganization();
   await storeDrains(org, [{ id: "1", lon: LON, lat: south(3) }]);
-  await t!.db.execute(sql`
-    update drains set location = st_setsrid(st_makepoint(${LON}, ${south(6)}), 4326)
-    where organization_id = ${org.organizationId}
-  `);
+  await t!.db
+    .update(drains)
+    .set({ location: { x: LON, y: south(6) } })
+    .where(eq(drains.organizationId, org.organizationId));
   const id = await upload(org, [{ id: "1", lon: LON, lat: south(3) }]);
   await buildDrainImportOverview(t!.db, id, { queueMail });
   const [row] = await rowsOf(id);

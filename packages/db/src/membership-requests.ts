@@ -1,5 +1,5 @@
 import type { MembershipRequestStatus, WorkingGroupSummary } from "@padvinder/contracts";
-import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import type { Access } from "./access";
 import { recordAudit } from "./audit-log";
@@ -12,6 +12,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { advisoryXactLock, dutchOrder } from "./sql";
 
 /** A user creates at most this many requests in 24 hours (spec: one account must not be able to mail every coordinator again and again). */
 export const MEMBERSHIP_REQUESTS_PER_DAY = 5;
@@ -85,8 +86,8 @@ async function selectRequestsForReview(
   const order =
     options.order === "by-group"
       ? [
-          asc(sql`${organizations.name} collate "nl-NL-x-icu"`),
-          asc(sql`${workingGroups.name} collate "nl-NL-x-icu"`),
+          asc(dutchOrder(organizations.name)),
+          asc(dutchOrder(workingGroups.name)),
           asc(workingGroups.id),
           asc(membershipRequests.receivedAt),
           asc(membershipRequests.id),
@@ -175,7 +176,7 @@ export async function lockMembershipRequestsOfUser(
   tx: DbTransaction,
   userId: string,
 ): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_CLASS}, hashtext(${userId}))`);
+  await advisoryXactLock(tx, LOCK_CLASS, userId);
 }
 
 /** True for PostgreSQL's unique_violation (23505), also when Drizzle wrapped it in a cause. */

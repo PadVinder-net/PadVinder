@@ -1,8 +1,7 @@
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { recordAudit, THING_NAME_AUDIT_KEYS, type AuditDetails } from "./audit-log";
 import { auditLogEntries, organizations, users } from "./schema";
-import { createTestDatabase, type TestDatabase } from "./testing";
+import { createTestDatabase, truncateTable, type TestDatabase } from "./testing";
 
 let t: TestDatabase | undefined;
 beforeAll(async () => {
@@ -84,7 +83,7 @@ test("an entry cannot be deleted", async () => {
 
 test("the table cannot be truncated", async () => {
   await t!.db.transaction((tx) => recordAudit(tx, entry));
-  await expect(t!.db.execute(sql`truncate audit_log_entries`)).rejects.toThrow();
+  await expect(truncateTable(t!.db, auditLogEntries)).rejects.toThrow();
 });
 
 test.each<[AuditDetails]>([

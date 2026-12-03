@@ -1,9 +1,10 @@
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { AppMap, LineString } from "@padvinder/contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization, createWorkingGroup, updateWorkingGroup } from "./admin";
 import { getAppMap, appMapOrganizationIds, type AppMapAccess } from "./app-map";
 import { importTestDrains } from "./drains-testing";
+import { drains as drainsTable } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createTransect, getTransect, updateTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -82,10 +83,11 @@ async function newOrg(): Promise<Org> {
       { municipalId: "D-2", longitude: 5.1735, latitude: LAT + 5 * M },
     ],
   });
-  const rows = await t!.db.execute<{ id: string; municipal_id: string }>(
-    sql`select id, municipal_id from drains where organization_id = ${created.id}`,
-  );
-  const drains = Object.fromEntries(rows.rows.map((r) => [r.municipal_id, r.id]));
+  const rows = await t!.db
+    .select({ id: drainsTable.id, municipalId: drainsTable.municipalId })
+    .from(drainsTable)
+    .where(eq(drainsTable.organizationId, created.id));
+  const drains = Object.fromEntries(rows.map((r) => [r.municipalId, r.id]));
   const user = { kind: "user" as const, userId: created.adminUserId };
   const route = (workingGroupId: string, n: string, ids: string[]) =>
     createTransect(

@@ -1,6 +1,6 @@
 import { createServer } from "node:net";
+import { schemaExists } from "@padvinder/db";
 import { createTestDatabase, startStallingProxy, type TestDatabase } from "@padvinder/db/testing";
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { testEnv } from "./test-env";
 import { createTestLogger } from "@padvinder/logging/testing";
@@ -80,12 +80,7 @@ test("touches no mail queue at boot: pg-boss connects on the first mail", async 
   );
   try {
     expect((await fetch(`http://127.0.0.1:${port}/api/version`)).status).toBe(200);
-    const {
-      rows: [row],
-    } = await t!.db.execute<{ exists: boolean }>(
-      sql`select exists (select 1 from pg_namespace where nspname = 'pgboss') as "exists"`,
-    );
-    expect(row!.exists).toBe(false);
+    expect(await schemaExists(t!.db, "pgboss")).toBe(false);
   } finally {
     await api.stop();
   }

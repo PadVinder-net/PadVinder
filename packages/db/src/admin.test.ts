@@ -1,5 +1,5 @@
 import type { LiveEvent } from "@padvinder/contracts";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import pg from "pg";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
@@ -804,14 +804,18 @@ async function atTheSameMoment<A, B>(
 }
 
 const shareAdminRows = (organizationId: string) => (tx: DbTransaction) =>
-  tx.execute(
-    sql`select user_id from organization_admins where organization_id = ${organizationId} for share`,
-  );
+  tx
+    .select({ userId: organizationAdmins.userId })
+    .from(organizationAdmins)
+    .where(eq(organizationAdmins.organizationId, organizationId))
+    .for("share");
 
 const shareMemberships = (workingGroupId: string) => (tx: DbTransaction) =>
-  tx.execute(
-    sql`select id from working_group_memberships where working_group_id = ${workingGroupId} for share`,
-  );
+  tx
+    .select({ id: workingGroupMemberships.id })
+    .from(workingGroupMemberships)
+    .where(eq(workingGroupMemberships.workingGroupId, workingGroupId))
+    .for("share");
 
 test("two admins removing each other at the same moment leave one", async () => {
   const { id: organizationId, adminUserId: a } = await newOrganization();

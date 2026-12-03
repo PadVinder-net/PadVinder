@@ -3,7 +3,7 @@ import {
   type AccountDeletionBlocker,
   type AccountSummary,
 } from "@padvinder/contracts";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   countCoordinators,
   countOrganizationAdmins,
@@ -30,6 +30,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { dutchOrder } from "./sql";
 
 /** Shown wherever the name of a deleted account would appear. */
 export const DELETED_ACCOUNT_NAME = "Verwijderd account";
@@ -53,8 +54,6 @@ export type DeleteAccountResult =
   /** `kept`: only with `onlyIfUnused`, for an account that is in use. */
   | { outcome: "deleted" | "not_found" | "last_platform_admin" | "kept" }
   | { outcome: "blocked"; blockers: AccountDeletionBlocker[] };
-
-const dutch = (column: Parameters<typeof asc>[0]) => sql`${column} COLLATE "nl-NL-x-icu"`;
 
 /** The locks `deleteAccount` holds on the organizations and working groups of the user. */
 type HeldLocks = { organizationIds: Set<string>; workingGroupIds: Set<string> };
@@ -132,7 +131,11 @@ async function findBlockers(tx: DbTransaction, userId: string): Promise<AccountD
           .from(workingGroups)
           .innerJoin(organizations, eq(organizations.id, workingGroups.organizationId))
           .where(inArray(workingGroups.id, onlyCoordinatorOf))
-          .orderBy(dutch(workingGroups.name), dutch(organizations.name), asc(workingGroups.id));
+          .orderBy(
+            dutchOrder(workingGroups.name),
+            dutchOrder(organizations.name),
+            asc(workingGroups.id),
+          );
   const organizationBlockers =
     onlyAdminOf.length === 0
       ? []
@@ -143,7 +146,7 @@ async function findBlockers(tx: DbTransaction, userId: string): Promise<AccountD
           })
           .from(organizations)
           .where(inArray(organizations.id, onlyAdminOf))
-          .orderBy(dutch(organizations.name), asc(organizations.id));
+          .orderBy(dutchOrder(organizations.name), asc(organizations.id));
   return [
     ...groupBlockers.map((row) => ({ role: "coordinator" as const, ...row })),
     ...organizationBlockers.map((row) => ({
@@ -375,9 +378,9 @@ export async function findAccountByEmail(db: Db, email: string): Promise<Account
       .innerJoin(organizations, eq(organizations.id, workingGroups.organizationId))
       .where(eq(workingGroupMemberships.userId, user.id))
       .orderBy(
-        dutch(organizations.name),
+        dutchOrder(organizations.name),
         asc(organizations.id),
-        dutch(workingGroups.name),
+        dutchOrder(workingGroups.name),
         asc(workingGroups.id),
       ),
     db
@@ -385,7 +388,7 @@ export async function findAccountByEmail(db: Db, email: string): Promise<Account
       .from(organizationAdmins)
       .innerJoin(organizations, eq(organizations.id, organizationAdmins.organizationId))
       .where(eq(organizationAdmins.userId, user.id))
-      .orderBy(dutch(organizations.name), asc(organizations.id)),
+      .orderBy(dutchOrder(organizations.name), asc(organizations.id)),
   ]);
   return {
     ...user,

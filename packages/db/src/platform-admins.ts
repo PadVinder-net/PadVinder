@@ -1,8 +1,9 @@
 import type { PlatformAdmin } from "@padvinder/contracts";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db } from "./client";
 import { users } from "./schema";
 import { userHasPasskey } from "./passkeys";
+import { dutchOrder } from "./sql";
 import { userHasLoggedIn } from "./users";
 
 /**
@@ -21,5 +22,5 @@ export async function listPlatformAdmins(db: Db): Promise<PlatformAdmin[]> {
     })
     .from(users)
     .where(and(eq(users.isPlatformAdmin, true), isNull(users.deletedAt)))
-    .orderBy(asc(sql`${users.name} collate "nl-NL-x-icu"`), asc(users.email));
+    .orderBy(asc(dutchOrder(users.name)), asc(users.email));
 }

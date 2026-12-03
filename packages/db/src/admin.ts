@@ -1,5 +1,5 @@
 import { DELETED_ACCOUNT_EMAIL_DOMAIN, emailAddressSchema } from "@padvinder/contracts";
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, isNull, ne } from "drizzle-orm";
 import { recordAudit, type AuditAction, type AuditActor, type AuditDetails } from "./audit-log";
 import type { Db, DbTransaction } from "./client";
 import type { QueueMail } from "./mail-jobs";
@@ -11,6 +11,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { advisoryXactLock, dutchOrder } from "./sql";
 
 export type AdminErrorCode =
   | "organization_not_found"
@@ -125,7 +126,7 @@ const PLATFORM_ADMIN_LOCK = 7_301_100_001;
  * Held until the transaction ends.
  */
 export async function lockPlatformAdmins(tx: DbTransaction): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${PLATFORM_ADMIN_LOCK})`);
+  await advisoryXactLock(tx, PLATFORM_ADMIN_LOCK);
 }
 
 /**
@@ -730,10 +731,15 @@ export async function listOrganizations(db: Db): Promise<
     .select({
       id: organizations.id,
       name: organizations.name,
-      hasAdmin: sql<boolean>`exists (select 1 from ${organizationAdmins} where ${organizationAdmins.organizationId} = ${organizations.id})`,
+      hasAdmin: exists(
+        db
+          .select({ userId: organizationAdmins.userId })
+          .from(organizationAdmins)
+          .where(eq(organizationAdmins.organizationId, organizations.id)),
+      ).mapWith(Boolean),
     })
     .from(organizations)
-    .orderBy(sql`${organizations.name} COLLATE "nl-NL-x-icu"`, asc(organizations.id));
+    .orderBy(dutchOrder(organizations.name), asc(organizations.id));
   const groups = await db
     .select({
       id: workingGroups.id,
@@ -741,10 +747,20 @@ export async function listOrganizations(db: Db): Promise<
       name: workingGroups.name,
       city: workingGroups.city,
       active: workingGroups.active,
-      hasCoordinator: sql<boolean>`exists (select 1 from ${workingGroupMemberships} where ${workingGroupMemberships.workingGroupId} = ${workingGroups.id} and ${workingGroupMemberships.isCoordinator})`,
+      hasCoordinator: exists(
+        db
+          .select({ id: workingGroupMemberships.id })
+          .from(workingGroupMemberships)
+          .where(
+            and(
+              eq(workingGroupMemberships.workingGroupId, workingGroups.id),
+              workingGroupMemberships.isCoordinator,
+            ),
+          ),
+      ).mapWith(Boolean),
     })
     .from(workingGroups)
-    .orderBy(sql`${workingGroups.name} COLLATE "nl-NL-x-icu"`, asc(workingGroups.id));
+    .orderBy(dutchOrder(workingGroups.name), asc(workingGroups.id));
   return orgs.map((org) => ({
     ...org,
     workingGroups: groups

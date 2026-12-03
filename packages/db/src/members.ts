@@ -1,5 +1,5 @@
 import type { Member } from "@padvinder/contracts";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { deleteAccount } from "./accounts";
 import { countCoordinators, lockWorkingGroup } from "./admin";
 import { recordAudit } from "./audit-log";
@@ -7,6 +7,7 @@ import type { Db } from "./client";
 import { notifyAccessChanged } from "./notifications";
 import { userHasLoggedIn } from "./users";
 import { users, workingGroupMemberships, workingGroups } from "./schema";
+import { dutchOrder } from "./sql";
 
 /**
  * The members of a working group, sorted by name in Dutch order, without deleted accounts. With
@@ -19,7 +20,7 @@ export async function listMembers(
   workingGroupId: string,
   options: { contact: boolean },
 ): Promise<Member[]> {
-  const order = [sql`${users.name} COLLATE "nl-NL-x-icu"`, workingGroupMemberships.id];
+  const order = [dutchOrder(users.name), workingGroupMemberships.id];
   // A deleted account has no memberships (`deleteAccount` removes them); the filter is a guard
   // against one made at the same moment, for example by the admin tool.
   const where = and(

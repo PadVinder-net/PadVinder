@@ -1,7 +1,7 @@
 import { liveEventSchema } from "@padvinder/contracts";
-import { sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { DbTransaction } from "./client";
+import { pgNotify } from "./sql";
 
 /** A PostgreSQL `NOTIFY` channel and the schema of its JSON payload, shared by sender and receiver. */
 export type NotificationChannel<S extends z.ZodType = z.ZodType> = {
@@ -46,7 +46,7 @@ export async function notify<S extends z.ZodType>(
       `Notification payload for channel ${channel.name} is ${bytes} bytes; it must be shorter than ${MAX_PAYLOAD_BYTES} bytes. Send an ID and let the receiver load the rest.`,
     );
   }
-  await tx.execute(sql`select pg_notify(${channel.name}, ${json})`);
+  await pgNotify(tx, channel.name, json);
 }
 
 /** All live events for the SSE stream: one channel, the payload is the `liveEventSchema` union. */

@@ -1,7 +1,8 @@
 import type { WorkingGroupSummary } from "@padvinder/contracts";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Db } from "./client";
 import { organizations, workingGroups } from "./schema";
+import { dutchOrder } from "./sql";
 
 /**
  * Every active working group of every organization, for the list a new volunteer picks from.
@@ -21,8 +22,8 @@ export async function listWorkingGroupDirectory(db: Db): Promise<WorkingGroupSum
     .innerJoin(organizations, eq(organizations.id, workingGroups.organizationId))
     .where(eq(workingGroups.active, true))
     .orderBy(
-      asc(sql`${workingGroups.name} collate "nl-NL-x-icu"`),
-      asc(sql`${organizations.name} collate "nl-NL-x-icu"`),
+      asc(dutchOrder(workingGroups.name)),
+      asc(dutchOrder(organizations.name)),
       asc(workingGroups.id),
     );
   return rows.map((row) => ({
