@@ -80,11 +80,8 @@ export async function loadCheckPeople(
 }
 
 /**
- * Who the viewer may know the person to be ("Who sees names" in `AGENTS.md`). The name only for
- * the person themselves, a platform admin, an admin of the organization, or a fellow member of
- * one of the person's groups there. Anyone else sees the person's first group ("Een lid van
- * {werkgroep}"), else "Een beheerder" for an admin of the organization, else a former member. A
- * deleted account is that for everyone.
+ * The person as the viewer may know them: named, a member of their first group, an admin, a former
+ * member or a deleted account (`docs/agents/drain-checks.md`, "Whose name shows").
  */
 export function describeCheckPerson(
   viewer: CheckViewer,
