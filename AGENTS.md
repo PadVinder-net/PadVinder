@@ -171,7 +171,7 @@ Shared packages export TypeScript source, with no build step. The api and worker
 | Session                  | httpOnly cookie, the same in mobile and portal                                                                                                                                                                                        | Decided |
 | Tests                    | Vitest for logic and components, Playwright for whole screens                                                                                                                                                                         | Decided |
 | Package manager          | pnpm                                                                                                                                                                                                                                  | Decided |
-| Lint and format          | Oxlint and Oxfmt for the whole monorepo; no ESLint, Prettier or Biome. Pinned exactly: `oxlint` 1.95.0, `oxfmt` 0.79.0 (Oxfmt was beta when chosen: review upgrades)                                                                  | Decided |
+| Lint and format          | Oxlint and Oxfmt for the whole monorepo; no ESLint, Prettier or Biome. Pinned exactly: `oxlint` 1.95.0, `oxfmt` 0.80.0 (Oxfmt was beta when chosen: review upgrades)                                                                  | Decided |
 
 ### Backend and hosting
 
