@@ -21,7 +21,11 @@ export type CastMember =
   | "organizationAdminOtherOrganization"
   | "applicant";
 
-export type ExpectedStatuses = Record<CastMember | "anonymous", number | "passkey_required">;
+/** The 403 codes `expectStatuses` tells apart from `not_allowed`, by the body's `code`. */
+const NAMED_FORBIDDEN_CODES = ["passkey_required", "safety_test_required"] as const;
+type NamedForbiddenCode = (typeof NAMED_FORBIDDEN_CODES)[number];
+
+export type ExpectedStatuses = Record<CastMember | "anonymous", number | NamedForbiddenCode>;
 
 export type CastLogin = { userId: string; email: string; headers: { cookie: string } };
 
@@ -162,12 +166,12 @@ export async function expectStatuses(
     const headers = name === "anonymous" ? {} : cast.members[name].headers;
     const { statusCode, body } = await send(headers);
     const want = expected[name];
-    const code = statusCode === 403 ? errorCodeOf(body) : undefined;
-    const wantStatus = want === "passkey_required" ? 403 : want;
-    const matches =
-      statusCode === wantStatus && (want === "passkey_required") === (code === "passkey_required");
+    const code = statusCode === 403 ? namedForbiddenCodeOf(body) : undefined;
+    const wantStatus = typeof want === "string" ? 403 : want;
+    const wantCode = typeof want === "string" ? want : undefined;
+    const matches = statusCode === wantStatus && wantCode === code;
     if (!matches) {
-      const got = code === "passkey_required" ? "passkey_required" : String(statusCode);
+      const got = code ?? String(statusCode);
       mismatches.push(`${name}: expected ${want}, got ${got}`);
     }
   }
@@ -176,10 +180,13 @@ export async function expectStatuses(
   }
 }
 
-function errorCodeOf(body: string): unknown {
+/** The body's `code` when it is one of `NAMED_FORBIDDEN_CODES`, else undefined. */
+function namedForbiddenCodeOf(body: string): NamedForbiddenCode | undefined {
+  let code: unknown;
   try {
-    return (JSON.parse(body) as { code?: unknown }).code;
+    code = (JSON.parse(body) as { code?: unknown }).code;
   } catch {
     return undefined;
   }
+  return NAMED_FORBIDDEN_CODES.find((named) => named === code);
 }

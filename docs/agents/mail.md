@@ -13,7 +13,7 @@ Design: `docs/superpowers/specs/2026-11-22-portal-administration-design.md` ("Ma
 
 ## Two ways out
 
-- **Directly:** the login code, request and decision mails leave the API with `sendInBackground` after the commit (see [AGENTS.md](../../AGENTS.md), "Reference examples for accounts and access").
+- **Directly:** the login code, request and decision mails leave the API with `sendInBackground` after the commit (see [reference-examples.md](reference-examples.md), "Accounts and access").
 - **Queued:** `added-to-working-group`, `invited-to-working-group`, `organization-admin`, `first-coordinator`; the drain import mails `drain-import-ready` and `drain-import-failed` (see below); and the passkey mails:
   - `passkey-added` (`userId`, `passkeyId`) is dropped when the passkey is gone by sending time, because the removal sends its own.
   - `passkeys-removed` (`userId`, `byUserId`, equal to `userId` for one's own removal) picks its text at sending time from who removed them and how many are left.

@@ -49,6 +49,7 @@ test("the actor carries the profile, memberships, admin rows and the platform fl
       isPlatformAdmin: false,
       memberships: [],
       adminOfOrganizationIds: [],
+      safetyClearanceSeasons: [],
     });
     await ctx.t.pool.query("update users set is_platform_admin = true where id = $1", [
       noor.userId,

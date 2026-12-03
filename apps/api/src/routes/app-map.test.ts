@@ -1,12 +1,14 @@
-import type { AppMap } from "@padvinder/contracts";
+import { SAFETY_TEST, type AppMap } from "@padvinder/contracts";
 import {
   createTransect,
+  recordSafetyClearance,
   createWorkingGroup,
   drains,
   updateWorkingGroup,
   workingGroupMemberships,
 } from "@padvinder/db";
 import { inArray } from "drizzle-orm";
+import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createCast, expectStatuses, type Cast, type CastMember } from "../testing/cast";
 import { createTestApp, loginAs, type TestApp } from "../testing/login";
@@ -15,11 +17,13 @@ import { createCastTransects, routeThrough } from "../testing/transects";
 let ctx: TestApp;
 let cast: Cast;
 let sideRouteId: string;
+/** Stationsroute, the drain route of `cast.otherGroup`. */
+let stationsroute: string;
 
 beforeAll(async () => {
   ctx = await createTestApp();
   cast = await createCast(ctx);
-  await createCastTransects(ctx, cast);
+  ({ otherGroupTransectId: stationsroute } = await createCastTransects(ctx, cast));
   const rows = await ctx.t.db
     .select({ id: drains.id, municipalId: drains.municipalId, location: drains.location })
     .from(drains)
@@ -181,4 +185,65 @@ test("a member of a switched-off group gets nothing", async () => {
     system,
   );
   expect((await get(login.headers)).json()).toEqual({ organizations: [] });
+});
+
+test("the raw map answer names only fellow members", async () => {
+  const walker = cast.members.volunteerOtherGroup;
+  const name = "Cast volunteerOtherGroup";
+  await recordSafetyClearance(ctx.t.db, {
+    id: uuidv7(),
+    userId: walker.userId,
+    testVersion: SAFETY_TEST.version,
+    passedAt: new Date(),
+    now: new Date(),
+  });
+  const roundId = uuidv7();
+  const started = await ctx.app.inject({
+    method: "POST",
+    url: "/api/rounds",
+    headers: walker.headers,
+    payload: { id: roundId, transectId: stationsroute, startedAt: new Date().toISOString() },
+  });
+  expect(started.statusCode).toBe(201);
+  try {
+    const roundsOn = (map: AppMap) =>
+      orgOf(map, "Cast Organisatie").transects.find((x) => x.id === stationsroute)!;
+
+    // The organization's admin sees the name, and so does the person.
+    const admin = roundsOn(await mapOf("organizationAdmin"));
+    expect(admin.checkStatus.status).toBe("beingWalked");
+    expect(admin.runningRounds).toEqual([
+      {
+        id: roundId,
+        startedAt: expect.any(String),
+        isOwn: false,
+        person: { kind: "named", name },
+      },
+    ]);
+    expect(roundsOn(await mapOf("volunteerOtherGroup")).runningRounds).toEqual([
+      expect.objectContaining({ isOwn: true, person: { kind: "named", name } }),
+    ]);
+
+    // An admin without a passkey confirmation sees it as the member of Cast Werkgroep they are.
+    const text = (await get(cast.members.organizationAdminUnconfirmed.headers)).body;
+    expect(roundsOn(JSON.parse(text) as AppMap).runningRounds).toEqual([
+      expect.objectContaining({
+        isOwn: false,
+        person: { kind: "memberOf", workingGroupName: "Cast Andere werkgroep" },
+      }),
+    ]);
+    expect(text).not.toContain(name);
+    // A volunteer of the other group does not see the route at all, nor the name.
+    const volunteer = (await get(cast.members.volunteer.headers)).body;
+    expect(volunteer).not.toContain(stationsroute);
+    expect(volunteer).not.toContain(name);
+  } finally {
+    const stopped = await ctx.app.inject({
+      method: "POST",
+      url: `/api/rounds/${roundId}/stop`,
+      headers: walker.headers,
+      payload: { endedAt: new Date().toISOString() },
+    });
+    expect(stopped.statusCode).toBe(200);
+  }
 });

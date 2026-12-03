@@ -114,6 +114,107 @@ export type AuditLogPageInput = {
     nextCursor: string | null;
 };
 
+export type DrainCheckOutcomeInput = 'animals' | 'empty' | 'failed';
+
+export type FailureReasonInput = 'car_on_drain' | 'grate_stuck' | 'traffic' | 'water_or_leaves' | 'other';
+
+export type DrainCheckAnimalInput = {
+    kind: 'species';
+    speciesId: string;
+    condition: 'alive' | 'dead';
+    count: number;
+} | {
+    kind: 'unknown';
+    condition: 'alive' | 'dead';
+    count: number;
+} | {
+    kind: 'other';
+    otherName: string;
+    condition: 'alive' | 'dead';
+    count: number;
+};
+
+export type CheckLocationInput = {
+    longitude: number;
+    latitude: number;
+    accuracyM: number;
+};
+
+export type CreateDrainCheckRequestInput = {
+    id: string;
+    drainId: string;
+    roundId: string | null;
+    observedAt: string;
+    location: CheckLocationInput | null;
+    outcome: DrainCheckOutcomeInput;
+    failureReason: FailureReasonInput | null;
+    failureText: string | null;
+    note: string | null;
+    animals: Array<DrainCheckAnimalInput>;
+};
+
+export type UpdateDrainCheckRequestInput = {
+    outcome?: DrainCheckOutcomeInput;
+    failureReason?: FailureReasonInput | null;
+    failureText?: string | null;
+    note?: string | null;
+    animals?: Array<DrainCheckAnimalInput>;
+};
+
+export type DrainCheckInput = {
+    id: string;
+    drainId: string;
+    roundId: string | null;
+    observedAt: string;
+    receivedAt: string;
+    updatedAt: string;
+    changed: boolean;
+    outcome: DrainCheckOutcomeInput;
+    failureReason: FailureReasonInput | null;
+    failureText: string | null;
+    note: string | null;
+    animals: Array<DrainCheckAnimalInput>;
+    location: CheckLocationInput | null;
+    mayChangeUntil: string;
+};
+
+export type CheckPersonInput = {
+    kind: 'named';
+    name: string;
+} | {
+    kind: 'memberOf';
+    workingGroupName: string;
+} | {
+    kind: 'organizationAdmin';
+} | {
+    kind: 'formerMember';
+} | {
+    kind: 'deletedAccount';
+};
+
+export type DrainCheckStatusInput = {
+    status: 'recentlyChecked' | 'canRecheck' | 'due';
+    lastCheckedAt: string | null;
+    lastAttempt: {
+        observedAt: string;
+        outcome: DrainCheckOutcomeInput;
+        failureReason: FailureReasonInput | null;
+    } | null;
+    failedThreeTimes: boolean;
+};
+
+export type AnimalSuggestionsInput = {
+    suggestions: Array<{
+        kind: 'species';
+        speciesId: string;
+        uses: number;
+    } | {
+        kind: 'other';
+        otherName: string;
+        uses: number;
+    }>;
+};
+
 export type DrainImportStatusInput = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
 
 export type DrainImportStageInput = 'fetching_streets' | 'building_overview';
@@ -349,6 +450,10 @@ export type MeResponseInput = {
     }>;
     membershipRequest: MembershipRequestInput | null;
     adminConfirmedUntil: string | null;
+    safetyClearance: {
+        season: number;
+        passedAt: string;
+    } | null;
 };
 
 export type UpdateMeRequestInput = {
@@ -445,31 +550,6 @@ export type ProblemReportRequestInput = {
     page: string;
     appVersion: string;
     app: 'app' | 'portal';
-};
-
-export type SpeciesInput = {
-    id: string;
-    dutchName: string;
-    scientificName: string;
-    needsVerification: boolean;
-    active: boolean;
-};
-
-export type SpeciesListResponseInput = {
-    species: Array<SpeciesInput>;
-};
-
-export type CreateSpeciesRequestInput = {
-    dutchName: string;
-    scientificName: string;
-    needsVerification: boolean;
-};
-
-export type UpdateSpeciesRequestInput = {
-    dutchName?: string;
-    scientificName?: string;
-    needsVerification?: boolean;
-    active?: boolean;
 };
 
 export type TransectKindInput = 'drain' | 'regular';
@@ -593,6 +673,113 @@ export type StreetNetworkInput = {
     }>;
 };
 
+export type StartRoundRequestInput = {
+    id: string;
+    transectId: string;
+    startedAt: string;
+};
+
+export type StopRoundRequestInput = {
+    endedAt: string;
+};
+
+export type RoundInput = {
+    id: string;
+    organizationId: string;
+    transectId: string;
+    startedAt: string;
+    endedAt: string | null;
+    endedBy: 'person' | 'system';
+    lastActivityAt: string;
+};
+
+export type RoundDrainInput = {
+    id: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    position: number | null;
+};
+
+export type RoundDetailInput = {
+    round: RoundInput;
+    transect: {
+        id: string;
+        name: string;
+        color: string;
+        lengthM: number;
+        line: LineStringInput;
+    };
+    drains: Array<RoundDrainInput>;
+    checks: Array<DrainCheckInput>;
+    extraDrains: Array<RoundDrainInput>;
+};
+
+export type RunningRoundResponseInput = {
+    round: {
+        id: string;
+        organizationId: string;
+        transectId: string;
+        startedAt: string;
+        endedAt: string | null;
+        endedBy: 'person' | 'system';
+        lastActivityAt: string;
+        transectName: string;
+    } | null;
+};
+
+export type RunningRoundOnRouteInput = {
+    id: string;
+    startedAt: string;
+    isOwn: boolean;
+    person: CheckPersonInput;
+};
+
+export type PassSafetyTestRequestInput = {
+    id: string;
+    testVersion: number;
+    passedAt: string;
+    answers: Array<{
+        questionId: string;
+        answerId: string;
+    }>;
+};
+
+export type SafetyClearanceInput = {
+    id: string;
+    season: number;
+    testVersion: number;
+    passedAt: string;
+};
+
+export type SpeciesInput = {
+    id: string;
+    dutchName: string;
+    scientificName: string;
+    needsVerification: boolean;
+    active: boolean;
+};
+
+export type SpeciesListResponseInput = {
+    species: Array<SpeciesInput>;
+};
+
+export type CreateSpeciesRequestInput = {
+    dutchName: string;
+    scientificName: string;
+    needsVerification: boolean;
+};
+
+export type UpdateSpeciesRequestInput = {
+    dutchName?: string;
+    scientificName?: string;
+    needsVerification?: boolean;
+    active?: boolean;
+};
+
 export type VersionResponseInput = {
     minimumAppVersion: string;
     commit: string;
@@ -615,6 +802,8 @@ export type AppMapDrainInput = {
     longitude: number;
     latitude: number;
     transects: Array<AppMapDrainTransectInput>;
+    checkStatus: DrainCheckStatusInput;
+    ownChecks: Array<DrainCheckInput>;
 };
 
 export type AppMapTransectInput = {
@@ -629,6 +818,11 @@ export type AppMapTransectInput = {
     drainCount: number;
     lengthM: number;
     line: LineStringInput;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
 };
 
 export type AppMapOrganizationInput = {
@@ -750,6 +944,107 @@ export type AuditLogEntry = {
 export type AuditLogPage = {
     entries: Array<AuditLogEntry>;
     nextCursor: string | null;
+};
+
+export type DrainCheckOutcome = 'animals' | 'empty' | 'failed';
+
+export type FailureReason = 'car_on_drain' | 'grate_stuck' | 'traffic' | 'water_or_leaves' | 'other';
+
+export type DrainCheckAnimal = {
+    kind: 'species';
+    speciesId: string;
+    condition: 'alive' | 'dead';
+    count: number;
+} | {
+    kind: 'unknown';
+    condition: 'alive' | 'dead';
+    count: number;
+} | {
+    kind: 'other';
+    otherName: string;
+    condition: 'alive' | 'dead';
+    count: number;
+};
+
+export type CheckLocation = {
+    longitude: number;
+    latitude: number;
+    accuracyM: number;
+};
+
+export type CreateDrainCheckRequest = {
+    id: string;
+    drainId: string;
+    roundId: string | null;
+    observedAt: string;
+    location: CheckLocation | null;
+    outcome: DrainCheckOutcome;
+    failureReason: FailureReason | null;
+    failureText: string | null;
+    note: string | null;
+    animals: Array<DrainCheckAnimal>;
+};
+
+export type UpdateDrainCheckRequest = {
+    outcome?: DrainCheckOutcome;
+    failureReason?: FailureReason | null;
+    failureText?: string | null;
+    note?: string | null;
+    animals?: Array<DrainCheckAnimal>;
+};
+
+export type DrainCheck = {
+    id: string;
+    drainId: string;
+    roundId: string | null;
+    observedAt: string;
+    receivedAt: string;
+    updatedAt: string;
+    changed: boolean;
+    outcome: DrainCheckOutcome;
+    failureReason: FailureReason | null;
+    failureText: string | null;
+    note: string | null;
+    animals: Array<DrainCheckAnimal>;
+    location: CheckLocation | null;
+    mayChangeUntil: string;
+};
+
+export type CheckPerson = {
+    kind: 'named';
+    name: string;
+} | {
+    kind: 'memberOf';
+    workingGroupName: string;
+} | {
+    kind: 'organizationAdmin';
+} | {
+    kind: 'formerMember';
+} | {
+    kind: 'deletedAccount';
+};
+
+export type DrainCheckStatus = {
+    status: 'recentlyChecked' | 'canRecheck' | 'due';
+    lastCheckedAt: string | null;
+    lastAttempt: {
+        observedAt: string;
+        outcome: DrainCheckOutcome;
+        failureReason: FailureReason | null;
+    } | null;
+    failedThreeTimes: boolean;
+};
+
+export type AnimalSuggestions = {
+    suggestions: Array<{
+        kind: 'species';
+        speciesId: string;
+        uses: number;
+    } | {
+        kind: 'other';
+        otherName: string;
+        uses: number;
+    }>;
 };
 
 export type DrainImportStatus = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
@@ -987,6 +1282,10 @@ export type MeResponse = {
     }>;
     membershipRequest: MembershipRequest | null;
     adminConfirmedUntil: string | null;
+    safetyClearance: {
+        season: number;
+        passedAt: string;
+    } | null;
 };
 
 export type UpdateMeRequest = {
@@ -1083,31 +1382,6 @@ export type ProblemReportRequest = {
     page: string;
     appVersion: string;
     app: 'app' | 'portal';
-};
-
-export type Species = {
-    id: string;
-    dutchName: string;
-    scientificName: string;
-    needsVerification: boolean;
-    active: boolean;
-};
-
-export type SpeciesListResponse = {
-    species: Array<Species>;
-};
-
-export type CreateSpeciesRequest = {
-    dutchName: string;
-    scientificName: string;
-    needsVerification: boolean;
-};
-
-export type UpdateSpeciesRequest = {
-    dutchName?: string;
-    scientificName?: string;
-    needsVerification?: boolean;
-    active?: boolean;
 };
 
 export type TransectKind = 'drain' | 'regular';
@@ -1231,6 +1505,113 @@ export type StreetNetwork = {
     }>;
 };
 
+export type StartRoundRequest = {
+    id: string;
+    transectId: string;
+    startedAt: string;
+};
+
+export type StopRoundRequest = {
+    endedAt: string;
+};
+
+export type Round = {
+    id: string;
+    organizationId: string;
+    transectId: string;
+    startedAt: string;
+    endedAt: string | null;
+    endedBy: 'person' | 'system';
+    lastActivityAt: string;
+};
+
+export type RoundDrain = {
+    id: string;
+    municipalId: string;
+    type: string | null;
+    street: string | null;
+    houseNumber: string | null;
+    longitude: number;
+    latitude: number;
+    position: number | null;
+};
+
+export type RoundDetail = {
+    round: Round;
+    transect: {
+        id: string;
+        name: string;
+        color: string;
+        lengthM: number;
+        line: LineString;
+    };
+    drains: Array<RoundDrain>;
+    checks: Array<DrainCheck>;
+    extraDrains: Array<RoundDrain>;
+};
+
+export type RunningRoundResponse = {
+    round: {
+        id: string;
+        organizationId: string;
+        transectId: string;
+        startedAt: string;
+        endedAt: string | null;
+        endedBy: 'person' | 'system';
+        lastActivityAt: string;
+        transectName: string;
+    } | null;
+};
+
+export type RunningRoundOnRoute = {
+    id: string;
+    startedAt: string;
+    isOwn: boolean;
+    person: CheckPerson;
+};
+
+export type PassSafetyTestRequest = {
+    id: string;
+    testVersion: number;
+    passedAt: string;
+    answers: Array<{
+        questionId: string;
+        answerId: string;
+    }>;
+};
+
+export type SafetyClearance = {
+    id: string;
+    season: number;
+    testVersion: number;
+    passedAt: string;
+};
+
+export type Species = {
+    id: string;
+    dutchName: string;
+    scientificName: string;
+    needsVerification: boolean;
+    active: boolean;
+};
+
+export type SpeciesListResponse = {
+    species: Array<Species>;
+};
+
+export type CreateSpeciesRequest = {
+    dutchName: string;
+    scientificName: string;
+    needsVerification: boolean;
+};
+
+export type UpdateSpeciesRequest = {
+    dutchName?: string;
+    scientificName?: string;
+    needsVerification?: boolean;
+    active?: boolean;
+};
+
 export type VersionResponse = {
     minimumAppVersion: string;
     commit: string;
@@ -1253,6 +1634,8 @@ export type AppMapDrain = {
     longitude: number;
     latitude: number;
     transects: Array<AppMapDrainTransect>;
+    checkStatus: DrainCheckStatus;
+    ownChecks: Array<DrainCheck>;
 };
 
 export type AppMapTransect = {
@@ -1267,6 +1650,11 @@ export type AppMapTransect = {
     drainCount: number;
     lengthM: number;
     line: LineString;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
 };
 
 export type AppMapOrganization = {
@@ -3195,6 +3583,364 @@ export type ListAuditLogEntriesResponses = {
 };
 
 export type ListAuditLogEntriesResponse = ListAuditLogEntriesResponses[keyof ListAuditLogEntriesResponses];
+
+export type PassSafetyTestData = {
+    body: PassSafetyTestRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/safety-clearances';
+};
+
+export type PassSafetyTestErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type PassSafetyTestError = PassSafetyTestErrors[keyof PassSafetyTestErrors];
+
+export type PassSafetyTestResponses = {
+    /**
+     * Default Response
+     */
+    200: SafetyClearance;
+    /**
+     * Default Response
+     */
+    201: SafetyClearance;
+};
+
+export type PassSafetyTestResponse = PassSafetyTestResponses[keyof PassSafetyTestResponses];
+
+export type StartRoundData = {
+    body: StartRoundRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/rounds';
+};
+
+export type StartRoundErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type StartRoundError = StartRoundErrors[keyof StartRoundErrors];
+
+export type StartRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: Round;
+    /**
+     * Default Response
+     */
+    201: Round;
+};
+
+export type StartRoundResponse = StartRoundResponses[keyof StartRoundResponses];
+
+export type StopRoundData = {
+    body: StopRoundRequestInput;
+    path: {
+        roundId: string;
+    };
+    query?: never;
+    url: '/api/rounds/{roundId}/stop';
+};
+
+export type StopRoundErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type StopRoundError = StopRoundErrors[keyof StopRoundErrors];
+
+export type StopRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: Round;
+};
+
+export type StopRoundResponse = StopRoundResponses[keyof StopRoundResponses];
+
+export type GetRoundData = {
+    body?: never;
+    path: {
+        roundId: string;
+    };
+    query?: never;
+    url: '/api/rounds/{roundId}';
+};
+
+export type GetRoundErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetRoundError = GetRoundErrors[keyof GetRoundErrors];
+
+export type GetRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: RoundDetail;
+};
+
+export type GetRoundResponse = GetRoundResponses[keyof GetRoundResponses];
+
+export type GetRunningRoundData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/me/running-round';
+};
+
+export type GetRunningRoundErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+};
+
+export type GetRunningRoundError = GetRunningRoundErrors[keyof GetRunningRoundErrors];
+
+export type GetRunningRoundResponses = {
+    /**
+     * Default Response
+     */
+    200: RunningRoundResponse;
+};
+
+export type GetRunningRoundResponse = GetRunningRoundResponses[keyof GetRunningRoundResponses];
+
+export type RecordDrainCheckData = {
+    body: CreateDrainCheckRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/drain-checks';
+};
+
+export type RecordDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type RecordDrainCheckError = RecordDrainCheckErrors[keyof RecordDrainCheckErrors];
+
+export type RecordDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheck;
+    /**
+     * Default Response
+     */
+    201: DrainCheck;
+};
+
+export type RecordDrainCheckResponse = RecordDrainCheckResponses[keyof RecordDrainCheckResponses];
+
+export type RemoveDrainCheckData = {
+    body?: never;
+    path: {
+        checkId: string;
+    };
+    query?: never;
+    url: '/api/drain-checks/{checkId}';
+};
+
+export type RemoveDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type RemoveDrainCheckError = RemoveDrainCheckErrors[keyof RemoveDrainCheckErrors];
+
+export type RemoveDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    204: null;
+};
+
+export type RemoveDrainCheckResponse = RemoveDrainCheckResponses[keyof RemoveDrainCheckResponses];
+
+export type GetDrainCheckData = {
+    body?: never;
+    path: {
+        checkId: string;
+    };
+    query?: never;
+    url: '/api/drain-checks/{checkId}';
+};
+
+export type GetDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetDrainCheckError = GetDrainCheckErrors[keyof GetDrainCheckErrors];
+
+export type GetDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheck;
+};
+
+export type GetDrainCheckResponse = GetDrainCheckResponses[keyof GetDrainCheckResponses];
+
+export type ChangeDrainCheckData = {
+    body: UpdateDrainCheckRequestInput;
+    path: {
+        checkId: string;
+    };
+    query?: never;
+    url: '/api/drain-checks/{checkId}';
+};
+
+export type ChangeDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type ChangeDrainCheckError = ChangeDrainCheckErrors[keyof ChangeDrainCheckErrors];
+
+export type ChangeDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheck;
+};
+
+export type ChangeDrainCheckResponse = ChangeDrainCheckResponses[keyof ChangeDrainCheckResponses];
+
+export type GetAnimalSuggestionsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organizationId}/animal-suggestions';
+};
+
+export type GetAnimalSuggestionsErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetAnimalSuggestionsError = GetAnimalSuggestionsErrors[keyof GetAnimalSuggestionsErrors];
+
+export type GetAnimalSuggestionsResponses = {
+    /**
+     * Default Response
+     */
+    200: AnimalSuggestions;
+};
+
+export type GetAnimalSuggestionsResponse = GetAnimalSuggestionsResponses[keyof GetAnimalSuggestionsResponses];
 
 export type TriggerTestErrorData = {
     body?: never;

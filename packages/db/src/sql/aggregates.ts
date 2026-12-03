@@ -30,3 +30,27 @@ export function cast<T = unknown>(
 export function excluded<C extends AnyColumn>(column: C): SQL<C["_"]["data"]> {
   return sql<C["_"]["data"]>`excluded.${sql.identifier(column.name)}`;
 }
+
+/** `row_number() over (partition by … order by …)`: 1 for the first row of each partition. */
+export function rowNumber(window: {
+  partitionBy: readonly SQLWrapper[];
+  orderBy: readonly SQLWrapper[];
+}): SQL<number> {
+  return sql<number>`row_number() over (partition by ${sql.join([...window.partitionBy], sql`, `)} order by ${sql.join([...window.orderBy], sql`, `)})`.mapWith(
+    Number,
+  );
+}
+
+/** `max(value) filter (where condition)`; `T` is the result type the caller knows. */
+export function maxWhere<T = unknown>(value: SQLWrapper, condition: SQLWrapper): SQL<T> {
+  return sql<T>`max(${value}) filter (where ${condition})`;
+}
+
+/** `array_agg(value order by …) filter (where condition)`; `T` is the result type the caller knows. */
+export function arrayAggWhere<T = unknown>(
+  value: SQLWrapper,
+  orderBy: readonly SQLWrapper[],
+  condition: SQLWrapper,
+): SQL<T> {
+  return sql<T>`array_agg(${value} order by ${sql.join([...orderBy], sql`, `)}) filter (where ${condition})`;
+}

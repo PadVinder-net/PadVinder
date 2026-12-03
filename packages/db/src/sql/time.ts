@@ -15,3 +15,13 @@ export function utcMicrosText(value: SQLWrapper): SQL<string> {
 export function daysBefore(moment: Date, days: number): SQL<Date> {
   return sql<Date>`${moment.toISOString()}::timestamptz - make_interval(days => ${days}::int)`;
 }
+
+/** The calendar date of a moment in Europe/Amsterdam. */
+export function amsterdamDate(moment: SQLWrapper): SQL<string> {
+  return sql<string>`(${moment} at time zone 'Europe/Amsterdam')::date`;
+}
+
+/** The Amsterdam date `days` days before the Amsterdam date of `moment`. */
+export function amsterdamDateDaysBefore(moment: Date, days: number): SQL<string> {
+  return sql<string>`${amsterdamDate(sql`${moment.toISOString()}::timestamptz`)} - ${days}::int`;
+}

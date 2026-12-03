@@ -13,7 +13,8 @@ import {
 } from "@padvinder/contracts";
 import { and, asc, count, eq, ilike, inArray, type SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
-import { isUniqueViolation, normalizeName } from "./admin";
+import { normalizeName } from "./admin";
+import { isUniqueViolation } from "./unique-violation";
 import { recordAudit, type AuditActor, type AuditDetails } from "./audit-log";
 import type { Db, DbTransaction } from "./client";
 import { lockOrganizationDrains } from "./drains-lock";

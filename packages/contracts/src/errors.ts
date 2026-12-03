@@ -57,6 +57,14 @@ export const apiErrorCodes = {
   transectChanged: "transect_changed",
   /** A drain of the route is more than 15 m from its line; `issues` name each one. */
   drainNotAlongLine: "drain_not_along_line",
+  /** Checking drains needs a safety test passed in the season of the action. */
+  safetyTestRequired: "safety_test_required",
+  /** The transect is not a drain route (its kind is not `drain`). */
+  transectNotWalkable: "transect_not_walkable",
+  /** The round is not known (yet); the app's queue retries. */
+  roundUnknown: "round_unknown",
+  /** The check can no longer be changed (24 hours passed). */
+  checkLocked: "check_locked",
   internalError: "internal_error",
 } as const;
 export type ApiErrorCode = (typeof apiErrorCodes)[keyof typeof apiErrorCodes];

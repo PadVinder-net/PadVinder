@@ -4,6 +4,7 @@ import type { Db, DbTransaction } from "./client";
 import type { Access } from "./access";
 import { recordAudit } from "./audit-log";
 import { notifyAccessChanged, notifyMembershipRequestsChanged } from "./notifications";
+import { isUniqueViolation } from "./unique-violation";
 import {
   membershipRequests,
   organizationAdmins,
@@ -177,14 +178,6 @@ export async function lockMembershipRequestsOfUser(
   userId: string,
 ): Promise<void> {
   await advisoryXactLock(tx, LOCK_CLASS, userId);
-}
-
-/** True for PostgreSQL's unique_violation (23505), also when Drizzle wrapped it in a cause. */
-function isUniqueViolation(error: unknown): boolean {
-  for (let e = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
-    if ((e as { code?: unknown }).code === "23505") return true;
-  }
-  return false;
 }
 
 /**

@@ -34,6 +34,10 @@ export const meResponseSchema = z
      * admin; null for everyone else and for an admin who is not confirmed.
      */
     adminConfirmedUntil: z.iso.datetime({ offset: true }).nullable(),
+    /** The safety test passed in the current season; null when there is none. */
+    safetyClearance: z
+      .object({ season: z.number().int(), passedAt: z.iso.datetime({ offset: true }) })
+      .nullable(),
   })
   .meta({ id: "MeResponse" });
 export type MeResponse = z.infer<typeof meResponseSchema>;

@@ -446,3 +446,22 @@ One migration (four new tables, nothing changed), run by the deploy before the r
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+3 December 2026:
+
+- `POST /api/safety-clearances` answers a stored ID (200 own, 409 other) before checking `testVersion`, `answers` and `passedAt`, so a resend never turns into a refusal (decision 1); `findSafetyClearance` was added for it.
+- One shared `isUniqueViolation(error, constraintName?)` in `packages/db/src/unique-violation.ts` replaces the copies in `admin.ts` and `membership-requests.ts`, so the new writes do not add more copies.
+- Lock classes: rounds and drain checks share `7_310_003` per user, so a person's start and checks serialize (for `last_activity_at`); clearances use `7_310_004`.
+- `selectDrainChecks` and `toDrainCheck` were made in Task 5, because the round detail needs them; `toDrainCheck(record)` has no `now` parameter, because nothing in a `DrainCheck` depends on it.
+- `otherAnimalNameSchema` normalizes with `.overwrite` instead of `.transform`: Zod's encode refused the one-way transform, so any answer holding an `other` animal failed with 500.
+- An unknown species is refused (400 at `animals.{i}.speciesId`) by the route before `recordDrainCheck`, and inside `changeDrainCheck`; a switched-off species is accepted, because a phone may hold the old list.
+- A `POST /api/drain-checks` resend of one's own removed check answers 200 with the stored check, so the queue treats it as done.
+- `routeStatusFor` answers `decidingAttemptAt: null` while a round runs, because the running round decides the status, not an attempt.
+- The raw-names map test uses `organizationAdminUnconfirmed` as the viewer, because `volunteer` never sees Stationsroute.
+- `drainCheckStats.seasonCheckCount` counts every not-removed check of the season, failed attempts included, because a putcontrole includes "failed"; the portal plan may decide otherwise.
+- A new start ends whichever round of the person is running, by arrival, even if the new round's `startedAt` is earlier, so one running round per person always holds.
+- `DELETED_ACCOUNT_NAME` moved from `packages/db` to `packages/contracts` (`person-names.ts`, re-exported by `@padvinder/db`), beside a new `FORMER_MEMBER_NAME`, so `checkPersonText` and the audit log's texts in `packages/ui` use the same constants.
+- `packages/db` gained a dependency on `uuid` (`^14.0.3`, already used by `apps/api` and `apps/mobile`), because the brief has `seedDrainChecks` make its IDs with `uuid` v7; neither server bundle includes the seed.
+- `seedDrainChecks` gives each person a clearance for every season their seeded actions fall in (so `vrijwilliger@example.test`'s failed attempts 3 and 5 days ago are covered just after 1 November too), passed an hour before their first action of that season; each seeded write arrives at its own moment (`now` is the action time), so the checks look like ones sent with a good connection.
+- After review by the maintainer: queries, schema checks, index conditions and tests use Drizzle's query builder and operators instead of ``sql`…` `` (rule added to `AGENTS.md`, "Backend"); `sql` stays only for the window function and `filter` aggregates of `drainCheckStats`, the Amsterdam date in `sqlDrainIsDue`, collations, advisory locks and the `uuidv7()` default. The animal suggestions now break ties by species ID, then by other name, instead of by one text of both.
+- After review by the maintainer: one `assertNotAhead` (`apps/api/src/clock.ts`) checks the phone's clock in every field route, always after `authorize` and before the content checks.

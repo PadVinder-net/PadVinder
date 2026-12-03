@@ -2,6 +2,7 @@ import {
   DELETED_ACCOUNT_EMAIL_DOMAIN,
   type AccountDeletionBlocker,
   type AccountSummary,
+  DELETED_ACCOUNT_NAME,
 } from "@padvinder/contracts";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
@@ -32,8 +33,7 @@ import {
 } from "./schema";
 import { dutchOrder } from "./sql";
 
-/** Shown wherever the name of a deleted account would appear. */
-export const DELETED_ACCOUNT_NAME = "Verwijderd account";
+export { DELETED_ACCOUNT_NAME };
 
 /**
  * The address a deleted account gets in place of its own: unique (the id is), never shown, and

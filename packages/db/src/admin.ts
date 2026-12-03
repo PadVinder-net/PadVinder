@@ -4,6 +4,7 @@ import { recordAudit, type AuditAction, type AuditActor, type AuditDetails } fro
 import type { Db, DbTransaction } from "./client";
 import type { QueueMail } from "./mail-jobs";
 import { notifyAccessChanged } from "./notifications";
+import { isUniqueViolation } from "./unique-violation";
 import {
   organizationAdmins,
   organizations,
@@ -81,18 +82,6 @@ function parseName(value: string, field: AdminErrorField): string {
   const name = normalizeName(value);
   if (name === "") throw new AdminError("invalid_name", `The ${field} is empty`, { field });
   return name;
-}
-
-/**
- * Whether the error is a unique_violation (23505) of the named index or constraint, also when
- * Drizzle wrapped the PostgreSQL error in a cause.
- */
-export function isUniqueViolation(error: unknown, constraintName: string): boolean {
-  for (let e = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
-    const { code, constraint } = e as { code?: unknown; constraint?: unknown };
-    if (code === "23505" && constraint === constraintName) return true;
-  }
-  return false;
 }
 
 /** `created` is true when the grant made a new, empty account for the address. */

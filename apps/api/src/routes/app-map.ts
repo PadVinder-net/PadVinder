@@ -2,6 +2,7 @@ import { appMapResponseSchema, type AppMap } from "@padvinder/contracts";
 import { appMapOrganizationIds, getAppMap, type Db } from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { errorResponses } from "../errors";
+import { effectiveActor } from "../permissions/confirmation";
 import { decide } from "../permissions/rules";
 
 /** What the app's map shows: the drains and routes of the organizations the person belongs to. */
@@ -28,7 +29,14 @@ export const appMapRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
           decide(actor, { action: "drain.view", target: { organizationId } }) === "allowed" &&
           decide(actor, { action: "transect.view", target: { organizationId } }) === "allowed",
       );
-      return getAppMap(db, { access: actor, organizationIds });
+      // Names follow what the person may see without the admin power a passkey confirms.
+      return getAppMap(db, {
+        access: actor,
+        organizationIds,
+        userId: actor.userId,
+        viewer: effectiveActor(actor),
+        now: actor.now,
+      });
     },
   );
 };
