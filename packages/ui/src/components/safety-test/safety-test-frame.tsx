@@ -1,0 +1,43 @@
+import { SAFETY_TEST } from "@padvinder/contracts";
+import type { ReactNode } from "react";
+
+export type SafetyTestFrameProps = {
+  title: string;
+  onClose(): void;
+  /** The screen's button, anchored at the bottom. */
+  footer?: ReactNode;
+  children: ReactNode;
+};
+
+/** Every screen of the safety test: full screen, over the tab bar, with Sluit at the top left. */
+export function SafetyTestFrame({ title, onClose, footer, children }: SafetyTestFrameProps) {
+  return (
+    <div
+      role="dialog"
+      aria-label={title}
+      className="fixed inset-0 z-40 flex flex-col bg-background text-foreground"
+    >
+      <div className="shrink-0 px-2 pt-[env(safe-area-inset-top)]">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-11 min-w-11 cursor-pointer items-center rounded-md px-3 text-lg font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          Sluit
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <h1 className="text-2xl leading-snug font-semibold">{title}</h1>
+        {SAFETY_TEST.provisional && (
+          <p className="mt-1 text-base text-muted-foreground">Voorlopige tekst</p>
+        )}
+        <div className="mt-4">{children}</div>
+      </div>
+      {footer && (
+        <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          {footer}
+        </div>
+      )}
+    </div>
+  );
+}
