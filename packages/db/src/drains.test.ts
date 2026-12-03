@@ -1,15 +1,15 @@
-import { randomUUID } from "node:crypto";
 import type { DrainCheckOutcome } from "@padvinder/contracts";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createOrganization, createWorkingGroup } from "./admin";
+import { insertTestCheck } from "./drain-checks-testing";
 import { createDrainImport } from "./drain-imports";
 import { listDrainImportMap, listDrainImportRows } from "./drain-import-rows";
 import { getDrain, listDrainMapPoints, listDrains, listDrainsForDownload } from "./drains";
 import { importTestDrains } from "./drains-testing";
 import { InvalidCursorError, decodeOrderCursor, encodeOrderCursor } from "./order-cursor";
-import { drainChecks, drainImportRows, drains, transects } from "./schema";
+import { drainImportRows, drains, transects } from "./schema";
 import { createTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
 
@@ -356,23 +356,13 @@ async function organizationWithDrains(names: string[]) {
     outcome: DrainCheckOutcome,
     options: { removed?: boolean } = {},
   ) => {
-    const at = new Date(observedAt);
-    await t!.db.insert(drainChecks).values({
-      id: randomUUID(),
+    await insertTestCheck(t!.db, {
       organizationId: created.id,
       drainId: d[name]!,
-      roundId: null,
       userId: created.adminUserId,
-      observedAt: at,
-      receivedAt: at,
-      updatedAt: at,
+      observedAt: new Date(observedAt),
       outcome,
-      failureReason: outcome === "failed" ? "grate_stuck" : null,
-      failureText: null,
-      note: null,
-      location: null,
-      locationAccuracyM: null,
-      ...(options.removed ? { deletedAt: at, deletedBy: created.adminUserId } : {}),
+      removed: options.removed,
     });
   };
   return { organizationId: created.id, d, municipalIdOf, check };
@@ -468,7 +458,7 @@ test("a drain carries its check status and this season's count, without removed 
       lastAttempt: {
         observedAt: new Date("2026-11-10T20:00:00+01:00").toISOString(),
         outcome: "failed",
-        failureReason: "grate_stuck",
+        failureReason: "car_on_drain",
       },
       failedThreeTimes: false,
     },

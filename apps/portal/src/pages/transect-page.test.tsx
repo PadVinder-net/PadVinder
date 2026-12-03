@@ -214,3 +214,16 @@ test("a route not being walked shows its chip and the age of its deciding check"
     vi.useRealTimers();
   }
 });
+
+test("a regular transect shows no check status", async () => {
+  api(
+    transectFixture({
+      kind: "regular",
+      checkStatus: { status: "canRecheck", decidingAttemptAt: "2026-11-30T20:00:00+01:00" },
+    }),
+  );
+  renderPortal("/transects/t1");
+  await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
+  expect(screen.queryByText("Kan weer")).toBeNull();
+  expect(screen.queryByText(/^Laatste controle/)).toBeNull();
+});

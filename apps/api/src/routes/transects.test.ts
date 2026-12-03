@@ -6,8 +6,8 @@ import {
   getTransect,
   recordSafetyClearance,
   sessions,
-  type CheckViewer,
 } from "@padvinder/db";
+import { nobodyViewer } from "@padvinder/db/testing";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -65,15 +65,7 @@ const patch = (id: string, headers: Record<string, string>, payload: unknown) =>
   });
 const headersOf = (member: CastMember) => cast.members[member].headers;
 /** For reads that only look at the transect itself, not at who walks it. */
-const unseen = {
-  viewer: {
-    userId: randomUUID(),
-    memberships: [],
-    adminOfOrganizationIds: [],
-    isPlatformAdmin: false,
-  } satisfies CheckViewer,
-  now: new Date(),
-};
+const unseen = { viewer: nobodyViewer, now: new Date() };
 const currentUpdatedAt = async (id: string) => (await getTransect(ctx.t.db, id, unseen))!.updatedAt;
 const groupOf = async (id: string) => (await getTransect(ctx.t.db, id, unseen))!.workingGroupId;
 const newTransect = (overrides: Record<string, unknown> = {}) => ({

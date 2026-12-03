@@ -46,13 +46,13 @@ export type DrainCheckStats = {
 /**
  * The check statistics of every drain of these organizations that has a check, in one query, by
  * drain ID. A drain without a (not removed) check is not in the map. "Newest" is by
- * `observed_at desc, id desc`.
+ * `observed_at desc, id desc`. With `drainIds` only those drains are read.
  */
 export async function drainCheckStats(
   db: Db | DbTransaction,
-  input: { organizationIds: string[]; season: number },
+  input: { organizationIds: string[]; season: number; drainIds?: string[] },
 ): Promise<Map<string, DrainCheckStats>> {
-  if (input.organizationIds.length === 0) return new Map();
+  if (input.organizationIds.length === 0 || input.drainIds?.length === 0) return new Map();
   const { start, end } = seasonBounds(input.season);
   const ranked = db.$with("ranked").as(
     db
@@ -70,6 +70,7 @@ export async function drainCheckStats(
       .where(
         and(
           inArray(drainChecks.organizationId, input.organizationIds),
+          input.drainIds ? inArray(drainChecks.drainId, input.drainIds) : undefined,
           isNull(drainChecks.deletedAt),
         ),
       ),

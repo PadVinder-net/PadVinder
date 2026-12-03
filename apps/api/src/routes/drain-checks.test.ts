@@ -597,10 +597,16 @@ test("this season's checks, newest first; removed ones left out; changed ones ma
   });
   expect(patched.statusCode).toBe(200);
 
-  const res = await inject("GET", `/drains/${t2}/checks`, headersOf("coordinator"));
+  // The checks' own season, not the clock's: a run just after 1 November must not flip it.
+  const season = seasonOf(new Date(minutesAgo(1)));
+  const res = await inject(
+    "GET",
+    `/drains/${t2}/checks?season=${season}`,
+    headersOf("coordinator"),
+  );
   expect(res.statusCode).toBe(200);
   const body = res.json();
-  expect(body.season).toBe(seasonOf(new Date()));
+  expect(body.season).toBe(season);
   expect(body.checks.map((check: { id: string }) => check.id)).toEqual([newest, oldest]);
   expect(body.checks[0]).toMatchObject({
     outcome: "failed",

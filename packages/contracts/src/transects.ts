@@ -117,7 +117,7 @@ export const runningRoundOnRouteSchema = z
   .meta({ id: "RunningRoundOnRoute" });
 export type RunningRoundOnRoute = z.infer<typeof runningRoundOnRouteSchema>;
 
-/** A route's status (`routeStatusFor`); `decidingAttemptAt` is null while due or being walked. */
+/** A route's status (`routeStatusFor`); `decidingAttemptAt` is null only while a round runs or while a drain of the route was never attempted. */
 export const routeCheckStatusSchema = z.object({
   status: routeStatusSchema,
   decidingAttemptAt: timestampSchema.nullable(),

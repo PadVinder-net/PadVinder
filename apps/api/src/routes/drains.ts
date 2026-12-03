@@ -63,7 +63,11 @@ export const drainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       authorize(request.actor!, { action: "drain.view", target: { organizationId } });
       if (!(await organizationExists(db, organizationId))) throw notFound();
       try {
-        const page = await listDrains(db, { organizationId, ...request.query, now: new Date() });
+        const page = await listDrains(db, {
+          organizationId,
+          ...request.query,
+          now: request.actor!.now,
+        });
         return { ...page, drains: page.drains.map(toDrain) };
       } catch (error) {
         if (error instanceof InvalidCursorError) {
@@ -124,7 +128,7 @@ export const drainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       const points = await listDrainMapPoints(db, {
         organizationId,
         ...request.query,
-        now: new Date(),
+        now: request.actor!.now,
       });
       return { drains: points.map(toDrainMapPoint) };
     },
@@ -142,7 +146,7 @@ export const drainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       },
     },
     async (request): Promise<Drain> => {
-      const drain = await getDrain(db, request.params.drainId, new Date());
+      const drain = await getDrain(db, request.params.drainId, request.actor!.now);
       if (!drain) throw notFound();
       authorize(request.actor!, {
         action: "drain.view",

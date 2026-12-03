@@ -92,3 +92,33 @@ test("the panel shows that the checks are loading", () => {
   );
   expect(screen.getByText("Controles laden…")).toBeTruthy();
 });
+
+test.each([
+  [404, "not_found", "Dit bestaat niet meer."],
+  [403, "not_allowed", "Dit mag je niet doen."],
+])("the panel gives a %i error its own text and no retry", (statusCode, code, text) => {
+  render(
+    <DrainChecksPanel
+      municipalId="VBS-001"
+      checks={undefined}
+      error={{ statusCode, error: "Error", message: "x", code }}
+      onRetry={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByRole("alert").textContent).toBe(text);
+  expect(screen.queryByRole("button", { name: "Probeer opnieuw" })).toBeNull();
+});
+
+test("the panel offers a retry after a server error", () => {
+  render(
+    <DrainChecksPanel
+      municipalId="VBS-001"
+      checks={undefined}
+      error={{ statusCode: 500, error: "Error", message: "x", code: "internal_error" }}
+      onRetry={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Probeer opnieuw" })).toBeTruthy();
+});

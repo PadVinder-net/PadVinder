@@ -198,9 +198,11 @@ function TransectView({ transect }: { transect: Transect }) {
               active: transect.active,
             })}
           </p>
-          <div className="mt-2 text-lg">
-            <RouteStatusSummary transect={transect} />
-          </div>
+          {transect.kind === "drain" ? (
+            <div className="mt-2 text-lg">
+              <RouteStatusSummary transect={transect} />
+            </div>
+          ) : null}
         </div>
         {transect.mayEdit ? (
           <Button asChild size="lg" variant="outline">

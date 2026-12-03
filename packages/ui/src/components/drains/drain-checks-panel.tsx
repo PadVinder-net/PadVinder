@@ -1,8 +1,8 @@
-import type { DrainCheckListItem } from "@padvinder/contracts";
+import { apiErrorSchema, type DrainCheckListItem } from "@padvinder/contracts";
 import { useId } from "react";
 import { checkPersonText, checkResultText } from "../../lib/drain-checks";
 import { formatDateTime } from "../../lib/format";
-import { connectionMessage } from "../../lib/messages";
+import { apiErrorMessage } from "../../lib/messages";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
@@ -16,6 +16,16 @@ export type DrainChecksPanelProps = {
   onRetry(): void;
   onClose(): void;
 };
+
+/** A retry can only fix an error without an answer (network) or a server error. */
+function failure(error: unknown): { message: string; canRetry: boolean } {
+  const parsed = apiErrorSchema.safeParse(error);
+  if (!parsed.success) return { message: apiErrorMessage(null), canRetry: true };
+  return {
+    message: apiErrorMessage(parsed.data.code),
+    canRetry: parsed.data.statusCode >= 500,
+  };
+}
 
 type Animal = DrainCheckListItem["animals"][number];
 
@@ -101,10 +111,12 @@ export function DrainChecksPanel({
       </div>
       {checks === undefined && error ? (
         <div className="flex flex-col items-start gap-4 text-lg">
-          <p role="alert">{connectionMessage}</p>
-          <Button size="lg" onClick={onRetry}>
-            Probeer opnieuw
-          </Button>
+          <p role="alert">{failure(error).message}</p>
+          {failure(error).canRetry ? (
+            <Button size="lg" onClick={onRetry}>
+              Probeer opnieuw
+            </Button>
+          ) : null}
         </div>
       ) : checks === undefined ? (
         <p className="text-lg">Controles laden…</p>

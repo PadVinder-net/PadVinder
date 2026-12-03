@@ -78,8 +78,8 @@ function toRecord(
 }
 
 /** The check statistics of an organization's drains for this season, in one query. */
-const statsOf = (db: Db, organizationId: string, now: Date) =>
-  drainCheckStats(db, { organizationIds: [organizationId], season: seasonOf(now) });
+const statsOf = (db: Db, organizationId: string, now: Date, drainIds?: string[]) =>
+  drainCheckStats(db, { organizationIds: [organizationId], season: seasonOf(now), drainIds });
 
 function matching(input: {
   organizationId: string;
@@ -207,7 +207,7 @@ export async function listDrainMapPoints(
 export async function getDrain(db: Db, drainId: string, now: Date): Promise<DrainRecord | null> {
   const [row] = await db.select(columns).from(drains).where(eq(drains.id, drainId));
   if (!row) return null;
-  return toRecord(row, await statsOf(db, row.organizationId, now), now);
+  return toRecord(row, await statsOf(db, row.organizationId, now, [drainId]), now);
 }
 
 export type DrainDownloadRow = {
