@@ -1,5 +1,5 @@
 import type { DrainCheckStatus } from "@padvinder/contracts";
-import { failedAttemptText, lastCheckText } from "../../lib/drain-checks";
+import { failedAttemptText, lastCheckAgeText } from "../../lib/drain-checks";
 import { streetText, transectsText } from "../../lib/drains";
 import { cn } from "../../lib/utils";
 import { StatusChip } from "../drain-check/status-chip";
@@ -71,7 +71,7 @@ export function DrainTable({
               <TableCell>
                 <StatusChip status={drain.checkStatus.status} />
               </TableCell>
-              <TableCell>{lastCheckText(drain.checkStatus.lastCheckedAt, now)}</TableCell>
+              <TableCell>{lastCheckAgeText(drain.checkStatus.lastCheckedAt, now)}</TableCell>
               <TableCell>{drain.seasonCheckCount}</TableCell>
               <TableCell>{failedAttemptText(drain.checkStatus, now)}</TableCell>
             </TableRow>

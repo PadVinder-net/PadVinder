@@ -48,6 +48,11 @@ export function ageText(at: string, now: Date): string {
   return `${days} dagen geleden`;
 }
 
+/** The age alone, for a cell under the header "Laatste controle". */
+export function lastCheckAgeText(at: string | null, now: Date): string {
+  return at === null ? "Nog niet" : ageText(at, now);
+}
+
 export function lastCheckText(at: string | null, now: Date): string {
   return at === null ? "Nog niet gecontroleerd" : `Laatste controle ${ageText(at, now)}`;
 }

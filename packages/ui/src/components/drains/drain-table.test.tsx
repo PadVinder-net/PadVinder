@@ -37,26 +37,10 @@ test("the table reports hover and selection, and marks the selected row", async 
 });
 
 test.each([
-  ["VBS-004", ["Aan de beurt", "Nog niet gecontroleerd", "0", ""]],
-  ["VBS-001", ["Net gecontroleerd", "Laatste controle gisteren", "4", ""]],
-  [
-    "VBS-002",
-    [
-      "Kan weer",
-      "Laatste controle 4 dagen geleden",
-      "2",
-      "Niet gelukt (rooster zit vast), gisteren",
-    ],
-  ],
-  [
-    "VBS-003",
-    [
-      "Aan de beurt",
-      "Laatste controle 14 dagen geleden",
-      "1",
-      "Niet gelukt (auto op de put), gisteren",
-    ],
-  ],
+  ["VBS-004", ["Aan de beurt", "Nog niet", "0", ""]],
+  ["VBS-001", ["Net gecontroleerd", "gisteren", "4", ""]],
+  ["VBS-002", ["Kan weer", "4 dagen geleden", "2", "Niet gelukt (rooster zit vast), gisteren"]],
+  ["VBS-003", ["Aan de beurt", "14 dagen geleden", "1", "Niet gelukt (auto op de put), gisteren"]],
 ])(
   "the row of %s shows its status, last check, season count and failed attempt",
   (municipalId, cells) => {

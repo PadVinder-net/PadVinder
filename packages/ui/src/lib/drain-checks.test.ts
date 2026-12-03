@@ -8,6 +8,7 @@ import {
   failedAttemptText,
   failureReasonLabel,
   lastAttemptText,
+  lastCheckAgeText,
   lastCheckText,
   routeStatusLabel,
   runningRoundText,
@@ -50,6 +51,11 @@ test("ageText across the change to winter time", () => {
 test("lastCheckText", () => {
   expect(lastCheckText(null, now)).toBe("Nog niet gecontroleerd");
   expect(lastCheckText("2027-03-09T10:00:00+01:00", now)).toBe("Laatste controle gisteren");
+});
+
+test("lastCheckAgeText", () => {
+  expect(lastCheckAgeText(null, now)).toBe("Nog niet");
+  expect(lastCheckAgeText("2027-03-09T10:00:00+01:00", now)).toBe("gisteren");
 });
 
 const status = (over: Partial<DrainCheckStatus>): DrainCheckStatus => ({
