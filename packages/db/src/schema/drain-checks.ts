@@ -108,7 +108,7 @@ export const drainChecks = pgTable(
     ),
     check(
       "drain_checks_failure_text_check",
-      sql`(${table.failureReason} = 'other') = (${table.failureText} is not null)`,
+      sql`(${table.failureReason} is not distinct from 'other') = (${table.failureText} is not null)`,
     ),
     check(
       "drain_checks_deleted_pair_check",

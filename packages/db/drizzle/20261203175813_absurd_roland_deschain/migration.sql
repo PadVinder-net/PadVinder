@@ -32,7 +32,7 @@ CREATE TABLE "drain_checks" (
 	"deleted_by" uuid,
 	CONSTRAINT "drain_checks_outcome_check" CHECK ("outcome" in ('animals', 'empty', 'failed')),
 	CONSTRAINT "drain_checks_failure_reason_check" CHECK (("outcome" = 'failed') = ("failure_reason" is not null) and ("failure_reason" is null or "failure_reason" in ('car_on_drain', 'grate_stuck', 'traffic', 'water_or_leaves', 'other'))),
-	CONSTRAINT "drain_checks_failure_text_check" CHECK (("failure_reason" = 'other') = ("failure_text" is not null)),
+	CONSTRAINT "drain_checks_failure_text_check" CHECK (("failure_reason" is not distinct from 'other') = ("failure_text" is not null)),
 	CONSTRAINT "drain_checks_deleted_pair_check" CHECK (("deleted_at" is null) = ("deleted_by" is null))
 );
 --> statement-breakpoint

@@ -1,11 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { getAccess } from "./access";
-
-vi.mock("@padvinder/contracts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@padvinder/contracts")>();
-  return { ...original, SAFETY_TEST: { ...original.SAFETY_TEST, minimumVersion: 2 } };
-});
 import {
   organizationAdmins,
   organizations,
@@ -15,6 +10,11 @@ import {
   workingGroups,
 } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
+
+vi.mock("@padvinder/contracts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@padvinder/contracts")>();
+  return { ...original, SAFETY_TEST: { ...original.SAFETY_TEST, minimumVersion: 2 } };
+});
 
 let t: TestDatabase | undefined;
 beforeAll(async () => {

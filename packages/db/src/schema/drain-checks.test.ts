@@ -126,3 +126,57 @@ test("an animal row with count 0 is refused", async () => {
     }),
   ).rejects.toThrow();
 });
+
+const check = (n: number, extra: Record<string, unknown> = {}) => ({
+  id: uuid(n),
+  organizationId: ids.organizationId,
+  drainId: ids.drainId,
+  userId: ids.userId,
+  observedAt: now,
+  outcome: "empty",
+  ...extra,
+});
+
+test("an empty check with a failure text is refused", async () => {
+  await expect(
+    t!.db.insert(drainChecks).values(check(20, { failureText: "tekst" })),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_checks_failure_text_check" } });
+});
+
+test("a failed check with reason other needs a failure text", async () => {
+  await expect(
+    t!.db.insert(drainChecks).values(check(21, { outcome: "failed", failureReason: "other" })),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_checks_failure_text_check" } });
+});
+
+test("deleted_at and deleted_by come together", async () => {
+  await expect(
+    t!.db.insert(drainChecks).values(check(22, { deletedAt: now })),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_checks_deleted_pair_check" } });
+  await expect(
+    t!.db.insert(drainChecks).values(check(23, { deletedBy: ids.userId })),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_checks_deleted_pair_check" } });
+});
+
+test("ended_at and ended_by come together", async () => {
+  const other = { ...round(30), userId: ids.userId };
+  await expect(t!.db.insert(rounds).values({ ...other, endedAt: now })).rejects.toMatchObject({
+    cause: { constraint: "rounds_ended_pair_check" },
+  });
+  await expect(
+    t!.db.insert(rounds).values({ ...round(31), endedBy: "person" }),
+  ).rejects.toMatchObject({ cause: { constraint: "rounds_ended_pair_check" } });
+});
+
+test("an animal row needs a species exactly for kind species and a name for kind other", async () => {
+  const base = { drainCheckId: uuid(11), condition: "alive", count: 1 };
+  await expect(
+    t!.db.insert(drainCheckAnimals).values({ ...base, kind: "species" }),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_check_animals_species_check" } });
+  await expect(
+    t!.db.insert(drainCheckAnimals).values({ ...base, kind: "other" }),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_check_animals_other_name_check" } });
+  await expect(
+    t!.db.insert(drainCheckAnimals).values({ ...base, kind: "unknown", otherName: "x" }),
+  ).rejects.toMatchObject({ cause: { constraint: "drain_check_animals_other_name_check" } });
+});

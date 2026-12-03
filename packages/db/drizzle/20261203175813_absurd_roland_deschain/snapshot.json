@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "56b36dea-14c8-40b2-8ea2-766a5696a1a8",
+  "id": "43f3c16d-5a3c-4ca0-bb23-47c0ab901300",
   "prevIds": [
     "b4085319-8ee8-4abf-9e56-765473e5c926"
   ],
@@ -1704,7 +1704,7 @@
         "schema": "public",
         "table": "drain_checks",
         "name": "drain_checks_failure_text_check",
-        "value": "(\"failure_reason\" = 'other') = (\"failure_text\" is not null)",
+        "value": "(\"failure_reason\" is not distinct from 'other') = (\"failure_text\" is not null)",
         "entityType": "checks"
       }
     },
