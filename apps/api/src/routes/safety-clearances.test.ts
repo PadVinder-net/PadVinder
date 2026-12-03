@@ -1,6 +1,6 @@
 import { SAFETY_TEST } from "@padvinder/contracts";
 import { safetyClearances } from "@padvinder/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createCast, expectStatuses, type Cast } from "../testing/cast";
@@ -57,7 +57,9 @@ test("everyone logged in may pass", async () => {
       (headers) => post(fresh(), headers),
     );
   } finally {
-    await ctx.t.db.delete(safetyClearances);
+    // Clean up the cast's clearances, so the other tests start without them, also after a failure.
+    const castIds = Object.values(cast.members).map((member) => member.userId);
+    await ctx.t.db.delete(safetyClearances).where(inArray(safetyClearances.userId, castIds));
   }
 });
 
@@ -87,6 +89,32 @@ test("the same ID twice stores one clearance and answers 200 the second time", a
   expect(second.statusCode).toBe(200);
   expect(second.json()).toEqual(first.json());
   expect(await rowsOf(person.userId)).toHaveLength(1);
+});
+
+test("a resend of a stored ID answers the stored record before the body is checked", async () => {
+  const person = await newPerson();
+  const body = fresh();
+  const first = await post(body, person.headers);
+  expect(first.statusCode).toBe(201);
+  const [question] = SAFETY_TEST.questions;
+  const wrongAnswer = question!.answers.find((answer) => answer.id !== question!.correctAnswerId)!;
+  const resend = await post(
+    {
+      ...body,
+      testVersion: SAFETY_TEST.version + 1,
+      answers: [{ questionId: question!.id, answerId: wrongAnswer.id }],
+    },
+    person.headers,
+  );
+  expect(resend.statusCode).toBe(200);
+  expect(resend.json()).toEqual(first.json());
+  expect(await rowsOf(person.userId)).toHaveLength(1);
+
+  // Someone else's stored ID is 409, whatever the body says.
+  const other = await newPerson();
+  const taken = await post({ ...body, answers: [] }, other.headers);
+  expect(taken.statusCode).toBe(409);
+  expect(taken.json()).toMatchObject({ code: "id_in_use" });
 });
 
 test("someone else's ID is 409 id_in_use", async () => {

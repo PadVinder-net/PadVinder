@@ -2,6 +2,7 @@ import { SAFETY_TEST, seasonOf } from "@padvinder/contracts";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { safetyClearances } from "./schema";
+import { isUniqueViolation } from "./unique-violation";
 
 // The first key of the two-key advisory lock: a fixed number for "safety clearances of one
 // user". Login codes use 7_310_001, membership requests 7_310_002, rounds 7_310_003.
@@ -32,12 +33,16 @@ const columns = {
   receivedAt: safetyClearances.receivedAt,
 };
 
-/** True for PostgreSQL's unique_violation (23505), also when Drizzle wrapped it in a cause. */
-function isUniqueViolation(error: unknown): boolean {
-  for (let e = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
-    if ((e as { code?: unknown }).code === "23505") return true;
-  }
-  return false;
+/** The clearance with this `id`, of any user, or null. */
+export async function findSafetyClearance(
+  db: Db | DbTransaction,
+  id: string,
+): Promise<SafetyClearanceRecord | null> {
+  const [stored] = await db
+    .select(columns)
+    .from(safetyClearances)
+    .where(eq(safetyClearances.id, id));
+  return stored ?? null;
 }
 
 /**
@@ -71,10 +76,7 @@ function tryRecordSafetyClearance(
   return db.transaction(async (tx): Promise<RecordSafetyClearanceResult> => {
     await lockSafetyClearancesOfUser(tx, input.userId);
 
-    const [stored] = await tx
-      .select(columns)
-      .from(safetyClearances)
-      .where(eq(safetyClearances.id, input.id));
+    const stored = await findSafetyClearance(tx, input.id);
     if (stored) {
       if (stored.userId !== input.userId) return { outcome: "id_in_use" };
       return { outcome: "existing", clearance: stored };

@@ -7,7 +7,12 @@ import {
   safetyClearanceSchema,
   type SafetyClearance,
 } from "@padvinder/contracts";
-import { recordSafetyClearance, type Db, type SafetyClearanceRecord } from "@padvinder/db";
+import {
+  findSafetyClearance,
+  recordSafetyClearance,
+  type Db,
+  type SafetyClearanceRecord,
+} from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { apiError, errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
@@ -20,6 +25,8 @@ function toSafetyClearance(record: SafetyClearanceRecord): SafetyClearance {
     passedAt: record.passedAt.toISOString(),
   };
 }
+
+const idInUse = () => apiError(409, apiErrorCodes.idInUse, "This id belongs to another clearance");
 
 export const safetyClearanceRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   // Sent directly by the app, not queued: the person must know at once whether they may check
@@ -44,6 +51,13 @@ export const safetyClearanceRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (a
       const actor = request.actor!;
       authorize(actor, { action: "safetyTest.pass" });
       const { body } = request;
+      // A stored ID first: a resend after a lost answer gets the stored clearance, even when its
+      // body no longer passes the checks below (a new test version, for one).
+      const stored = await findSafetyClearance(db, body.id);
+      if (stored) {
+        if (stored.userId !== actor.userId) throw idInUse();
+        return toSafetyClearance(stored);
+      }
       if (body.testVersion !== SAFETY_TEST.version) {
         throw apiError(400, apiErrorCodes.invalidRequest, "Not the current test version", [
           { path: "testVersion", message: "Not the current test version" },
@@ -74,7 +88,7 @@ export const safetyClearanceRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (a
         case "existing":
           return toSafetyClearance(result.clearance);
         case "id_in_use":
-          throw apiError(409, apiErrorCodes.idInUse, "This id belongs to another clearance");
+          throw idInUse();
         default: {
           const unreachable: never = result;
           throw new Error(`Unknown outcome ${JSON.stringify(unreachable)}`);
