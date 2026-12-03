@@ -13,18 +13,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.27",
+    "@better-auth/passkey": "1.7.28",
     "@fastify/multipart": "^10.1.9",
     "@fastify/static": "^11.0.0",
     "@fastify/swagger": "^9.9.5",
-    "@sentry/node": "11.18.0",
-    "better-auth": "1.7.27",
+    "@sentry/node": "11.19.0",
+    "better-auth": "1.7.28",
     "drizzle-orm": "1.0.0-rc.6",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "7.0.0",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
-    "pg-boss": "^12.39.0",
+    "pg-boss": "^12.40.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
