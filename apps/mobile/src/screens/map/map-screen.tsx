@@ -227,11 +227,19 @@ function MapWithSheets({
     setIntroOpen(true);
   };
 
-  // A phone that gave a position before shows the dot at once, with no tap and no intro.
-  const startWatch = start;
+  // A phone that gave a position before shows the dot at once, with no tap and no intro, on
+  // mount and each time the page becomes visible again (the watch stops while it is hidden).
   useEffect(() => {
-    if (locationAllowed()) startWatch();
-  }, [startWatch]);
+    const startIfAllowed = () => {
+      if (locationAllowed()) start();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") startIfAllowed();
+    };
+    startIfAllowed();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [start]);
 
   const sheet = sheetOf(map, selected);
   // An ID the answer lacks (a stale link, or gone after a refetch) opens nothing and leaves the

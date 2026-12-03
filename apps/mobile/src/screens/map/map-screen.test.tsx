@@ -529,3 +529,25 @@ test("without the key the watch does not start on mount", async () => {
   await findMap();
   expect(watchPosition).not.toHaveBeenCalled();
 });
+
+test("with location allowed, the watch starts again when the page becomes visible", async () => {
+  localStorage.setItem("padvinder.location-allowed", "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1));
+  const setVisibility = (state: "hidden" | "visible") => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  try {
+    setVisibility("hidden");
+    expect(clearWatch).toHaveBeenCalledWith(7);
+    setVisibility("visible");
+    await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(2));
+  } finally {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  }
+});

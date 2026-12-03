@@ -240,3 +240,25 @@ test("waitForFix gives the next fix, or null after the time", async () => {
   await act(async () => vi.advanceTimersByTime(1));
   expect(got).toBeNull();
 });
+
+test("pending waiters give null as soon as the watch ends", async () => {
+  const { result } = renderHook(() => usePosition());
+  act(() => result.current.start());
+  const results: unknown[] = [];
+  void result.current.waitForFix(5000).then((position) => results.push(position));
+  act(() => onError(failure(1)));
+  await act(async () => {});
+  expect(results).toEqual([null]);
+
+  act(() => result.current.start());
+  void result.current.waitForFix(5000).then((position) => results.push(position));
+  act(() => result.current.stop());
+  await act(async () => {});
+  expect(results).toEqual([null, null]);
+
+  act(() => result.current.start());
+  void result.current.waitForFix(5000).then((position) => results.push(position));
+  act(() => onError(failure(2)));
+  await act(async () => {});
+  expect(results).toEqual([null, null, null]);
+});

@@ -56,10 +56,25 @@ test("does not request while inactive; releases when it turns inactive or unmoun
 test("does nothing without navigator.wakeLock, and ignores a rejected request", async () => {
   Reflect.deleteProperty(navigator, "wakeLock");
   expect(() => renderHook(() => useWakeLock(true))).not.toThrow();
+  const rejecting = vi.fn(() => Promise.reject(new Error("no")));
   Object.defineProperty(navigator, "wakeLock", {
-    value: { request: vi.fn(() => Promise.reject(new Error("no"))) },
+    value: { request: rejecting },
     configurable: true,
   });
   renderHook(() => useWakeLock(true));
   await flush();
+  expect(rejecting).toHaveBeenCalledTimes(1);
+});
+
+test("hiding and showing while the first request is pending holds one lock", async () => {
+  let grant!: (lock: { release: () => Promise<void> }) => void;
+  request.mockImplementationOnce(() => new Promise((resolve) => (grant = resolve)));
+  renderHook(() => useWakeLock(true));
+  act(() => setVisibility("hidden"));
+  act(() => setVisibility("visible"));
+  expect(request).toHaveBeenCalledTimes(1);
+  grant({ release: release as () => Promise<void> });
+  await flush();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(release).not.toHaveBeenCalled();
 });
