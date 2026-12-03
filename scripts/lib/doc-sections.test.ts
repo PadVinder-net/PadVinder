@@ -73,7 +73,14 @@ test("every section the code and the agent guides cite exists", () => {
     { cwd: root, encoding: "utf8" },
   )
     .split("\n")
-    .filter((file) => file !== "" && !file.includes("/generated/") && !file.endsWith(".test.ts"));
+    .filter(
+      (file) =>
+        file !== "" &&
+        !file.includes("/generated/") &&
+        !file.endsWith(".test.ts") &&
+        // Its examples name sections of made-up places.
+        file !== "scripts/lib/doc-sections.ts",
+    );
   const citations = files.flatMap((file) =>
     findSectionCitations(file, readFileSync(`${root}${file}`, "utf8")),
   );
