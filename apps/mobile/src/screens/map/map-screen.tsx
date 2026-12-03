@@ -17,6 +17,7 @@ import {
   type MapTarget,
 } from "@padvinder/ui/map";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { locationAllowed } from "../../hooks/location-allowed";
 import { usePosition, type PositionState } from "../../hooks/use-position";
 import { locationIntroShown, markLocationIntroShown } from "./location-intro";
 import { MapSpinner } from "./map-spinner";
@@ -225,6 +226,12 @@ function MapWithSheets({
     closeSelection();
     setIntroOpen(true);
   };
+
+  // A phone that gave a position before shows the dot at once, with no tap and no intro.
+  const startWatch = start;
+  useEffect(() => {
+    if (locationAllowed()) startWatch();
+  }, [startWatch]);
 
   const sheet = sheetOf(map, selected);
   // An ID the answer lacks (a stale link, or gone after a refetch) opens nothing and leaves the

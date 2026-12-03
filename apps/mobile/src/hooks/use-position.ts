@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { forgetLocationAllowed, markLocationAllowed } from "./location-allowed";
 
-export type DevicePosition = { longitude: number; latitude: number; accuracyM: number };
+export type DevicePosition = {
+  longitude: number;
+  latitude: number;
+  accuracyM: number;
+  /** When the device took the fix (`fix.timestamp`), in ms since the epoch. */
+  at: number;
+};
 
 export type PositionState =
   | { status: "off" }
@@ -23,7 +30,13 @@ const PERMISSION_DENIED = 1;
  * It never calls `navigator.permissions.query`, which cannot be trusted on an iPhone.
  */
 export function usePosition() {
-  const [state, setState] = useState<PositionState>({ status: "off" });
+  const [state, setPublicState] = useState<PositionState>({ status: "off" });
+  const latestState = useRef<PositionState>({ status: "off" });
+  const waiters = useRef(new Set<(position: DevicePosition) => void>());
+  const setState = useCallback((next: PositionState) => {
+    latestState.current = next;
+    setPublicState(next);
+  }, []);
   const watchId = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasPosition = useRef(false);
@@ -54,20 +67,22 @@ export function usePosition() {
     setState({ status: "waiting" });
     watchId.current = navigator.geolocation.watchPosition(
       (fix) => {
+        if (!hasPosition.current) markLocationAllowed();
         hasPosition.current = true;
         clearTimer();
-        setState({
-          status: "showing",
-          position: {
-            longitude: fix.coords.longitude,
-            latitude: fix.coords.latitude,
-            accuracyM: fix.coords.accuracy,
-          },
-        });
+        const position = {
+          longitude: fix.coords.longitude,
+          latitude: fix.coords.latitude,
+          accuracyM: fix.coords.accuracy,
+          at: fix.timestamp,
+        };
+        setState({ status: "showing", position });
+        for (const resolve of waiters.current) resolve(position);
       },
       (error) => {
         if (error.code === PERMISSION_DENIED) {
           clearWatch();
+          forgetLocationAllowed();
           setState({ status: "denied" });
         } else if (!hasPosition.current) {
           clearWatch();
@@ -80,18 +95,35 @@ export function usePosition() {
       clearWatch();
       setState({ status: "unavailable" });
     }, POSITION_TIMEOUT_MS);
-  }, [clearTimer, clearWatch]);
+  }, [clearTimer, clearWatch, setState]);
 
   const stop = useCallback(() => {
     clearWatch();
     setState({ status: "off" });
-  }, [clearWatch]);
+  }, [clearWatch, setState]);
 
   const dismiss = useCallback(() => {
-    setState((current) =>
-      current.status === "denied" || current.status === "unavailable" ? { status: "off" } : current,
-    );
-  }, []);
+    const current = latestState.current;
+    if (current.status === "denied" || current.status === "unavailable") {
+      setState({ status: "off" });
+    }
+  }, [setState]);
+
+  const latest = useCallback(() => latestState.current, []);
+
+  const waitForFix = useCallback(
+    (timeoutMs: number) =>
+      new Promise<DevicePosition | null>((resolve) => {
+        const done = (position: DevicePosition | null) => {
+          clearTimeout(giveUp);
+          waiters.current.delete(done);
+          resolve(position);
+        };
+        const giveUp = setTimeout(() => done(null), timeoutMs);
+        waiters.current.add(done);
+      }),
+    [],
+  );
 
   useEffect(() => {
     const onVisibility = () => {
@@ -106,5 +138,5 @@ export function usePosition() {
     };
   }, [stop, clearWatch]);
 
-  return { state, start, stop, dismiss };
+  return { state, start, stop, dismiss, latest, waitForFix };
 }

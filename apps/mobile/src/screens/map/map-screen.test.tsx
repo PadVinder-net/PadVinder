@@ -464,9 +464,9 @@ test("leaving the tab removes the dot", async () => {
 
   await act(() => router.navigate("/map"));
   const map = await findMap();
+  // The first fix marked location as allowed, so the tab asks again by itself; no dot until a fix.
   expect(map).toHaveAttribute("data-location", "none");
-  expect(locationButton()).toHaveAttribute("aria-pressed", "false");
-  expect(watchPosition).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(2));
 });
 
 test("storage that throws shows the intro on every tap that starts asking, never while the dot shows or waits", async () => {
@@ -510,4 +510,22 @@ test("storage that throws shows the intro on every tap that starts asking, never
     getItem.mockRestore();
     setItem.mockRestore();
   }
+});
+
+test("with location allowed before, the watch starts on mount without the intro", async () => {
+  localStorage.setItem("padvinder.location-allowed", "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  const map = await findMap();
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1));
+  act(() => onPosition(fix(6.9, 52.2, 9)));
+  await waitFor(() => expect(map).toHaveAttribute("data-location", "shown"));
+  expect(intro()).toBeNull();
+});
+
+test("without the key the watch does not start on mount", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  expect(watchPosition).not.toHaveBeenCalled();
 });
