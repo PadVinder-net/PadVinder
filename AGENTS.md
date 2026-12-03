@@ -336,6 +336,12 @@ Needs Docker and pnpm 12 (it downloads Node 24). Run commands from the repositor
 - **Generated files are never edited by hand:** `packages/db/drizzle/**` (`pnpm db:generate`), `packages/api-client/openapi.json` and `src/generated/**` (`pnpm api:generate`). Commit them.
 - **Every change goes through a pull request and CI,** on a short-lived branch from `main`. CI runs `check` and `scan` on every pull request, and `visual`, `e2e`, `release / build` and `deploy-test` when the change touches what they test (`scripts/lib/ci-jobs.ts`). Merging to `main` deploys to staging; production after the maintainer approves. Never install dependencies on the server.
 
+### Comments and documentation
+
+- **Comment only what the code cannot say:** a reason, a decision (with who made it and when), a constraint that is not visible, a unit. No comment that restates the code, an assertion or a test's name, and no JSDoc on a test's variables or on a helper whose name already says what it does.
+- **Write a rule down in one place.** Each rule lives in this file or in the guide that owns its topic. Other guides, code comments, specs and plans link to it and add only what is specific to them; they never restate it. When a rule changes, only that place changes.
+- **Cite a section by its document and its exact heading or bold lead:** `AGENTS.md, "Data integrity"`, `[testing.md](docs/agents/testing.md), "Seed data"` or `"Release" in [development.md](docs/agents/development.md)`. `scripts/lib/doc-sections.test.ts` fails when a section cited from code, `AGENTS.md`, `docs/agents/`, `.github` or an infra README no longer exists. Moving or renaming a section means updating its citations in the same pull request.
+
 ### Tests
 
 Every change has tests, with no exception for small changes. How to write them: [testing.md](docs/agents/testing.md).
