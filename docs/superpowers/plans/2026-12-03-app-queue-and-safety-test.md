@@ -238,7 +238,7 @@ test("remove deletes a refused item and refuses to delete a waiting one", ...);
 - `useFieldQueue()` (`items`, `waiting`, `refused`, `online`, `enqueue`, `remove`) and the item makers of `apps/mobile/src/lib/field-queue/field-writes.ts`: `startRoundItem`, `stopRoundItem`, `createCheckItem`, `changeCheckItem`, `removeCheckItem`. The round's screens combine the server's answer with `items` (each item's `request.body` and `subject`).
 - `useConnection().online` and `reportNetwork`.
 - `useSafetyGate().requireClearance(next)`, `.current`, `hasCurrentClearance(me, now)`.
-- `RootLayout` (the bar and `<Toaster placement="app" />` around every route); `showToast` from `@padvinder/ui`; `BottomSheet`.
+- `RootLayout` (the bar and `<Toaster placement="app" />` around every route; a full-screen route sized to the viewport subtracts `--connection-bar-height`); `showToast` from `@padvinder/ui`; `BottomSheet`.
 - `grantSafetyClearance(address)` in `e2e/helpers/safety.ts`.
 
 ## Deploy
@@ -278,3 +278,10 @@ Recorded while building. One line each: what, and why.
 - 3 December 2026: `usePassSafetyTest` gives up after 20 s (`PASS_SAFETY_TEST_TIMEOUT_MS`, an `AbortSignal.timeout` on the request), shown as offline, so a hung request does not leave "Ik ga akkoord" sending for good.
 - 3 December 2026: `SafetyGateProvider` reads me with `refetchOnMount: false`, because `AuthGate` keeps me current and the gate must not add a request.
 - 3 December 2026: the action sheet pushes the history entry the test then takes over, so the back gesture closes the sheet too, running nothing.
+- 3 December 2026 (final review): the queue's deps have `onLoggedOut()`, called on a 401; the provider calls `refetchMe`, because the queue sends through `requestApi`, past the query client's 401 handling, and would otherwise never lead to the login screen.
+- 3 December 2026 (final review): the store keeps one lazy connection that it opens again when the browser drops it (`terminated`, or an `InvalidStateError`, retried once) and closes on `blocking`, so a dropped connection does not stop the queue for the session and a later version is not blocked.
+- 3 December 2026 (final review): a failed store open, run (`start`, `kick`) or read of the list goes to Sentry through the new `captureHandledError` in `packages/ui`, the error alone; the constraint "errors go through the existing crash handling only" left queue failures without a trace.
+- 3 December 2026 (final review): `RootLayout` wraps the bar in a sticky element and publishes its height as `--connection-bar-height`; the map and `AppLayout`'s `main` subtract it, so the bar does not push the map under the tab bar.
+- 3 December 2026 (final review): coming to the front also reads the store again, so a bar in a second tab shows what the first changed.
+- 3 December 2026 (final review): a wrong answer about the unsafe paragraph (`aboutStep: 0`) says `Dat klopt niet. Lees dit nog eens:`, as that paragraph is not a step (own copy).
+- 3 December 2026 (final review): `useFieldQueue().enqueue` rejects an item of another account, and `remove` refuses one, so a caller cannot put or remove another account's item.

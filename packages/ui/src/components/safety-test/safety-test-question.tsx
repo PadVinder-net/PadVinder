@@ -38,7 +38,11 @@ export function SafetyTestQuestion({
       <p className="text-xl font-semibold">{question.text}</p>
       {wrong ? (
         <div role="alert" className="mt-4 flex flex-col gap-2 rounded-md bg-muted p-3 text-lg">
-          <p className="font-semibold">Dat klopt niet. Lees deze stap nog eens:</p>
+          <p className="font-semibold">
+            {question.aboutStep === 0
+              ? "Dat klopt niet. Lees dit nog eens:"
+              : "Dat klopt niet. Lees deze stap nog eens:"}
+          </p>
           <p>{step}</p>
         </div>
       ) : (

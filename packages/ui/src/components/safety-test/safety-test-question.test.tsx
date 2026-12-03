@@ -42,5 +42,8 @@ test("aboutStep 0 shows the unsafe paragraph", async () => {
     />,
   );
   await userEvent.click(screen.getByRole("button", { name: "Ik trek het rooster er toch uit" }));
+  // The unsafe paragraph is not a step.
+  expect(screen.getByText("Dat klopt niet. Lees dit nog eens:")).toBeVisible();
+  expect(screen.queryByText("Dat klopt niet. Lees deze stap nog eens:")).toBeNull();
   expect(screen.getByText(explanation.unsafe)).toBeVisible();
 });

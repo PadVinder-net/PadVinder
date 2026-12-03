@@ -34,6 +34,6 @@ export const AnsweredWrong: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Ik trek het rooster er toch uit" }));
-    await expect(canvas.getByText("Dat klopt niet. Lees deze stap nog eens:")).toBeVisible();
+    await expect(canvas.getByText("Dat klopt niet. Lees dit nog eens:")).toBeVisible();
   },
 };
