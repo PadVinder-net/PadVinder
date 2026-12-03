@@ -80,7 +80,9 @@ test("a cold start on the Kaart tab shows the tab bar and a spinner while the ma
 
 /** Every path under /more, as written in the route table. */
 function morePaths(): string[] {
-  const more = routes[0]!.children!.find((route: RouteObject) => route.path === "more")!;
+  // The root route holds RootLayout; the tabbed AppLayout is its child.
+  const tabs = routes[0]!.children![0]!;
+  const more = tabs.children!.find((route: RouteObject) => route.path === "more")!;
   return more.children!.map((route: RouteObject) => (route.index ? "" : route.path!));
 }
 

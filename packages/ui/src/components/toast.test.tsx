@@ -27,3 +27,15 @@ test("the toast region has a Dutch name", () => {
   expect(region).toBeInTheDocument();
   expect(region).not.toHaveAccessibleName(/Notifications/);
 });
+
+test("in the app, toasts appear at the bottom center, above the tab bar", async () => {
+  render(<Toaster placement="app" />);
+  act(() => showToast("Bewaard."));
+  await screen.findByText("Bewaard.");
+  const list = document.querySelector("[data-sonner-toaster]");
+  expect(list).toHaveAttribute("data-y-position", "bottom");
+  expect(list).toHaveAttribute("data-x-position", "center");
+  expect((list as HTMLElement).style.getPropertyValue("--mobile-offset-bottom")).toContain(
+    "safe-area-inset-bottom",
+  );
+});

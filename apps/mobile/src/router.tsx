@@ -1,6 +1,7 @@
 import type { RouteObject } from "react-router";
 import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
+import { RootLayout } from "./components/root-layout";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
 import { MoreScreen } from "./screens/more-screen";
 import { MapSpinner } from "./screens/map/map-spinner";
@@ -45,9 +46,14 @@ export function isDevCrashOutsideRouter(pathname: string, dev: boolean = import.
 export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
   return [
     {
-      element: <AppLayout />,
+      element: <RootLayout />,
       errorElement: <RouteCrash />,
-      children: [...(dev ? [{ path: "dev/crash", element: <DevCrash /> }] : []), ...screens],
+      children: [
+        {
+          element: <AppLayout />,
+          children: [...(dev ? [{ path: "dev/crash", element: <DevCrash /> }] : []), ...screens],
+        },
+      ],
     },
   ];
 }

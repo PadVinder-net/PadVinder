@@ -99,6 +99,22 @@ export function apiErrorMessage(code: string | null): string {
   );
 }
 
+const fieldWriteRefusalMessages: Record<string, string> = {
+  safety_test_required: "Je veiligheidstoets is niet meer geldig.",
+  check_locked: "Deze controle kan niet meer worden gewijzigd.",
+  not_found: "Deze put of ronde bestaat niet meer.",
+};
+
+/** Why the server refused a queued round or drain check, by the `code` of its answer. */
+export function fieldWriteRefusalMessage(code: string | null): string {
+  return (
+    (code !== null &&
+      Object.hasOwn(fieldWriteRefusalMessages, code) &&
+      fieldWriteRefusalMessages[code]) ||
+    "De server wilde deze controle niet bewaren."
+  );
+}
+
 const speciesNameTakenMessages: Record<string, string> = {
   dutchName: "Er is al een soort met deze Nederlandse naam.",
   scientificName: "Er is al een soort met deze wetenschappelijke naam.",
