@@ -502,3 +502,48 @@ test("an animal with a species that does not exist is 400 at animals.0.speciesId
   expect(patch.statusCode).toBe(400);
   expect(patch.json()).toMatchObject({ issues: [{ path: "animals.0.speciesId" }] });
 });
+
+const suggestionsOf = (organizationId: string, headers: Record<string, string>) =>
+  inject("GET", `/organizations/${organizationId}/animal-suggestions`, headers);
+
+test("who may read the animal suggestions", () =>
+  expectStatuses(
+    cast,
+    {
+      platformAdmin: 200,
+      platformAdminUnconfirmed: 200,
+      organizationAdmin: 200,
+      organizationAdminUnconfirmed: 200,
+      coordinator: 200,
+      volunteer: 200,
+      volunteerOtherGroup: 200,
+      coordinatorOtherOrganization: 404,
+      organizationAdminOtherOrganization: 404,
+      applicant: 404,
+      anonymous: 401,
+    },
+    (h) => suggestionsOf(cast.organization.id, h),
+  ));
+
+test("the animal suggestions count this organization's checks only", async () => {
+  await recorded("volunteer", {
+    outcome: "animals",
+    animals: [{ kind: "other", otherName: "eigen muis", condition: "dead", count: 1 }],
+  });
+  await recorded("coordinatorOtherOrganization", {
+    drainId: f1,
+    outcome: "animals",
+    animals: [{ kind: "other", otherName: "vreemde muis", condition: "dead", count: 1 }],
+  });
+  const res = await suggestionsOf(cast.organization.id, headersOf("volunteer"));
+  expect(res.statusCode).toBe(200);
+  const { suggestions } = res.json() as { suggestions: { kind: string; otherName?: string }[] };
+  expect(suggestions).toContainEqual({ kind: "other", otherName: "eigen muis", uses: 1 });
+  expect(suggestions.map((s) => s.otherName)).not.toContain("vreemde muis");
+  expect(suggestions.map((s) => s.kind)).not.toContain("unknown");
+});
+
+test("the animal suggestions of an unknown organization are 404, also for a platform admin", async () => {
+  const res = await suggestionsOf(uuidv7(), headersOf("platformAdmin"));
+  expect(res.statusCode).toBe(404);
+});

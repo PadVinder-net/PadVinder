@@ -3907,6 +3907,41 @@ export type ChangeDrainCheckResponses = {
 
 export type ChangeDrainCheckResponse = ChangeDrainCheckResponses[keyof ChangeDrainCheckResponses];
 
+export type GetAnimalSuggestionsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/api/organizations/{organizationId}/animal-suggestions';
+};
+
+export type GetAnimalSuggestionsErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetAnimalSuggestionsError = GetAnimalSuggestionsErrors[keyof GetAnimalSuggestionsErrors];
+
+export type GetAnimalSuggestionsResponses = {
+    /**
+     * Default Response
+     */
+    200: AnimalSuggestions;
+};
+
+export type GetAnimalSuggestionsResponse = GetAnimalSuggestionsResponses[keyof GetAnimalSuggestionsResponses];
+
 export type TriggerTestErrorData = {
     body?: never;
     path?: never;

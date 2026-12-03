@@ -1,9 +1,11 @@
 import {
+  animalSuggestionsResponseSchema,
   apiErrorCodes,
   createDrainCheckRequestSchema,
   drainCheckSchema,
   MAX_CLOCK_AHEAD_MS,
   updateDrainCheckRequestSchema,
+  type AnimalSuggestions,
   type DrainCheck,
 } from "@padvinder/contracts";
 import {
@@ -11,6 +13,8 @@ import {
   findDrainCheck,
   getDrainCheckTarget,
   getOwnDrainCheck,
+  listAnimalSuggestions,
+  organizationExists,
   recordDrainCheck,
   removeDrainCheck,
   toDrainCheck,
@@ -23,6 +27,7 @@ import { apiError, errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
 
 const checkParamsSchema = z.object({ checkId: z.uuid() });
+const organizationParamsSchema = z.object({ organizationId: z.uuid() });
 
 const idInUse = () => apiError(409, apiErrorCodes.idInUse, "This id belongs to another check");
 const notFound = () => apiError(404, apiErrorCodes.notFound, "Drain check not found");
@@ -187,6 +192,28 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       if (result === "not_found") throw notFound();
       if (result === "locked") throw locked();
       return reply.code(204).send(null);
+    },
+  );
+
+  // The animals this organization notes most, for the order of the app's animal picker.
+  app.get(
+    "/organizations/:organizationId/animal-suggestions",
+    {
+      preHandler: app.requireActor,
+      schema: {
+        operationId: "getAnimalSuggestions",
+        summary: "The species and other animals of the organization's checks, most used first",
+        params: organizationParamsSchema,
+        response: { 200: animalSuggestionsResponseSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    async (request): Promise<AnimalSuggestions> => {
+      const { organizationId } = request.params;
+      authorize(request.actor!, { action: "drain.view", target: { organizationId } });
+      if (!(await organizationExists(db, organizationId))) {
+        throw apiError(404, apiErrorCodes.notFound, "Organization not found");
+      }
+      return listAnimalSuggestions(db, organizationId);
     },
   );
 };

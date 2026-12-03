@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { AppMap, LineString } from "@padvinder/contracts";
+import type { AppMap, DrainCheckOutcome, LineString } from "@padvinder/contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization, createWorkingGroup, updateWorkingGroup } from "./admin";
 import { getAppMap, appMapOrganizationIds, type AppMapAccess } from "./app-map";
+import { toDrainCheck, selectDrainChecks } from "./drain-checks";
 import { importTestDrains } from "./drains-testing";
+import { drainChecks, rounds, users } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createTransect, getTransect, updateTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -106,6 +109,85 @@ async function newOrg(): Promise<Org> {
   return { id: created.id, name, noord, zuid, drains, a, b, user };
 }
 
+/** The moment of the answer in these tests: a Monday at noon in Amsterdam. */
+const NOW = new Date("2027-03-15T12:00:00+01:00");
+const HOUR = 60 * 60_000;
+const NOBODY = "00000000-0000-7000-8000-000000000000";
+
+/** `getAppMap` for someone with this access, by default a user without checks or rounds. */
+const mapOf = (input: {
+  access: AppMapAccess;
+  organizationIds: string[];
+  userId?: string;
+  now?: Date;
+}) => {
+  const userId = input.userId ?? NOBODY;
+  return getAppMap(t!.db, {
+    access: input.access,
+    organizationIds: input.organizationIds,
+    userId,
+    viewer: { userId, isPlatformAdmin: false, ...input.access },
+    now: input.now ?? NOW,
+  });
+};
+
+async function newUser(name: string): Promise<string> {
+  counter += 1;
+  const [user] = await t!.db
+    .insert(users)
+    .values({ name, email: `map-user-${counter}@example.test` })
+    .returning({ id: users.id });
+  return user!.id;
+}
+
+async function insertCheck(input: {
+  organizationId: string;
+  drainId: string;
+  userId: string;
+  observedAt: Date;
+  receivedAt?: Date;
+  outcome: DrainCheckOutcome;
+  removed?: boolean;
+}): Promise<string> {
+  const id = randomUUID();
+  const receivedAt = input.receivedAt ?? input.observedAt;
+  await t!.db.insert(drainChecks).values({
+    id,
+    organizationId: input.organizationId,
+    drainId: input.drainId,
+    roundId: null,
+    userId: input.userId,
+    observedAt: input.observedAt,
+    receivedAt,
+    updatedAt: receivedAt,
+    outcome: input.outcome,
+    failureReason: input.outcome === "failed" ? "car_on_drain" : null,
+    ...(input.removed ? { deletedAt: receivedAt, deletedBy: input.userId } : {}),
+  });
+  return id;
+}
+
+async function insertRound(input: {
+  organizationId: string;
+  transectId: string;
+  userId: string;
+  startedAt: Date;
+  endedAt?: Date;
+}): Promise<string> {
+  const id = randomUUID();
+  await t!.db.insert(rounds).values({
+    id,
+    organizationId: input.organizationId,
+    transectId: input.transectId,
+    userId: input.userId,
+    startedAt: input.startedAt,
+    lastActivityAt: input.startedAt,
+    endedAt: input.endedAt ?? null,
+    endedBy: input.endedAt ? "person" : null,
+  });
+  return id;
+}
+
 const drainOf = (map: AppMap, municipalId: string) =>
   map.organizations[0]!.drains.find((d) => d.municipalId === municipalId)!;
 
@@ -121,7 +203,7 @@ test("appMapOrganizationIds takes memberships and admin rows, each once", () => 
 test("a volunteer gets every drain and only their own group's routes", async () => {
   const o = await newOrg();
   const access: AppMapAccess = { memberships: [m(o.noord, o.id)], adminOfOrganizationIds: [] };
-  const map = await getAppMap(t!.db, { access, organizationIds: [o.id] });
+  const map = await mapOf({ access, organizationIds: [o.id] });
   expect(map.organizations[0]!.drains.map((d) => d.municipalId)).toEqual(["D-1", "D-2", "D-3"]);
   expect(map.organizations[0]!.transects.map((x) => x.name)).toEqual(["A"]);
   expect(drainOf(map, "D-2").transects).toEqual([
@@ -138,7 +220,7 @@ test("an admin row shows every route, also of groups the admin is not in", async
     memberships: [m(o.noord, o.id)],
     adminOfOrganizationIds: [o.id],
   };
-  const map = await getAppMap(t!.db, { access, organizationIds: [o.id] });
+  const map = await mapOf({ access, organizationIds: [o.id] });
   expect(map.organizations[0]!.transects.map((x) => x.name)).toEqual(["A", "B"]);
   expect(drainOf(map, "D-2").transects.map((x) => x.shown)).toEqual([true, true]);
 });
@@ -152,7 +234,7 @@ test("an inactive transect is nowhere in the answer", async () => {
     o.user,
   );
   const access: AppMapAccess = { memberships: [], adminOfOrganizationIds: [o.id] };
-  const map = await getAppMap(t!.db, { access, organizationIds: [o.id] });
+  const map = await mapOf({ access, organizationIds: [o.id] });
   expect(map.organizations[0]!.transects.map((x) => x.name)).toEqual(["A"]);
   expect(drainOf(map, "D-2").transects.map((x) => x.name)).toEqual(["A"]);
 });
@@ -165,7 +247,7 @@ test("a switched-off group's transect is nowhere in the answer", async () => {
     { kind: "system" },
   );
   const access: AppMapAccess = { memberships: [], adminOfOrganizationIds: [o.id] };
-  const map = await getAppMap(t!.db, { access, organizationIds: [o.id] });
+  const map = await mapOf({ access, organizationIds: [o.id] });
   expect(map.organizations[0]!.transects.map((x) => x.name)).toEqual(["A"]);
   expect(drainOf(map, "D-2").transects.map((x) => x.name)).toEqual(["A"]);
 });
@@ -177,7 +259,7 @@ test("the scope is per organization", async () => {
     memberships: [m(o2.noord, o2.id)],
     adminOfOrganizationIds: [o1.id],
   };
-  const map = await getAppMap(t!.db, { access, organizationIds: [o1.id, o2.id] });
+  const map = await mapOf({ access, organizationIds: [o1.id, o2.id] });
   const byId = (id: string) => map.organizations.find((x) => x.id === id)!;
   expect(byId(o1.id).transects.map((x) => x.name)).toEqual(["A", "B"]);
   expect(byId(o2.id).transects.map((x) => x.name)).toEqual(["A"]);
@@ -191,7 +273,7 @@ test("an organization without drains or routes is listed with empty lists", asyn
     { name: `Leeg ${counter}`, adminEmail: `leeg-${counter}@example.test` },
     { kind: "system" },
   );
-  const map = await getAppMap(t!.db, {
+  const map = await mapOf({
     access: { memberships: [], adminOfOrganizationIds: [created.id] },
     organizationIds: [created.id],
   });
@@ -202,7 +284,7 @@ test("an organization without drains or routes is listed with empty lists", asyn
 
 test("a route carries its working group, kind, drain count, length and line", async () => {
   const o = await newOrg();
-  const map = await getAppMap(t!.db, {
+  const map = await mapOf({
     access: { memberships: [m(o.noord, o.id)], adminOfOrganizationIds: [] },
     organizationIds: [o.id],
   });
@@ -228,9 +310,153 @@ test("organizations come by name, not by creation order", async () => {
     );
   const zeta = await make(`Zeta ${counter}`);
   const alfa = await make(`alfa ${counter}`);
-  const map = await getAppMap(t!.db, {
+  const map = await mapOf({
     access: { memberships: [], adminOfOrganizationIds: [zeta.id, alfa.id] },
     organizationIds: [zeta.id, alfa.id],
   });
   expect(map.organizations.map((o) => o.name)).toEqual([`alfa ${counter}`, `Zeta ${counter}`]);
+});
+
+test("the map carries each drain's status and the person's own changeable checks only", async () => {
+  const o = await newOrg();
+  const me = await newUser("Ik");
+  const someoneElse = await newUser("Iemand anders");
+  const own = await insertCheck({
+    organizationId: o.id,
+    drainId: o.drains["D-1"]!,
+    userId: me,
+    observedAt: new Date(NOW.getTime() - HOUR),
+    outcome: "empty",
+  });
+  // Arrived 25 hours ago: no longer changeable, so not among the own checks.
+  await insertCheck({
+    organizationId: o.id,
+    drainId: o.drains["D-2"]!,
+    userId: me,
+    observedAt: new Date(NOW.getTime() - 26 * HOUR),
+    receivedAt: new Date(NOW.getTime() - 25 * HOUR),
+    outcome: "empty",
+  });
+  // Removed: neither status nor own check.
+  await insertCheck({
+    organizationId: o.id,
+    drainId: o.drains["D-3"]!,
+    userId: me,
+    observedAt: new Date(NOW.getTime() - HOUR),
+    outcome: "empty",
+    removed: true,
+  });
+  const threeDaysAgo = new Date("2027-03-12T21:00:00+01:00");
+  await insertCheck({
+    organizationId: o.id,
+    drainId: o.drains["D-3"]!,
+    userId: someoneElse,
+    observedAt: threeDaysAgo,
+    outcome: "animals",
+  });
+
+  const map = await mapOf({
+    access: { memberships: [m(o.noord, o.id)], adminOfOrganizationIds: [] },
+    organizationIds: [o.id],
+    userId: me,
+  });
+  const [ownRecord] = await selectDrainChecks(t!.db, sql`${drainChecks.id} = ${own}`);
+  expect(drainOf(map, "D-1").ownChecks).toEqual([toDrainCheck(ownRecord!, NOW)]);
+  expect(drainOf(map, "D-1").checkStatus).toMatchObject({ status: "recentlyChecked" });
+  expect(drainOf(map, "D-2").ownChecks).toEqual([]);
+  expect(drainOf(map, "D-2").checkStatus).toMatchObject({ status: "recentlyChecked" });
+  expect(drainOf(map, "D-3").ownChecks).toEqual([]);
+  expect(drainOf(map, "D-3").checkStatus).toEqual({
+    status: "canRecheck",
+    lastCheckedAt: threeDaysAgo.toISOString(),
+    lastAttempt: {
+      observedAt: threeDaysAgo.toISOString(),
+      outcome: "animals",
+      failureReason: null,
+    },
+    failedThreeTimes: false,
+  });
+  expect(JSON.stringify(map)).not.toContain(someoneElse);
+});
+
+test("a route with one stuck drain checked last night is recentlyChecked; a running round makes it beingWalked", async () => {
+  const o = await newOrg();
+  const me = await newUser("Ik");
+  const lastNight = new Date("2027-03-14T21:00:00+01:00");
+  const lastNightLater = new Date("2027-03-14T21:10:00+01:00");
+  await insertCheck({
+    organizationId: o.id,
+    drainId: o.drains["D-1"]!,
+    userId: me,
+    observedAt: lastNightLater,
+    outcome: "empty",
+  });
+  await insertCheck({
+    organizationId: o.id,
+    drainId: o.drains["D-2"]!,
+    userId: me,
+    observedAt: lastNight,
+    outcome: "failed",
+  });
+  const access: AppMapAccess = { memberships: [m(o.noord, o.id)], adminOfOrganizationIds: [] };
+  const before = await mapOf({ access, organizationIds: [o.id], userId: me });
+  expect(before.organizations[0]!.transects[0]).toMatchObject({
+    id: o.a,
+    checkStatus: { status: "recentlyChecked", decidingAttemptAt: lastNight.toISOString() },
+    runningRounds: [],
+  });
+  // The stuck drain stays due on its own.
+  expect(drainOf(before, "D-2").checkStatus).toMatchObject({
+    status: "due",
+    lastCheckedAt: null,
+    lastAttempt: { outcome: "failed", failureReason: "car_on_drain" },
+  });
+
+  // The organization's admin (no membership) and the person themselves walk route A; an ended
+  // round does not count.
+  const adminRound = await insertRound({
+    organizationId: o.id,
+    transectId: o.a,
+    userId: o.user.userId,
+    startedAt: new Date(NOW.getTime() - HOUR),
+  });
+  const ownRound = await insertRound({
+    organizationId: o.id,
+    transectId: o.a,
+    userId: me,
+    startedAt: new Date(NOW.getTime() - HOUR / 2),
+  });
+  await insertRound({
+    organizationId: o.id,
+    transectId: o.b,
+    userId: await newUser("Klaar"),
+    startedAt: new Date(NOW.getTime() - 3 * HOUR),
+    endedAt: new Date(NOW.getTime() - 2 * HOUR),
+  });
+  const during = await mapOf({ access, organizationIds: [o.id], userId: me });
+  expect(during.organizations[0]!.transects[0]).toMatchObject({
+    id: o.a,
+    checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+    runningRounds: [
+      {
+        id: adminRound,
+        startedAt: new Date(NOW.getTime() - HOUR).toISOString(),
+        isOwn: false,
+        person: { kind: "organizationAdmin" },
+      },
+      {
+        id: ownRound,
+        startedAt: new Date(NOW.getTime() - HOUR / 2).toISOString(),
+        isOwn: true,
+        person: { kind: "named", name: "Ik" },
+      },
+    ],
+  });
+  const admin = await mapOf({
+    access: { memberships: [], adminOfOrganizationIds: [o.id] },
+    organizationIds: [o.id],
+  });
+  const routeB = admin.organizations[0]!.transects.find((x) => x.id === o.b)!;
+  expect(routeB.runningRounds).toEqual([]);
+  expect(routeB.checkStatus.status).toBe("recentlyChecked");
 });
