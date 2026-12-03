@@ -1,5 +1,5 @@
 import type { LiveEvent } from "@padvinder/contracts";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { getAccess } from "./access";
@@ -491,7 +491,11 @@ test("an approval that holds the request while the account is deleted: no deadlo
   let locked!: () => void;
   const ready = new Promise<void>((resolve) => (locked = resolve));
   const approval = db().transaction(async (tx) => {
-    await tx.execute(sql`select id from membership_requests where id = ${id} for update`);
+    await tx
+      .select({ id: membershipRequests.id })
+      .from(membershipRequests)
+      .where(eq(membershipRequests.id, id))
+      .for("update");
     await tx
       .update(membershipRequests)
       .set({ status: "approved", decidedAt: now, decidedByUserId: decider.id })
@@ -533,7 +537,11 @@ test("a deletion and an approval waiting for the same request: no deadlock, no m
   let locked!: () => void;
   const ready = new Promise<void>((resolve) => (locked = resolve));
   const holder = db().transaction(async (tx) => {
-    await tx.execute(sql`select id from membership_requests where id = ${id} for update`);
+    await tx
+      .select({ id: membershipRequests.id })
+      .from(membershipRequests)
+      .where(eq(membershipRequests.id, id))
+      .for("update");
     locked();
     await released;
   });
@@ -872,7 +880,11 @@ test("two coordinators of one group deleting their accounts at the same moment: 
   await grantCoordinator(db(), { email: second.email, workingGroupId: group }, system);
   // Hold the group, so both deletions are under way before either can decide.
   const held = await holdLock(db(), (tx) =>
-    tx.execute(sql`select id from working_groups where id = ${group} for no key update`),
+    tx
+      .select({ id: workingGroups.id })
+      .from(workingGroups)
+      .where(eq(workingGroups.id, group))
+      .for("no key update"),
   );
   const deletions = [first, second].map((user) => deleteAccount(db(), { userId: user.id, now }));
   await waitUntilBlocked(db(), 2);
@@ -934,7 +946,11 @@ test("a deletion waits for a coordinator change in progress and counts after it"
   // The other coordinator loses the role, as setCoordinator does it: lock the group, clear the
   // flag. The deletion starts before that commits, so it must wait for the group and read again.
   const held = await holdLock(db(), async (tx) => {
-    await tx.execute(sql`select id from working_groups where id = ${group} for no key update`);
+    await tx
+      .select({ id: workingGroups.id })
+      .from(workingGroups)
+      .where(eq(workingGroups.id, group))
+      .for("no key update");
     await tx
       .update(workingGroupMemberships)
       .set({ isCoordinator: false })
@@ -958,9 +974,11 @@ test("a deletion waits for an admin removal in progress and counts after it", as
   const organization = await newOrganization(first.email);
   await grantOrganizationAdmin(db(), { email: second.email, organizationId: organization }, system);
   const held = await holdLock(db(), async (tx) => {
-    await tx.execute(
-      sql`select id from organizations where id = ${organization} for no key update`,
-    );
+    await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, organization))
+      .for("no key update");
     await tx
       .delete(organizationAdmins)
       .where(
@@ -1011,7 +1029,7 @@ test("a role given while the deletion waits for the user row is counted", async 
   // membership insert holds a key share lock on the user row, so the deletion, which read the
   // user's roles before, waits for the user row and must read them again.
   const held = await holdLock(db(), async (tx) => {
-    await tx.execute(sql`select id from users where id = ${user.id} for key share`);
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for("key share");
     const [group] = await tx
       .insert(workingGroups)
       .values({ organizationId: organization, name: "Nieuw", city: "Voorbeeldstad" })
@@ -1064,7 +1082,7 @@ test.each([
     let locked!: () => void;
     const ready = new Promise<void>((resolve) => (locked = resolve));
     const deletion = db().transaction(async (tx) => {
-      await tx.execute(sql`select id from users where id = ${user.id} for update`);
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for("update");
       locked();
       await resume;
       await tx

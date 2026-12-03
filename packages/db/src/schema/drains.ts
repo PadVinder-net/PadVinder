@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import {
   boolean,
   check,
@@ -14,6 +14,15 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import {
+  drainFarFromStreet,
+  importRowFarFromStreet,
+  importRowMovedM,
+  importRowTypeChanged,
+  naturalOrder,
+  nullOrIn,
+  uuidv7,
+} from "../sql";
 import { drainImportStatusSchema, FAR_FROM_STREET_M } from "@padvinder/contracts";
 import { users } from "./auth";
 import { organizations } from "./organizations";
@@ -24,10 +33,7 @@ import { organizations } from "./organizations";
 // by PostGIS. An import (`drain_imports`) is uploaded, shown as an overview and only then applied;
 // until it is applied nothing changes in `drains`.
 
-const id = () =>
-  uuid("id")
-    .default(sql`uuidv7()`)
-    .primaryKey();
+const id = () => uuid("id").default(uuidv7()).primaryKey();
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () => timestamptz("created_at").notNull().defaultNow();
 const updatedAt = () => timestamptz("updated_at").notNull().defaultNow();
@@ -37,8 +43,6 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
 
 export const drainImportStatuses = drainImportStatusSchema.options;
 export const drainImportChanges = ["new", "changed", "unchanged", "missing"] as const;
-
-const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 
 export const drainImports = pgTable(
   "drain_imports",
@@ -76,8 +80,8 @@ export const drainImports = pgTable(
     overviewDrainsStamp: text("overview_drains_stamp"),
   },
   (table) => [
-    check("drain_imports_srid_source_check", sql`${table.sridSource} in ('file', 'form')`),
-    check("drain_imports_status_check", sql`${table.status} in (${inList(drainImportStatuses)})`),
+    check("drain_imports_srid_source_check", inArray(table.sridSource, ["file", "form"])),
+    check("drain_imports_status_check", inArray(table.status, drainImportStatuses)),
     index("drain_imports_organization_created_idx").on(table.organizationId, table.createdAt),
     index("drain_imports_status_idx").on(table.status),
   ],
@@ -102,9 +106,7 @@ export const drains = pgTable(
     // Above `FAR_FROM_STREET_M` (15 m), or unknown.
     farFromStreet: boolean("far_from_street")
       .notNull()
-      .generatedAlwaysAs(
-        sql`distance_to_street_m is null or distance_to_street_m > ${sql.raw(String(FAR_FROM_STREET_M))}`,
-      ),
+      .generatedAlwaysAs(drainFarFromStreet(FAR_FROM_STREET_M)),
     createdByImportId: uuid("created_by_import_id")
       .notNull()
       .references(() => drainImports.id),
@@ -115,7 +117,7 @@ export const drains = pgTable(
     uniqueIndex("drains_municipal_id_key").on(table.organizationId, table.municipalId),
     index("drains_organization_order_idx").on(
       table.organizationId,
-      sql`${table.municipalId} collate natural_order`,
+      naturalOrder(table.municipalId),
       table.id,
     ),
     index("drains_location_idx").using("gist", table.location),
@@ -142,13 +144,9 @@ export const drainImportRows = pgTable(
     drainId: uuid("drain_id").references(() => drains.id),
     change: text("change"),
     // Generated: the overview writes `type`, `type_from`, `drain_id` and `previous_location`.
-    typeChanged: boolean("type_changed")
-      .notNull()
-      .generatedAlwaysAs(sql`drain_id is not null and type is distinct from type_from`),
+    typeChanged: boolean("type_changed").notNull().generatedAlwaysAs(importRowTypeChanged()),
     // The distance of a move, in meters; null when the point did not move.
-    movedM: doublePrecision("moved_m").generatedAlwaysAs(
-      sql`st_distance(previous_location::geography, location::geography)`,
-    ),
+    movedM: doublePrecision("moved_m").generatedAlwaysAs(importRowMovedM()),
     // The stored drain's point, set only for a move (identical originals are not measured, and a
     // distance under `MOVE_THRESHOLD_M` is not a move).
     previousLocation: point("previous_location"),
@@ -159,9 +157,7 @@ export const drainImportRows = pgTable(
     // cannot read another one, so it reads `previous_location`, not `moved_m`.
     farFromStreet: boolean("far_from_street")
       .notNull()
-      .generatedAlwaysAs(
-        sql`(coalesce(change = 'new', false) or previous_location is not null) and (distance_to_street_m is null or distance_to_street_m > ${sql.raw(String(FAR_FROM_STREET_M))})`,
-      ),
+      .generatedAlwaysAs(importRowFarFromStreet(FAR_FROM_STREET_M)),
     // Transects the drain is no longer along after this import: `[{ transectId, name }]`.
     noLongerAlong: jsonb("no_longer_along")
       .$type<{ transectId: string; name: string }[]>()
@@ -169,14 +165,11 @@ export const drainImportRows = pgTable(
       .default([]),
   },
   (table) => [
-    check(
-      "drain_import_rows_change_check",
-      sql`${table.change} is null or ${table.change} in (${inList(drainImportChanges)})`,
-    ),
+    check("drain_import_rows_change_check", nullOrIn(table.change, drainImportChanges)),
     uniqueIndex("drain_import_rows_municipal_id_key").on(table.drainImportId, table.municipalId),
     index("drain_import_rows_order_idx").on(
       table.drainImportId,
-      sql`${table.municipalId} collate natural_order`,
+      naturalOrder(table.municipalId),
       table.id,
     ),
   ],

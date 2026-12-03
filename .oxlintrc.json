@@ -1,6 +1,30 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "categories": { "correctness": "error" },
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "drizzle-orm",
+            "importNames": ["sql"],
+            "message": "Use Drizzle's query builder and operators; for what Drizzle cannot express, add a helper to packages/db/src/sql (AGENTS.md, Backend)."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["packages/db/src/sql/**", "packages/queues/src/transaction-db.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
   "ignorePatterns": [
     "node_modules",
     "dist",

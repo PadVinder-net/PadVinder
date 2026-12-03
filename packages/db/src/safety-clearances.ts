@@ -1,8 +1,9 @@
 import { SAFETY_TEST, seasonOf } from "@padvinder/contracts";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { safetyClearances } from "./schema";
 import { isUniqueViolation } from "./unique-violation";
+import { advisoryXactLock } from "./sql";
 
 // The first key of the two-key advisory lock: a fixed number for "safety clearances of one
 // user". Login codes use 7_310_001, membership requests 7_310_002, rounds 7_310_003.
@@ -99,7 +100,7 @@ function tryRecordSafetyClearance(
 
 /** Holds a lock on the safety clearances of one user until the transaction ends. */
 async function lockSafetyClearancesOfUser(tx: DbTransaction, userId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_CLASS}, hashtext(${userId}))`);
+  await advisoryXactLock(tx, LOCK_CLASS, userId);
 }
 
 /**

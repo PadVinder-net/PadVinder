@@ -4,13 +4,14 @@ import {
   createOrganization,
   createWorkingGroup,
   grantCoordinator,
+  columnDefaults,
   grantPlatformAdmin,
   sessions,
   users,
   verifications,
 } from "@padvinder/db";
 import { createTestDatabase } from "@padvinder/db/testing";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { buildApp } from "../app";
@@ -480,10 +481,14 @@ test("a quote inside a quoted value does not let another quoted value through", 
 async function failedQueryWith(value: string): Promise<Error> {
   // `paramsInErrors` is off in `createDb`; on, Drizzle puts the parameters in the message.
   const loud = drizzle({ client: ctx.t.pool, paramsInErrors: true });
-  const error = await loud.execute(sql`select ${value}::uuid`).then(
-    () => undefined,
-    (thrown: unknown) => thrown,
-  );
+  const error = await loud
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(eq(sessions.id, value))
+    .then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
   if (!(error instanceof Error)) throw new Error("The query did not fail");
   expect(error.name).toBe("DrizzleQueryError");
   expect(error.message).toContain(value);
@@ -587,14 +592,12 @@ test("the auth routes are not in the OpenAPI description", async () => {
 
 test("every Better Auth table makes its ids with uuidv7()", async () => {
   // Better Auth leaves the id to the database (generateId "uuid" on PostgreSQL).
-  const result = await ctx.t.db.execute<{ column_default: string }>(
-    sql`select column_default from information_schema.columns
-        where table_name in ('users', 'sessions', 'accounts', 'verifications', 'rate_limits')
-          and column_name = 'id'`,
+  const defaults = await columnDefaults(
+    ctx.t.db,
+    ["users", "sessions", "accounts", "verifications", "rate_limits"],
+    "id",
   );
-  expect(result.rows.map((row) => row.column_default)).toEqual(
-    Array.from({ length: 5 }, () => "uuidv7()"),
-  );
+  expect(defaults).toEqual(Array.from({ length: 5 }, () => "uuidv7()"));
 });
 
 test("an account made by a grant is the one that logs in with that address", async () => {

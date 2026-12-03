@@ -1,6 +1,7 @@
-import { and, eq, gte, lt, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, lt, type SQL } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { loginCodeRequests, rateLimits, verifications } from "./schema";
+import { advisoryXactLock, countWhere } from "./sql";
 
 const RETENTION_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -13,7 +14,7 @@ const LOCK_CLASS = 7_310_001;
  * it cannot interleave with another request for the same address. Other addresses do not wait.
  */
 export async function lockLoginCodeRequests(tx: DbTransaction, email: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_CLASS}, hashtext(${email}))`);
+  await advisoryXactLock(tx, LOCK_CLASS, email);
 }
 
 /**
@@ -52,12 +53,7 @@ export async function countLoginCodeRequests<K extends string>(
   if (entries.length === 0) return {} as Record<K, number>;
   const earliest = new Date(Math.min(...entries.map(([, date]) => date.getTime())));
   const columns = Object.fromEntries(
-    entries.map(([key, date]) => [
-      key,
-      sql<number>`count(*) filter (where ${loginCodeRequests.requestedAt} >= ${date})`.mapWith(
-        Number,
-      ),
-    ]),
+    entries.map(([key, date]) => [key, countWhere(gte(loginCodeRequests.requestedAt, date))]),
   ) as Record<K, SQL.Aliased<number> | SQL<number>>;
   const [row] = await db
     .select(columns)

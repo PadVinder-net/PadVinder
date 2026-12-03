@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { sql } from "drizzle-orm";
 import { createDb } from "./client";
+import { backendPid, currentSetting, ping, terminateBackend } from "./sql";
 import {
   createTestDatabase,
   startStallingProxy,
@@ -30,25 +30,22 @@ test("does not throw at creation when the server is unreachable", async () => {
 test("applies the default statement timeout and application name", async () => {
   const { db, pool } = createDb(t!.url);
   pools.push(pool);
-  const result = await db.execute<{ t: string; a: string }>(
-    sql`select current_setting('statement_timeout') as t, current_setting('application_name') as a`,
-  );
-  expect(result.rows[0]).toEqual({ t: "5s", a: "padvinder" });
+  expect(await currentSetting(db, "statement_timeout")).toBe("5s");
+  expect(await currentSetting(db, "application_name")).toBe("padvinder");
 });
 
 test("reports an idle client error to onError and keeps working", async () => {
   const errors: Error[] = [];
   const { db, pool } = createDb(t!.url, { onError: (error) => errors.push(error) });
   pools.push(pool);
-  const pid = (await db.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)).rows[0]!.pid;
+  const pid = await backendPid(db);
 
   const admin = createDb(t!.url);
   pools.push(admin.pool);
-  await admin.db.execute(sql`select pg_terminate_backend(${pid})`);
+  await terminateBackend(admin.db, pid);
 
   await expect.poll(() => errors.length).toBeGreaterThan(0);
-  const next = await db.execute<{ ok: number }>(sql`select 1 as ok`);
-  expect(next.rows[0]?.ok).toBe(1);
+  await expect(ping(db)).resolves.toBeUndefined();
 });
 
 test("a query on a hung connection fails shortly after the statement timeout", async () => {
@@ -56,11 +53,11 @@ test("a query on a hung connection fails shortly after the statement timeout", a
   const { db, pool } = createDb(proxy.url, { statementTimeoutMs: 200 });
   pools.push(pool);
   // Open a connection while the proxy still forwards, then let the server go silent.
-  await db.execute(sql`select 1`);
+  await ping(db);
   proxy.stall();
   const started = Date.now();
   // Drizzle wraps the driver's error.
-  await expect(db.execute(sql`select 1`)).rejects.toMatchObject({
+  await expect(ping(db)).rejects.toMatchObject({
     cause: { message: "Query read timeout" },
   });
   expect(Date.now() - started).toBeLessThan(2_000);

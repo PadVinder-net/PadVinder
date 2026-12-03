@@ -1,6 +1,9 @@
-import { sql } from "drizzle-orm";
 import { users, workingGroupMemberships } from "@padvinder/db";
-import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
+import {
+  createTestDatabase,
+  refuseAccountDeletion,
+  type TestDatabase,
+} from "@padvinder/db/testing";
 import type { FastifyInstance } from "fastify";
 import { createTestLogger } from "@padvinder/logging/testing";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -84,12 +87,7 @@ test("a removal that deletes the unused account answers 204 and logs nothing", a
 
 test("when deleting the unused account fails, the answer stays 204 and a warning without personal data is logged", async () => {
   const member = await addUnusedMember();
-  await t!.db.execute(
-    sql.raw(`create function refuse_deletion() returns trigger language plpgsql as $$
-      begin raise exception 'refused for %', old.email; end $$;
-      create trigger refuse_deletion before update on users for each row
-      when (old.id = '${member.userId}' and new.deleted_at is not null) execute function refuse_deletion();`),
-  );
+  const restore = await refuseAccountDeletion(t!.db, member.userId);
   try {
     clearLog();
     const res = await remove(member.membershipId);
@@ -105,9 +103,7 @@ test("when deleting the unused account fails, the answer stays 204 and a warning
     expect(log).not.toContain("Geheime");
     expect(log).not.toContain("refused for");
   } finally {
-    await t!.db.execute(
-      sql.raw(`drop trigger refuse_deletion on users; drop function refuse_deletion();`),
-    );
+    await restore();
   }
 });
 

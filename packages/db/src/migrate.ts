@@ -1,8 +1,8 @@
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { createDb, type Db } from "./client";
+import { currentDatabaseLocale } from "./sql";
 
 const DEFAULT_MIGRATIONS_FOLDER = `${import.meta.dirname}/../drizzle`;
 
@@ -28,17 +28,7 @@ async function hasMigrations(folder: string): Promise<boolean> {
  * one must be caught before the first migration writes anything.
  */
 async function checkDatabaseLocale(db: Db): Promise<void> {
-  const { rows } = await db.execute<{
-    name: string;
-    encoding: string;
-    collate: string;
-    ctype: string;
-  }>(
-    sql`select datname as name, pg_encoding_to_char(encoding) as encoding,
-               datcollate as collate, datctype as ctype
-          from pg_database where datname = current_database()`,
-  );
-  const [database] = rows;
+  const database = await currentDatabaseLocale(db);
   if (!database) throw new Error("Could not read the current database from pg_database");
   const { name, encoding, collate, ctype } = database;
   if (encoding !== "UTF8" || collate !== "C.UTF-8" || ctype !== "C.UTF-8") {

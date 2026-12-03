@@ -6,7 +6,7 @@ import {
   type AppMapTransect,
   type DrainCheck,
 } from "@padvinder/contracts";
-import { and, eq, gt, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, eq, gt, inArray, or } from "drizzle-orm";
 import type { Access } from "./access";
 import type { CheckViewer } from "./check-people";
 import { drainCheckStats, toDrainCheckStatus } from "./check-status";
@@ -21,6 +21,7 @@ import {
   transects,
   workingGroups,
 } from "./schema";
+import { dutchOrder, naturalOrder } from "./sql";
 
 export type AppMapAccess = Pick<Access, "memberships" | "adminOfOrganizationIds">;
 
@@ -33,8 +34,6 @@ export function appMapOrganizationIds(access: AppMapAccess): string[] {
     ]),
   ];
 }
-
-const dutch = (column: AnyColumn) => sql`${column} collate "nl-NL-x-icu"`;
 
 /**
  * What the app's map shows: per organization the person belongs to, every drain and the active
@@ -61,13 +60,14 @@ export async function getAppMap(
   if (organizationIds.length === 0) return { organizations: [] };
   const ids = [...organizationIds];
   // One rule for "shown", used for a drain's routes and for the routes with their lines.
-  const shown = or(
+  const shownConditions = [
     inArray(transects.organizationId, access.adminOfOrganizationIds),
     inArray(
       transects.workingGroupId,
       access.memberships.map((m) => m.workingGroupId),
     ),
-  )!;
+  ];
+  const shown = or(...shownConditions)!;
   const visibleTransect = and(transects.active, workingGroups.active);
 
   const changeableSince = new Date(now.getTime() - CHECK_CHANGE_WINDOW_MS);
@@ -81,7 +81,7 @@ export async function getAppMap(
           .select({ id: organizations.id, name: organizations.name })
           .from(organizations)
           .where(inArray(organizations.id, ids))
-          .orderBy(dutch(organizations.name), organizations.id),
+          .orderBy(dutchOrder(organizations.name), organizations.id),
         await tx
           .select({
             organizationId: drains.organizationId,
@@ -94,7 +94,7 @@ export async function getAppMap(
           })
           .from(drains)
           .where(inArray(drains.organizationId, ids))
-          .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id),
+          .orderBy(naturalOrder(drains.municipalId), drains.id),
         await tx
           .select({
             drainId: transectDrains.drainId,
@@ -102,7 +102,7 @@ export async function getAppMap(
             name: transects.name,
             color: transects.color,
             workingGroupName: workingGroups.name,
-            shown: sql<boolean>`${shown}`,
+            shown: or(...shownConditions)!.mapWith(Boolean),
           })
           .from(transectDrains)
           .innerJoin(transects, eq(transects.id, transectDrains.transectId))
@@ -115,7 +115,7 @@ export async function getAppMap(
             ),
           )
           .where(and(inArray(transects.organizationId, ids), visibleTransect))
-          .orderBy(dutch(transects.name), transects.id),
+          .orderBy(dutchOrder(transects.name), transects.id),
         await tx
           .select({
             organizationId: transects.organizationId,
@@ -131,7 +131,7 @@ export async function getAppMap(
           .from(transects)
           .innerJoin(workingGroups, eq(workingGroups.id, transects.workingGroupId))
           .where(and(inArray(transects.organizationId, ids), visibleTransect, shown))
-          .orderBy(dutch(transects.name), transects.id),
+          .orderBy(dutchOrder(transects.name), transects.id),
       ] as const;
       const transectRows = rows[3];
       const stats = await drainCheckStats(tx, { organizationIds: ids, season: seasonOf(now) });

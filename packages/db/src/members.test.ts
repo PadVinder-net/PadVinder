@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   createOrganization,
@@ -10,7 +10,13 @@ import {
 } from "./admin";
 import { auditLogEntries, users, workingGroupMemberships } from "./schema";
 import { getMember, getMembership, listMembers, removeMembership } from "./members";
-import { createTestDatabase, holdLock, waitUntilBlocked, type TestDatabase } from "./testing";
+import {
+  createTestDatabase,
+  holdLock,
+  refuseAccountDeletion,
+  waitUntilBlocked,
+  type TestDatabase,
+} from "./testing";
 
 let t: TestDatabase | undefined;
 let groupId = "";
@@ -277,9 +283,11 @@ test("a coordinator removed and another losing the role at the same moment leave
   // write (or, with the group lock, one at its write and the other at the lock), so they overlap
   // every time.
   const held = await holdLock(t!.db, (tx) =>
-    tx.execute(
-      sql`select id from working_group_memberships where working_group_id = ${group.workingGroupId} for share`,
-    ),
+    tx
+      .select({ id: workingGroupMemberships.id })
+      .from(workingGroupMemberships)
+      .where(eq(workingGroupMemberships.workingGroupId, group.workingGroupId))
+      .for("share"),
   );
   const changes = Promise.allSettled([
     removeMembership(t!.db, {
@@ -391,12 +399,7 @@ test("when deleting the unused account fails, the removal stands and the error i
   const m = await addMember("Faalt", "volunteer", { loggedIn: false });
   const remover = await addMember("Verwijderaar vier", "coordinator");
   // A trigger that refuses this one deletion, with personal data in its message.
-  await t!.db.execute(
-    sql.raw(`create function refuse_deletion() returns trigger language plpgsql as $$
-      begin raise exception 'refused for %', old.email; end $$;
-      create trigger refuse_deletion before update on users for each row
-      when (old.id = '${m.userId}' and new.deleted_at is not null) execute function refuse_deletion();`),
-  );
+  const restore = await refuseAccountDeletion(t!.db, m.userId);
   try {
     const result = await removeMembership(t!.db, {
       membershipId: m.membershipId,
@@ -408,8 +411,6 @@ test("when deleting the unused account fails, the removal stands and the error i
     const [user] = await t!.db.select().from(users).where(eq(users.id, m.userId));
     expect(user).toMatchObject({ name: "Faalt", deletedAt: null });
   } finally {
-    await t!.db.execute(
-      sql.raw(`drop trigger refuse_deletion on users; drop function refuse_deletion();`),
-    );
+    await restore();
   }
 });

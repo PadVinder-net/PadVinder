@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import pg from "pg";
 import { TRANSECT_COLORS, type LineString, type TransectRoute } from "@padvinder/contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -8,7 +8,7 @@ import { createOrganization, createWorkingGroup } from "./admin";
 import type { AuditActor } from "./audit-log";
 import { importTestDrains } from "./drains-testing";
 import { liveEventsChannel, notify } from "./notifications";
-import { auditLogEntries, transects, users } from "./schema";
+import { auditLogEntries, drains as drainsTable, transects, users } from "./schema";
 import { cellOf } from "./street-network/cells";
 import { storeStreetNetwork } from "./street-network/store";
 import { insertTestCheck, insertTestRound, nobodyViewer } from "./drain-checks-testing";
@@ -131,10 +131,11 @@ async function newOrganization(withDrains = false): Promise<Org> {
         { municipalId: "d5", longitude: 5.175, latitude: LAT2 + 3 * M },
       ],
     });
-    const rows = await t!.db.execute<{ id: string; municipal_id: string }>(
-      sql`select id, municipal_id from drains where organization_id = ${created.id}`,
-    );
-    drains = Object.fromEntries(rows.rows.map((r) => [r.municipal_id, r.id]));
+    const rows = await t!.db
+      .select({ id: drainsTable.id, municipalId: drainsTable.municipalId })
+      .from(drainsTable)
+      .where(eq(drainsTable.organizationId, created.id));
+    drains = Object.fromEntries(rows.map((r) => [r.municipalId, r.id]));
   }
   return {
     organizationId: created.id,
@@ -483,10 +484,10 @@ test("a rename leaves a drain that is no longer along the line alone", async () 
   const route = { waypoints, line, drainIds: [d.d1!, d.d2!] };
   const { transectId } = await create(o, { route });
   // As an import would: d2 moves 30 m north, away from the line.
-  await t!.db.execute(sql`
-    update drains set location = st_setsrid(st_makepoint(5.1735, ${LAT + 30 * M}), 4326)
-    where id = ${d.d2!}
-  `);
+  await t!.db
+    .update(drainsTable)
+    .set({ location: { x: 5.1735, y: LAT + 30 * M } })
+    .where(eq(drainsTable.id, d.d2!));
   const before = await current(transectId);
   expect(before.drains.map((x) => [x.id, x.alongLine])).toEqual([
     [d.d1, true],

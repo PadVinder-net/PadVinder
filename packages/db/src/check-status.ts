@@ -19,13 +19,19 @@ import {
   lt,
   lte,
   notExists,
-  sql,
   type SQL,
-  type SQLWrapper,
 } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Db, DbTransaction } from "./client";
 import { drainChecks, drains } from "./schema";
+import {
+  amsterdamDate,
+  amsterdamDateDaysBefore,
+  arrayAggWhere,
+  countWhere,
+  maxWhere,
+  rowNumber,
+} from "./sql";
 
 /** What the check status of one drain is derived from. Removed checks are left out. */
 export type DrainCheckStats = {
@@ -62,9 +68,10 @@ export async function drainCheckStats(
         outcome: drainChecks.outcome,
         failureReason: drainChecks.failureReason,
         // A window function has no Drizzle operator.
-        n: sql<number>`row_number() over (partition by ${drainChecks.drainId} order by ${drainChecks.observedAt} desc, ${drainChecks.id} desc)`.as(
-          "n",
-        ),
+        n: rowNumber({
+          partitionBy: [drainChecks.drainId],
+          orderBy: [desc(drainChecks.observedAt), desc(drainChecks.id)],
+        }).as("n"),
       })
       .from(drainChecks)
       .where(
@@ -81,22 +88,19 @@ export async function drainCheckStats(
     .with(ranked)
     .select({
       drainId: ranked.drainId,
-      lastCheckedAt:
-        sql`max(${ranked.observedAt}) filter (where ${inArray(ranked.outcome, ["animals", "empty"])})`.mapWith(
-          drainChecks.observedAt,
-        ),
-      lastAttemptAt: sql`max(${ranked.observedAt}) filter (where ${newest})`.mapWith(
-        drainChecks.observedAt,
+      lastCheckedAt: maxWhere(
+        ranked.observedAt,
+        inArray(ranked.outcome, ["animals", "empty"]),
+      ).mapWith(drainChecks.observedAt),
+      lastAttemptAt: maxWhere(ranked.observedAt, newest).mapWith(drainChecks.observedAt),
+      lastAttemptOutcome: maxWhere<DrainCheckOutcome>(ranked.outcome, newest),
+      lastAttemptFailureReason: maxWhere<FailureReason | null>(ranked.failureReason, newest),
+      lastThreeOutcomes: arrayAggWhere<DrainCheckOutcome[]>(
+        ranked.outcome,
+        [ranked.n],
+        lte(ranked.n, FAILED_ATTEMPTS_FLAG),
       ),
-      lastAttemptOutcome: sql<DrainCheckOutcome>`max(${ranked.outcome}) filter (where ${newest})`,
-      lastAttemptFailureReason: sql<FailureReason | null>`max(${ranked.failureReason}) filter (where ${newest})`,
-      lastThreeOutcomes: sql<
-        DrainCheckOutcome[]
-      >`array_agg(${ranked.outcome} order by ${ranked.n}) filter (where ${lte(ranked.n, FAILED_ATTEMPTS_FLAG)})`,
-      seasonCheckCount:
-        sql`count(*) filter (where ${and(gte(ranked.observedAt, start), lt(ranked.observedAt, end))})`.mapWith(
-          Number,
-        ),
+      seasonCheckCount: countWhere(and(gte(ranked.observedAt, start), lt(ranked.observedAt, end))!),
     })
     .from(ranked)
     .groupBy(ranked.drainId);
@@ -156,10 +160,7 @@ export function sqlDrainIsDue(now: Date): SQL {
           eq(drainChecks.drainId, drains.id),
           isNull(drainChecks.deletedAt),
           inArray(drainChecks.outcome, ["animals", "empty"]),
-          gt(
-            amsterdamDate(drainChecks.observedAt),
-            sql`${amsterdamDate(sql`${now.toISOString()}::timestamptz`)} - ${DRAIN_DUE_DAYS}::int`,
-          ),
+          gt(amsterdamDate(drainChecks.observedAt), amsterdamDateDaysBefore(now, DRAIN_DUE_DAYS)),
         ),
       ),
   );
@@ -184,7 +185,3 @@ export function sqlDrainFailedThreeTimes(): SQL {
     .where(eq(newest.outcome, "failed"));
   return eq(failedAmongNewest, FAILED_ATTEMPTS_FLAG);
 }
-
-/** The Amsterdam calendar date of a moment. A time zone conversion has no Drizzle operator. */
-const amsterdamDate = (moment: SQLWrapper): SQL =>
-  sql`(${moment} at time zone 'Europe/Amsterdam')::date`;

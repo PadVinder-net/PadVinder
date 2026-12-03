@@ -1,8 +1,9 @@
 import { gunzipSync, gzipSync } from "node:zlib";
-import { count, eq, sql } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
+import { metersBetween } from "./sql/testing";
 import { createOrganization, createWorkingGroup } from "./admin";
 import type { DrainImportJob } from "./drain-import-jobs";
 import { buildDrainImportOverview, failDrainImport } from "./drain-import-overview";
@@ -72,11 +73,7 @@ async function meters(
   a: { longitude: number; latitude: number },
   b: { longitude: number; latitude: number },
 ) {
-  const r = await t!.db.execute<{ d: number }>(sql`
-    select st_distance(
-      st_setsrid(st_makepoint(${a.longitude}, ${a.latitude}), 4326)::geography,
-      st_setsrid(st_makepoint(${b.longitude}, ${b.latitude}), 4326)::geography) as d`);
-  return Number(r.rows[0]!.d);
+  return metersBetween(t!.db, a, b);
 }
 const countImports = async () => (await t!.db.select({ n: count() }).from(drainImports))[0]!.n;
 
@@ -718,4 +715,28 @@ test("the rows keep the old type after the import is applied", async () => {
   expect(by("2")).toMatchObject({ typeFrom: "kolk", typeTo: "kolk" });
   expect(by("3")).toMatchObject({ change: "missing", typeFrom: "kolk" });
   expect(by("4")).toMatchObject({ change: "new", typeFrom: null });
+});
+
+test("the rows page by cursor in natural order of the municipal number", async () => {
+  const org = await newOrg();
+  const id = await readyImport(org, [
+    spot("10", 0),
+    spot("2", 10),
+    spot("1", 20),
+    spot("20", 30),
+    spot("3", 40),
+  ]);
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listDrainImportRows(t!.db, {
+      drainImportId: id,
+      filter: "all",
+      cursor,
+      pageSize: 2,
+    });
+    seen.push(...page.rows.map((r) => r.municipalId));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  expect(seen).toEqual(["1", "2", "3", "10", "20"]);
 });

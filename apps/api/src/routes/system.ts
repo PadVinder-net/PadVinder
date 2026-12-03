@@ -1,5 +1,4 @@
-import type { Db } from "@padvinder/db";
-import { sql } from "drizzle-orm";
+import { ping, type Db } from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
@@ -24,7 +23,7 @@ export const systemRoutes: FastifyPluginAsyncZod<SystemRouteOptions> = async (ap
     },
     async (request) => {
       authorize(request.actor!, { action: "system.triggerTestError" });
-      await db.execute(sql`select 1`);
+      await ping(db);
       throw new Error("Test error requested by a platform admin");
     },
   );

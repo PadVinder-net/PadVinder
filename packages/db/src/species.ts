@@ -1,7 +1,8 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { recordAudit, type AuditActor, type AuditDetails } from "./audit-log";
 import type { Db, DbTransaction } from "./client";
 import { species } from "./schema";
+import { dutchOrder, now } from "./sql";
 
 export { officialSpeciesIds } from "@padvinder/contracts";
 
@@ -70,7 +71,7 @@ export function listSpecies(db: Db): Promise<SpeciesRecord[]> {
   return db
     .select(columns)
     .from(species)
-    .orderBy(asc(sql`${species.dutchName} collate "nl-NL-x-icu"`), asc(species.id));
+    .orderBy(asc(dutchOrder(species.dutchName)), asc(species.id));
 }
 
 /**
@@ -167,7 +168,7 @@ async function applySpeciesPatch(
 
   const [updated] = await tx
     .update(species)
-    .set({ ...wanted, updatedAt: sql`now()` })
+    .set({ ...wanted, updatedAt: now() })
     .where(eq(species.id, stored.id))
     .returning(columns);
   if (!updated) throw new Error("Updating a locked species returned no row.");

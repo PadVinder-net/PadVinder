@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { LineString } from "@padvinder/contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization } from "./admin";
 import type { DbTransaction } from "./client";
 import { importTestDrains } from "./drains-testing";
+import { drains } from "./schema";
+import { distanceM, geomFromGeoJson } from "./sql";
 import { cellOf } from "./street-network/cells";
 import { storeStreetNetwork } from "./street-network/store";
 import { createTestDatabase, type TestDatabase } from "./testing";
@@ -110,11 +112,12 @@ async function storeDrains(
   spots: { municipalId: string; longitude: number; latitude: number }[],
 ): Promise<Record<string, string>> {
   const { drainIds } = await importTestDrains(t!.db, { ...org, drains: spots });
-  const rows = await t!.db.execute<{ id: string; municipal_id: string }>(
-    sql`select id, municipal_id from drains where organization_id = ${org.organizationId}`,
-  );
+  const rows = await t!.db
+    .select({ id: drains.id, municipalId: drains.municipalId })
+    .from(drains)
+    .where(eq(drains.organizationId, org.organizationId));
   expect(drainIds).toHaveLength(spots.length);
-  return Object.fromEntries(rows.rows.map((r) => [r.municipal_id, r.id]));
+  return Object.fromEntries(rows.map((r) => [r.municipalId, r.id]));
 }
 
 const inTx = <T>(work: (tx: DbTransaction) => Promise<T>) => t!.db.transaction(work);
@@ -396,15 +399,17 @@ test("the shared cases: PostGIS gives the expected along set, order and distance
       .sort(),
   );
 
-  const distances = await t!.db.execute<{ municipal_id: string; distance_m: number }>(sql`
-    select municipal_id,
-      st_distance(location::geography, st_setsrid(st_geomfromgeojson(${JSON.stringify(line)}), 4326)::geography) as distance_m
-    from drains where organization_id = ${org.organizationId}
-  `);
-  for (const row of distances.rows) {
-    const expected = cases.expected.distancesM[row.municipal_id]!;
-    expect(Math.abs(Number(row.distance_m) - expected)).toBeLessThan(0.005);
+  const distances = await t!.db
+    .select({
+      municipalId: drains.municipalId,
+      distanceM: distanceM(drains.location, geomFromGeoJson(line)),
+    })
+    .from(drains)
+    .where(eq(drains.organizationId, org.organizationId));
+  for (const row of distances) {
+    const expected = cases.expected.distancesM[row.municipalId]!;
+    expect(Math.abs(row.distanceM - expected)).toBeLessThan(0.005);
     // No drain sits within a few millimeters of the 15 m edge, so the browser cannot round across it.
-    expect(Math.abs(Number(row.distance_m) - 15)).toBeGreaterThan(0.05);
+    expect(Math.abs(row.distanceM - 15)).toBeGreaterThan(0.05);
   }
 });
