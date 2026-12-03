@@ -163,6 +163,10 @@ export { FilterBadges, type FilterBadgesProps } from "./components/drains/filter
 export { MapSplitLayout, type MapSplitLayoutProps } from "./components/drains/map-split-layout";
 export { DrainTable, type DrainTableProps } from "./components/drains/drain-table";
 export {
+  DrainChecksPanel,
+  type DrainChecksPanelProps,
+} from "./components/drains/drain-checks-panel";
+export {
   DrainImportUploadForm,
   type DrainImportUploadFormProps,
 } from "./components/drains/drain-import-upload-form";
@@ -229,9 +233,11 @@ export {
   checkPersonText,
   checkResultText,
   drainStatusLabel,
+  failedAttemptText,
   failureReasonLabel,
   lastAttemptText,
   lastCheckText,
   routeStatusLabel,
+  runningRoundText,
 } from "./lib/drain-checks";
 export { StatusChip, type StatusChipProps } from "./components/drain-check/status-chip";

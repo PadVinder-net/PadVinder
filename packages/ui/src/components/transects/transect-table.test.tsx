@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import { checkFixtureNow } from "../drain-check/fixtures";
 import { transectSummariesFixture } from "./fixtures";
 import { TransectTable } from "./transect-table";
 
@@ -43,4 +44,32 @@ test("the Puttenroute cell is empty for a regular transect", () => {
   );
   const cells = screen.getAllByRole("cell");
   expect(cells[1]!.textContent).toBe("");
+});
+
+test.each([
+  ["Rondje Noord", "Net gecontroleerdLaatste controle gisteren"],
+  ["Stationsroute", "Kan weerLaatste controle 4 dagen geleden"],
+  ["Beukenroute", "Aan de beurt"],
+  [
+    "Zuidroute",
+    "Wordt nu gelopen" +
+      "Wordt nu gelopen door een lid van Zuid, sinds 15-03-2027, 20:45:00" +
+      "Wordt nu gelopen door Sanne Bakker, sinds 15-03-2027, 21:05:00",
+  ],
+  ["Wandelpad langs de vaart", ""],
+])("the Status cell of %s", (name, status) => {
+  render(
+    <TransectTable
+      transects={transectSummariesFixture}
+      now={checkFixtureNow}
+      hoveredId={null}
+      onHover={() => {}}
+      onOpen={() => {}}
+    />,
+  );
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+  const column = headers.indexOf("Status");
+  expect(column).toBeGreaterThan(0);
+  const row = screen.getByRole("row", { name: new RegExp(name) });
+  expect(within(row).getAllByRole("cell")[column]!.textContent).toBe(status);
 });

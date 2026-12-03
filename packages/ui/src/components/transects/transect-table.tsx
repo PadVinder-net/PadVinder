@@ -1,10 +1,14 @@
 import type { TransectSummary } from "@padvinder/contracts";
+import { lastCheckText, runningRoundText } from "../../lib/drain-checks";
 import { formatLength } from "../../lib/format";
 import { cn } from "../../lib/utils";
+import { StatusChip } from "../drain-check/status-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
 export type TransectTableProps = {
   transects: TransectSummary[];
+  /** The moment the ages are counted from; a story fixes it. */
+  now?: Date;
   hoveredId: string | null;
   onHover(id: string | null): void;
   onOpen(id: string): void;
@@ -19,7 +23,26 @@ function YesNo({ yes }: { yes: boolean }) {
   );
 }
 
-export function TransectTable({ transects, hoveredId, onHover, onOpen }: TransectTableProps) {
+/** A drain route's status: the chip, then who walks it now, or the age of the check that decides it. */
+function RouteStatusCell({ transect, now }: { transect: TransectSummary; now: Date }) {
+  const { status, decidingAttemptAt } = transect.checkStatus;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <StatusChip status={status} />
+      {transect.runningRounds.length > 0
+        ? transect.runningRounds.map((round) => <p key={round.id}>{runningRoundText(round)}</p>)
+        : decidingAttemptAt !== null && <p>{lastCheckText(decidingAttemptAt, now)}</p>}
+    </div>
+  );
+}
+
+export function TransectTable({
+  transects,
+  now = new Date(),
+  hoveredId,
+  onHover,
+  onOpen,
+}: TransectTableProps) {
   return (
     <Table>
       <TableHeader>
@@ -30,6 +53,7 @@ export function TransectTable({ transects, hoveredId, onHover, onOpen }: Transec
           <TableHead>Putten</TableHead>
           <TableHead>Lengte</TableHead>
           <TableHead>Actief</TableHead>
+          <TableHead>Status</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -66,6 +90,11 @@ export function TransectTable({ transects, hoveredId, onHover, onOpen }: Transec
               <TableCell>{formatLength(transect.lengthM)}</TableCell>
               <TableCell>
                 <YesNo yes={transect.active} />
+              </TableCell>
+              <TableCell>
+                {transect.kind === "drain" ? (
+                  <RouteStatusCell transect={transect} now={now} />
+                ) : null}
               </TableCell>
             </TableRow>
           );

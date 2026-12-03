@@ -15,7 +15,7 @@ import { isPasskeyRequired, waitsForPasskey } from "./passkey-confirmation";
  * answer that retrying cannot change (not found, not allowed) or that only a passkey confirmation
  * solves. A query's own `retry` replaces the client's, so it must say this itself.
  */
-const retryCheckQuery = (failureCount: number, error: unknown) => {
+export const retryCheckQuery = (failureCount: number, error: unknown) => {
   const code = apiErrorCode(error);
   return (
     code !== "not_found" && code !== "not_allowed" && !isPasskeyRequired(error) && failureCount < 3

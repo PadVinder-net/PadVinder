@@ -1,0 +1,94 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { DrainChecksPanel } from "./drain-checks-panel";
+import { drainChecksFixture } from "./fixtures";
+
+const cellTexts = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+
+test("the panel lists the checks newest first, with who, the outcome and the animals", () => {
+  render(
+    <DrainChecksPanel
+      municipalId="VBS-001"
+      checks={drainChecksFixture}
+      error={null}
+      onRetry={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByRole("heading", { name: "Controles dit seizoen" })).toBeTruthy();
+  expect(screen.getByText("VBS-001")).toBeTruthy();
+  expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+    "Wanneer",
+    "Wie",
+    "Uitkomst",
+    "Dieren",
+  ]);
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows).toHaveLength(4);
+  expect(cellTexts(rows[0]!)).toEqual([
+    "14-03-2027, 20:42:00",
+    "Sanne Bakker",
+    "2 levend, 3 doodgewijzigdRooster zat los, weer goed teruggelegd.",
+    "gewone pad: 2 levend, 1 doodonbekend: 1 doodmuis: 1 dood",
+  ]);
+  expect(cellTexts(rows[1]!)).toEqual(["11-03-2027, 20:15:00", "Een lid van Zuid", "Leeg", ""]);
+  expect(cellTexts(rows[2]!)).toEqual([
+    "08-03-2027, 21:05:00",
+    "Daan Smit",
+    "Niet gelukt: andersWegwerkzaamheden",
+    "",
+  ]);
+  expect(cellTexts(rows[3]!)[2]).toBe("Niet gelukt: auto op de put");
+  expect(within(rows[0]!).getByText("gewijzigd")).toBeTruthy();
+  expect(screen.getAllByText("gewijzigd")).toHaveLength(1);
+});
+
+test("the panel says when the drain has no checks this season", () => {
+  render(
+    <DrainChecksPanel
+      municipalId="VBS-001"
+      checks={[]}
+      error={null}
+      onRetry={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByText("Nog geen controles dit seizoen.")).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("the panel offers a retry after a failed load, and closes", async () => {
+  const onRetry = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <DrainChecksPanel
+      municipalId="VBS-001"
+      checks={undefined}
+      error={new Error("offline")}
+      onRetry={onRetry}
+      onClose={onClose}
+    />,
+  );
+  expect(screen.getByRole("alert")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Probeer opnieuw" }));
+  expect(onRetry).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: "Sluit" }));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test("the panel shows that the checks are loading", () => {
+  render(
+    <DrainChecksPanel
+      municipalId="VBS-001"
+      checks={undefined}
+      error={null}
+      onRetry={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByText("Controles laden…")).toBeTruthy();
+});

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { refetchAdministration } from "./administration";
 import { refetchAppMap } from "./app-map";
+import { refetchDrainChecks } from "./drain-check-lists";
 import { refetchRounds } from "./drain-checks";
 import { refetchDrains } from "./drains";
 import { refetchMembershipRequests } from "./membership";
@@ -25,6 +26,7 @@ import { refetchStreetNetwork, refetchTransects } from "./transects";
  *   changes which routes are the person's.
  * - `rounds-changed` and `drain-checks-changed` refetch the app's map, the drains and transects of
  *   that organization (their check status), and the rounds (a round's detail holds its checks).
+ *   `drain-checks-changed` also refetches that drain's checks.
  * - Every (re)open refetches all of them, because events sent while the connection was down are lost.
  * - When the server refuses the stream (a 401 after logging out elsewhere, a proxy's 502 during a
  *   deploy), me is refetched: if it is `null`, the gate shows the login screen and unmounts this
@@ -52,6 +54,7 @@ export function useAccessLiveUpdates(): void {
         void refetchTransects(queryClient);
         void refetchAppMap(queryClient);
         void refetchRounds(queryClient);
+        void refetchDrainChecks(queryClient);
       },
       onClosed: () => void refetchMe(queryClient),
       events: {
@@ -76,7 +79,10 @@ export function useAccessLiveUpdates(): void {
           void refetchAppMap(queryClient);
         },
         "rounds-changed": (event) => refetchCheckStatus(event.organizationId),
-        "drain-checks-changed": (event) => refetchCheckStatus(event.organizationId),
+        "drain-checks-changed": (event) => {
+          refetchCheckStatus(event.organizationId);
+          void refetchDrainChecks(queryClient, event.drainId);
+        },
       },
     });
   }, [queryClient]);

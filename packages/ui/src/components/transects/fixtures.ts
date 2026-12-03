@@ -2,7 +2,7 @@ import type { TransectSummary } from "@padvinder/contracts";
 import type { LineDrain } from "../../lib/transect-drains";
 import { mapFixtureEditorDrains } from "../map/fixtures";
 
-// Made-up transects and drains for stories and tests. The IDs and positions are those of the map
+// Made-up transects and drains for stories and tests, their statuses seen from `checkFixtureNow`. The IDs and positions are those of the map
 // fixtures; the streets are those of the fixture tile.
 
 export const transectSummariesFixture: TransectSummary[] = [
@@ -27,7 +27,7 @@ export const transectSummariesFixture: TransectSummary[] = [
     workingGroup: { id: "wg-zuid", name: "Zuid" },
     drainCount: 1,
     lengthM: 650,
-    checkStatus: { status: "due", decidingAttemptAt: null },
+    checkStatus: { status: "canRecheck", decidingAttemptAt: "2027-03-11T19:30:00.000Z" },
     runningRounds: [],
   },
   {
@@ -39,6 +39,43 @@ export const transectSummariesFixture: TransectSummary[] = [
     workingGroup: { id: "wg-noord", name: "Noord" },
     drainCount: 0,
     lengthM: 2000,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
+  },
+  {
+    id: "transect-zuid",
+    name: "Zuidroute",
+    kind: "drain",
+    color: "#f4511e",
+    active: true,
+    workingGroup: { id: "wg-zuid", name: "Zuid" },
+    drainCount: 5,
+    lengthM: 900,
+    checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+    runningRounds: [
+      {
+        id: "round-zuid-1",
+        startedAt: "2027-03-15T19:45:00.000Z",
+        isOwn: false,
+        person: { kind: "memberOf", workingGroupName: "Zuid" },
+      },
+      {
+        id: "round-zuid-2",
+        startedAt: "2027-03-15T20:05:00.000Z",
+        isOwn: false,
+        person: { kind: "named", name: "Sanne Bakker" },
+      },
+    ],
+  },
+  {
+    id: "transect-beuken",
+    name: "Beukenroute",
+    kind: "drain",
+    color: "#6d4c41",
+    active: true,
+    workingGroup: { id: "wg-noord", name: "Noord" },
+    drainCount: 3,
+    lengthM: 1400,
     checkStatus: { status: "due", decidingAttemptAt: null },
     runningRounds: [],
   },

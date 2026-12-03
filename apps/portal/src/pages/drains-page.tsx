@@ -272,6 +272,8 @@ function Drains({
     street: item.street,
     houseNumber: item.houseNumber,
     transectNames: item.transects.map((transect) => transect.name),
+    checkStatus: item.checkStatus,
+    seasonCheckCount: item.seasonCheckCount,
   }));
 
   return (
@@ -377,6 +379,7 @@ function Drains({
                         type: drain.type,
                         transectNames: drain.transects.map((transect) => transect.name),
                         position: drain.location,
+                        checkStatus: drain.checkStatus,
                       }}
                       onClose={closePopup}
                     />
