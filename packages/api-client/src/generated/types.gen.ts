@@ -215,6 +215,30 @@ export type AnimalSuggestionsInput = {
     }>;
 };
 
+export type DrainCheckListItemInput = {
+    id: string;
+    observedAt: string;
+    person: CheckPersonInput;
+    outcome: DrainCheckOutcomeInput;
+    failureReason: FailureReasonInput | null;
+    failureText: string | null;
+    note: string | null;
+    changed: boolean;
+    inRound: boolean;
+    animals: Array<{
+        kind: 'species' | 'unknown' | 'other';
+        speciesId: string | null;
+        name: string;
+        condition: 'alive' | 'dead';
+        count: number;
+    }>;
+};
+
+export type DrainCheckListResponseInput = {
+    season: number;
+    checks: Array<DrainCheckListItemInput>;
+};
+
 export type DrainImportStatusInput = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
 
 export type DrainImportStageInput = 'fetching_streets' | 'building_overview';
@@ -1063,6 +1087,30 @@ export type AnimalSuggestions = {
         otherName: string;
         uses: number;
     }>;
+};
+
+export type DrainCheckListItem = {
+    id: string;
+    observedAt: string;
+    person: CheckPerson;
+    outcome: DrainCheckOutcome;
+    failureReason: FailureReason | null;
+    failureText: string | null;
+    note: string | null;
+    changed: boolean;
+    inRound: boolean;
+    animals: Array<{
+        kind: 'species' | 'unknown' | 'other';
+        speciesId: string | null;
+        name: string;
+        condition: 'alive' | 'dead';
+        count: number;
+    }>;
+};
+
+export type DrainCheckListResponse = {
+    season: number;
+    checks: Array<DrainCheckListItem>;
 };
 
 export type DrainImportStatus = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
@@ -3977,6 +4025,47 @@ export type GetAnimalSuggestionsResponses = {
 };
 
 export type GetAnimalSuggestionsResponse = GetAnimalSuggestionsResponses[keyof GetAnimalSuggestionsResponses];
+
+export type ListDrainChecksData = {
+    body?: never;
+    path: {
+        drainId: string;
+    };
+    query?: {
+        season?: number;
+    };
+    url: '/api/drains/{drainId}/checks';
+};
+
+export type ListDrainChecksErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainChecksError = ListDrainChecksErrors[keyof ListDrainChecksErrors];
+
+export type ListDrainChecksResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheckListResponse;
+};
+
+export type ListDrainChecksResponse = ListDrainChecksResponses[keyof ListDrainChecksResponses];
 
 export type TriggerTestErrorData = {
     body?: never;

@@ -28,6 +28,7 @@ export * from "./rounds";
 export * from "./drain-checks";
 export * from "./check-status";
 export * from "./check-people";
+export * from "./drain-check-lists";
 export * from "./animal-suggestions";
 export * from "./unique-violation";
 
