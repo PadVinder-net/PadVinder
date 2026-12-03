@@ -6,11 +6,11 @@ import {
   type RunningRoundResponse,
   type TransectKind,
 } from "@padvinder/contracts";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { selectDrainChecks, toDrainCheck } from "./drain-checks";
 import { notifyRoundsChanged } from "./notifications";
-import { drainChecks, rounds, transects } from "./schema";
+import { drainChecks, drains, rounds, transectDrains, transects } from "./schema";
 import { isUniqueViolation } from "./unique-violation";
 
 // The first key of the two-key advisory lock: a fixed number for "rounds of one user". Login
@@ -149,7 +149,7 @@ function tryStartRound(
 
     const ended = await tx
       .update(rounds)
-      .set({ endedAt: sql`${rounds.lastActivityAt}`, endedBy: "system" })
+      .set({ endedAt: rounds.lastActivityAt, endedBy: "system" })
       .where(and(eq(rounds.userId, input.userId), isNull(rounds.endedAt)))
       .returning({ organizationId: rounds.organizationId, transectId: rounds.transectId });
     for (const round of ended) {
@@ -211,22 +211,19 @@ export function stopRound(
 export function closeIdleRounds(db: Db, now: Date): Promise<number> {
   const before = new Date(now.getTime() - ROUND_IDLE_CLOSE_MS);
   return db.transaction(async (tx) => {
-    const closed = await tx.execute<{ organization_id: string; transect_id: string }>(sql`
-      update rounds set ended_at = last_activity_at, ended_by = 'system'
-      where ended_at is null and last_activity_at < ${before.toISOString()}::timestamptz
-      returning organization_id, transect_id
-    `);
+    const closed = await tx
+      .update(rounds)
+      .set({ endedAt: rounds.lastActivityAt, endedBy: "system" })
+      .where(and(isNull(rounds.endedAt), lt(rounds.lastActivityAt, before)))
+      .returning({ organizationId: rounds.organizationId, transectId: rounds.transectId });
     const pairs = new Map<string, { organizationId: string; transectId: string }>();
-    for (const row of closed.rows) {
-      pairs.set(`${row.organization_id}|${row.transect_id}`, {
-        organizationId: row.organization_id,
-        transectId: row.transect_id,
-      });
+    for (const round of closed) {
+      pairs.set(`${round.organizationId}|${round.transectId}`, round);
     }
     for (const pair of pairs.values()) {
       await notifyRoundsChanged(tx, pair.organizationId, pair.transectId);
     }
-    return closed.rows.length;
+    return closed.length;
   });
 }
 
@@ -245,26 +242,29 @@ export async function getRunningRound(
   return { ...toRound(toRecord(round)), transectName };
 }
 
+const roundDrainColumns = {
+  id: drains.id,
+  municipalId: drains.municipalId,
+  type: drains.type,
+  street: drains.street,
+  houseNumber: drains.houseNumber,
+  location: drains.location,
+};
+
 type RoundDrainRow = {
   id: string;
-  municipal_id: string;
+  municipalId: string;
   type: string | null;
   street: string | null;
-  house_number: string | null;
-  longitude: number;
-  latitude: number;
+  houseNumber: string | null;
+  location: { x: number; y: number };
   position: number | null;
 };
 
-const toRoundDrain = (row: RoundDrainRow): RoundDrain => ({
-  id: row.id,
-  municipalId: row.municipal_id,
-  type: row.type,
-  street: row.street,
-  houseNumber: row.house_number,
-  longitude: Number(row.longitude),
-  latitude: Number(row.latitude),
-  position: row.position === null ? null : Number(row.position),
+const toRoundDrain = ({ location, ...row }: RoundDrainRow): RoundDrain => ({
+  ...row,
+  longitude: location.x,
+  latitude: location.y,
 });
 
 /**
@@ -290,25 +290,26 @@ export async function getRoundDetail(
   if (!row) return null;
   const { transectName, transectColor, transectLengthM, transectLine, ...round } = row;
 
-  const onRoute = await db.execute<RoundDrainRow>(sql`
-    select d.id, d.municipal_id, d.type, d.street, d.house_number,
-      st_x(d.location) as longitude, st_y(d.location) as latitude, td.position
-    from transect_drains td
-    join drains d on d.id = td.drain_id
-    where td.transect_id = ${round.transectId}
-    order by td.position
-  `);
-  const extra = await db.execute<RoundDrainRow>(sql`
-    select d.id, d.municipal_id, d.type, d.street, d.house_number,
-      st_x(d.location) as longitude, st_y(d.location) as latitude, null::int as position
-    from drains d
-    where d.id in (
-      select c.drain_id from drain_checks c
-      where c.round_id = ${roundId} and c.deleted_at is null
-    )
-    and d.id not in (select td.drain_id from transect_drains td where td.transect_id = ${round.transectId})
-    order by d.municipal_id collate natural_order, d.id
-  `);
+  const onRoute = await db
+    .select({ ...roundDrainColumns, position: transectDrains.position })
+    .from(transectDrains)
+    .innerJoin(drains, eq(drains.id, transectDrains.drainId))
+    .where(eq(transectDrains.transectId, round.transectId))
+    .orderBy(asc(transectDrains.position));
+  const checkedInRound = db
+    .select({ drainId: drainChecks.drainId })
+    .from(drainChecks)
+    .where(and(eq(drainChecks.roundId, roundId), isNull(drainChecks.deletedAt)));
+  const onTransect = db
+    .select({ drainId: transectDrains.drainId })
+    .from(transectDrains)
+    .where(eq(transectDrains.transectId, round.transectId));
+  const extra = await db
+    .select(roundDrainColumns)
+    .from(drains)
+    .where(and(inArray(drains.id, checkedInRound), notInArray(drains.id, onTransect)))
+    // A collation has no Drizzle operator.
+    .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
   const checks = await selectDrainChecks(db, eq(drainChecks.roundId, roundId));
   const now = new Date();
 
@@ -325,8 +326,8 @@ export async function getRoundDetail(
         coordinates: transectLine.coordinates.map(([x, y]) => [x!, y!]),
       },
     },
-    drains: onRoute.rows.map(toRoundDrain),
+    drains: onRoute.map(toRoundDrain),
     checks: checks.map((check) => toDrainCheck(check, now)),
-    extraDrains: extra.rows.map(toRoundDrain),
+    extraDrains: extra.map((row) => toRoundDrain({ ...row, position: null })),
   };
 }

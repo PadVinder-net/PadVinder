@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { drainCheckOutcomeSchema, failureReasonSchema } from "@padvinder/contracts";
+import { and, eq, gte, inArray, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   check,
   doublePrecision,
   geometry,
@@ -20,6 +22,13 @@ import { transects } from "./transects";
 // Field writes of slice 4: a safety clearance, a round and a drain check. Their `id` has NO
 // default: the app makes the UUIDv7 once and resends it on every retry (see `membership_requests`).
 // The time of the action comes from the phone; `received_at` is the server's clock.
+
+/**
+ * `column` is set exactly when `condition` holds. `condition` must never be null: a check that is
+ * null passes.
+ */
+const setExactlyWhen = (condition: SQL, column: AnyPgColumn) =>
+  or(and(condition, isNotNull(column)), and(not(condition), isNull(column)))!;
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -59,17 +68,11 @@ export const rounds = pgTable(
     receivedAt: timestamptz("received_at").notNull().defaultNow(),
   },
   (table) => [
-    check("rounds_ended_by_check", sql`${table.endedBy} in ('person', 'system')`),
-    check("rounds_ended_pair_check", sql`(${table.endedAt} is null) = (${table.endedBy} is null)`),
-    uniqueIndex("rounds_one_running_key")
-      .on(table.userId)
-      .where(sql`${table.endedAt} is null`),
-    index("rounds_transect_running_idx")
-      .on(table.transectId)
-      .where(sql`${table.endedAt} is null`),
-    index("rounds_last_activity_running_idx")
-      .on(table.lastActivityAt)
-      .where(sql`${table.endedAt} is null`),
+    check("rounds_ended_by_check", inArray(table.endedBy, ["person", "system"])),
+    check("rounds_ended_pair_check", setExactlyWhen(isNotNull(table.endedAt), table.endedBy)),
+    uniqueIndex("rounds_one_running_key").on(table.userId).where(isNull(table.endedAt)),
+    index("rounds_transect_running_idx").on(table.transectId).where(isNull(table.endedAt)),
+    index("rounds_last_activity_running_idx").on(table.lastActivityAt).where(isNull(table.endedAt)),
   ],
 );
 
@@ -101,22 +104,28 @@ export const drainChecks = pgTable(
     deletedBy: uuid("deleted_by").references(() => users.id),
   },
   (table) => [
-    check("drain_checks_outcome_check", sql`${table.outcome} in ('animals', 'empty', 'failed')`),
+    check("drain_checks_outcome_check", inArray(table.outcome, drainCheckOutcomeSchema.options)),
     check(
       "drain_checks_failure_reason_check",
-      sql`(${table.outcome} = 'failed') = (${table.failureReason} is not null) and (${table.failureReason} is null or ${table.failureReason} in ('car_on_drain', 'grate_stuck', 'traffic', 'water_or_leaves', 'other'))`,
+      and(
+        setExactlyWhen(eq(table.outcome, "failed"), table.failureReason),
+        or(isNull(table.failureReason), inArray(table.failureReason, failureReasonSchema.options)),
+      )!,
     ),
     check(
       "drain_checks_failure_text_check",
-      sql`(${table.failureReason} is not distinct from 'other') = (${table.failureText} is not null)`,
+      setExactlyWhen(
+        and(isNotNull(table.failureReason), eq(table.failureReason, "other"))!,
+        table.failureText,
+      ),
     ),
     check(
       "drain_checks_deleted_pair_check",
-      sql`(${table.deletedAt} is null) = (${table.deletedBy} is null)`,
+      setExactlyWhen(isNotNull(table.deletedAt), table.deletedBy),
     ),
     index("drain_checks_drain_idx")
-      .on(table.drainId, sql`${table.observedAt} desc`, sql`${table.id} desc`)
-      .where(sql`${table.deletedAt} is null`),
+      .on(table.drainId, table.observedAt.desc(), table.id.desc())
+      .where(isNull(table.deletedAt)),
     index("drain_checks_round_idx").on(table.roundId),
     index("drain_checks_organization_observed_idx").on(table.organizationId, table.observedAt),
   ],
@@ -139,16 +148,16 @@ export const drainCheckAnimals = pgTable(
     count: integer("count").notNull(),
   },
   (table) => [
-    check("drain_check_animals_kind_check", sql`${table.kind} in ('species', 'unknown', 'other')`),
-    check("drain_check_animals_condition_check", sql`${table.condition} in ('alive', 'dead')`),
-    check("drain_check_animals_count_check", sql`${table.count} >= 1`),
+    check("drain_check_animals_kind_check", inArray(table.kind, ["species", "unknown", "other"])),
+    check("drain_check_animals_condition_check", inArray(table.condition, ["alive", "dead"])),
+    check("drain_check_animals_count_check", gte(table.count, 1)),
     check(
       "drain_check_animals_species_check",
-      sql`(${table.kind} = 'species') = (${table.speciesId} is not null)`,
+      setExactlyWhen(eq(table.kind, "species"), table.speciesId),
     ),
     check(
       "drain_check_animals_other_name_check",
-      sql`(${table.kind} = 'other') = (${table.otherName} is not null)`,
+      setExactlyWhen(eq(table.kind, "other"), table.otherName),
     ),
     index("drain_check_animals_check_idx").on(table.drainCheckId),
   ],

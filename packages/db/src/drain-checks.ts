@@ -9,7 +9,7 @@ import {
   type FailureReason,
   type UpdateDrainCheckRequest,
 } from "@padvinder/contracts";
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, type SQL } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { notifyDrainChecksChanged } from "./notifications";
 import { lockRoundsOfUser } from "./rounds";
@@ -59,7 +59,7 @@ export async function selectDrainChecks(
       observedAt: drainChecks.observedAt,
       receivedAt: drainChecks.receivedAt,
       updatedAt: drainChecks.updatedAt,
-      changed: sql<boolean>`${drainChecks.updatedAt} > ${drainChecks.receivedAt}`,
+      changed: gt(drainChecks.updatedAt, drainChecks.receivedAt).mapWith(Boolean),
       outcome: drainChecks.outcome,
       failureReason: drainChecks.failureReason,
       failureText: drainChecks.failureText,
@@ -304,8 +304,14 @@ function tryRecordDrainCheck(
     if (input.roundId !== null) {
       await tx
         .update(rounds)
-        .set({ lastActivityAt: sql`greatest(${rounds.lastActivityAt}, ${observedAt})` })
-        .where(and(eq(rounds.id, input.roundId), isNull(rounds.endedAt)));
+        .set({ lastActivityAt: observedAt })
+        .where(
+          and(
+            eq(rounds.id, input.roundId),
+            isNull(rounds.endedAt),
+            lt(rounds.lastActivityAt, observedAt),
+          ),
+        );
     }
     await notifyDrainChecksChanged(tx, target.organizationId, input.drainId);
 

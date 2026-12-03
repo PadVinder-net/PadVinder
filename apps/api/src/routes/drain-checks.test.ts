@@ -1,4 +1,4 @@
-import { officialSpeciesIds, SAFETY_TEST } from "@padvinder/contracts";
+import { CHECK_CHANGE_WINDOW_MS, officialSpeciesIds, SAFETY_TEST } from "@padvinder/contracts";
 import {
   drainCheckAnimals,
   drainChecks,
@@ -8,7 +8,7 @@ import {
   safetyClearances,
   workingGroupMemberships,
 } from "@padvinder/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createCast, expectStatuses, type Cast, type CastMember } from "../testing/cast";
@@ -412,7 +412,7 @@ test("PATCH after 24 hours is 409 check_locked; another person's check is 404", 
   );
   await ctx.t.db
     .update(drainChecks)
-    .set({ receivedAt: sql`now() - interval '24 hours 1 second'` })
+    .set({ receivedAt: new Date(Date.now() - CHECK_CHANGE_WINDOW_MS - 1000) })
     .where(eq(drainChecks.id, id));
   const locked = await inject("PATCH", `/drain-checks/${id}`, headersOf("volunteer"), {
     note: "Te laat",

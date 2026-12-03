@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { officialSpeciesIds, type DrainCheckAnimal } from "@padvinder/contracts";
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization } from "./admin";
 import { listAnimalSuggestions } from "./animal-suggestions";
 import { importTestDrains } from "./drains-testing";
-import { drainCheckAnimals, drainChecks, users } from "./schema";
+import { drainCheckAnimals, drainChecks, drains, users } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
 
 let t: TestDatabase | undefined;
@@ -42,10 +42,11 @@ test("animal suggestions are by use; other organizations' checks do not count", 
   }
   const drainOf = async (organizationId: string) =>
     (
-      await t!.db.execute<{ id: string }>(
-        sql`select id from drains where organization_id = ${organizationId}`,
-      )
-    ).rows[0]!.id;
+      await t!.db
+        .select({ id: drains.id })
+        .from(drains)
+        .where(eq(drains.organizationId, organizationId))
+    )[0]!.id;
   const ownDrain = await drainOf(organization.id);
   const otherDrain = await drainOf(other.id);
   const [user] = await t!.db
@@ -108,7 +109,7 @@ test("animal suggestions are by use; other organizations' checks do not count", 
     suggestions: [
       { kind: "other", otherName: "grote muis", uses: 3 },
       { kind: "species", speciesId: gewonePad, uses: 2 },
-      // Equal uses: by species ID or name.
+      // Equal uses: species by ID, then other names by name.
       { kind: "species", speciesId: bruineKikker, uses: 1 },
       { kind: "other", otherName: "egel", uses: 1 },
     ],

@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "3c8b126a-fe01-4ea5-928e-d24463b85c92",
+  "id": "c82c2aaf-4519-4da7-89dc-f5d13c2c3bf2",
   "prevIds": [
     "b4085319-8ee8-4abf-9e56-765473e5c926"
   ],
@@ -120,7 +120,9 @@
       "reads": [
         "n|tbl|public.drain_checks",
         "n|sch|public",
-        "n|col|public.drain_checks.drain_id"
+        "n|col|public.drain_checks.drain_id",
+        "n|col|public.drain_checks.observed_at",
+        "n|col|public.drain_checks.id"
       ]
     },
     {
@@ -1183,22 +1185,22 @@
             "opclass": null
           },
           {
-            "value": "\"observed_at\" desc",
-            "isExpression": true,
-            "asc": true,
+            "value": "observed_at",
+            "isExpression": false,
+            "asc": false,
             "nullsFirst": false,
             "opclass": null
           },
           {
-            "value": "\"id\" desc",
-            "isExpression": true,
-            "asc": true,
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
             "nullsFirst": false,
             "opclass": null
           }
         ],
         "isUnique": false,
-        "where": "\"deleted_at\" is null",
+        "where": "(\"deleted_at\" is null)",
         "with": "",
         "method": "btree",
         "entityType": "indexes"
@@ -1274,7 +1276,7 @@
           }
         ],
         "isUnique": true,
-        "where": "\"ended_at\" is null",
+        "where": "(\"ended_at\" is null)",
         "with": "",
         "method": "btree",
         "entityType": "indexes"
@@ -1297,7 +1299,7 @@
           }
         ],
         "isUnique": false,
-        "where": "\"ended_at\" is null",
+        "where": "(\"ended_at\" is null)",
         "with": "",
         "method": "btree",
         "entityType": "indexes"
@@ -1320,7 +1322,7 @@
           }
         ],
         "isUnique": false,
-        "where": "\"ended_at\" is null",
+        "where": "(\"ended_at\" is null)",
         "with": "",
         "method": "btree",
         "entityType": "indexes"
@@ -1664,7 +1666,7 @@
         "schema": "public",
         "table": "drain_check_animals",
         "name": "drain_check_animals_species_check",
-        "value": "(\"kind\" = 'species') = (\"species_id\" is not null)",
+        "value": "((((\"kind\" = 'species') and ((\"species_id\" is not null)))) or (((not (\"kind\" = 'species')) and ((\"species_id\" is null)))))",
         "entityType": "checks"
       }
     },
@@ -1674,7 +1676,7 @@
         "schema": "public",
         "table": "drain_check_animals",
         "name": "drain_check_animals_other_name_check",
-        "value": "(\"kind\" = 'other') = (\"other_name\" is not null)",
+        "value": "((((\"kind\" = 'other') and ((\"other_name\" is not null)))) or (((not (\"kind\" = 'other')) and ((\"other_name\" is null)))))",
         "entityType": "checks"
       }
     },
@@ -1694,7 +1696,7 @@
         "schema": "public",
         "table": "drain_checks",
         "name": "drain_checks_failure_reason_check",
-        "value": "(\"outcome\" = 'failed') = (\"failure_reason\" is not null) and (\"failure_reason\" is null or \"failure_reason\" in ('car_on_drain', 'grate_stuck', 'traffic', 'water_or_leaves', 'other'))",
+        "value": "((((((\"outcome\" = 'failed') and ((\"failure_reason\" is not null)))) or (((not (\"outcome\" = 'failed')) and ((\"failure_reason\" is null)))))) and ((((\"failure_reason\" is null)) or (\"failure_reason\" in ('car_on_drain', 'grate_stuck', 'traffic', 'water_or_leaves', 'other')))))",
         "entityType": "checks"
       }
     },
@@ -1704,7 +1706,7 @@
         "schema": "public",
         "table": "drain_checks",
         "name": "drain_checks_failure_text_check",
-        "value": "(\"failure_reason\" is not distinct from 'other') = (\"failure_text\" is not null)",
+        "value": "(((((((\"failure_reason\" is not null)) and (\"failure_reason\" = 'other'))) and ((\"failure_text\" is not null)))) or (((not ((((\"failure_reason\" is not null)) and (\"failure_reason\" = 'other')))) and ((\"failure_text\" is null)))))",
         "entityType": "checks"
       }
     },
@@ -1714,7 +1716,7 @@
         "schema": "public",
         "table": "drain_checks",
         "name": "drain_checks_deleted_pair_check",
-        "value": "(\"deleted_at\" is null) = (\"deleted_by\" is null)",
+        "value": "(((((\"deleted_at\" is not null)) and ((\"deleted_by\" is not null)))) or (((not ((\"deleted_at\" is not null))) and ((\"deleted_by\" is null)))))",
         "entityType": "checks"
       }
     },
@@ -1734,7 +1736,7 @@
         "schema": "public",
         "table": "rounds",
         "name": "rounds_ended_pair_check",
-        "value": "(\"ended_at\" is null) = (\"ended_by\" is null)",
+        "value": "(((((\"ended_at\" is not null)) and ((\"ended_by\" is not null)))) or (((not ((\"ended_at\" is not null))) and ((\"ended_by\" is null)))))",
         "entityType": "checks"
       }
     }

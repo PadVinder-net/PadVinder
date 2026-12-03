@@ -292,6 +292,7 @@ Full rules in [permissions.md](docs/agents/permissions.md).
 
 - **Connect to PostgreSQL on port 5432, not through pgBouncer (5433).** pgBouncer breaks `LISTEN`/`NOTIFY`.
 - **Fastify listens on `::`.** Alwaysdata services are reachable over IPv6 only.
+- **Prefer Drizzle's query builder and operators over ``sql`…` ``.** Write queries, updates, check constraints, index conditions and test queries with `select`, `update`, `$with`, `eq`, `and`, `or`, `isNull`, `inArray`, `notExists`, `countDistinct`, `.desc()` and the like, so tables and columns are type-checked. Use ``sql`…` `` only for what Drizzle has no API for (PostGIS functions, window functions, aggregates with `filter`, collations, `at time zone`, advisory locks, a column default from a database function), as a small fragment inside a builder query that names its columns through the schema; never a whole ``db.execute(sql`select …`)``. A builder for a fragment without a `db` is `new QueryBuilder()` from `drizzle-orm/pg-core` (`sqlDrainIsDue`).
 - **API and worker communicate only through PostgreSQL.** The worker has no HTTP interface. Scheduling lives in pg-boss, not the host's cron. The API only queues jobs.
 - **Live events and mails go in the transaction of the change:** `notify(tx, …)` and `queueMail(tx, job)` accept no plain `db`, so nothing is sent on rollback ([reference-examples.md](docs/agents/reference-examples.md), [mail.md](docs/agents/mail.md)).
 - **File access goes through the storage interface.** Never read or write uploads directly from feature code.

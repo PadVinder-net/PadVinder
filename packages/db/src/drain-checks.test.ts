@@ -4,7 +4,7 @@ import {
   officialSpeciesIds,
   type CreateDrainCheckRequest,
 } from "@padvinder/contracts";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization, createWorkingGroup } from "./admin";
@@ -19,7 +19,7 @@ import {
 import { importTestDrains } from "./drains-testing";
 import { liveEventsChannel, notify } from "./notifications";
 import { startRound, stopRound } from "./rounds";
-import { drainCheckAnimals, drainChecks, rounds, users } from "./schema";
+import { drainCheckAnimals, drainChecks, drains, rounds, users } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -73,10 +73,8 @@ beforeAll(async () => {
     createdBy: other.adminUserId,
     drains: [{ municipalId: "X-1", longitude: 5.18, latitude: LAT }],
   });
-  const rows = await t.db.execute<{ id: string; municipal_id: string }>(
-    sql`select id, municipal_id from drains`,
-  );
-  drainIds = Object.fromEntries(rows.rows.map((r) => [r.municipal_id, r.id]));
+  const rows = await t.db.select({ id: drains.id, municipalId: drains.municipalId }).from(drains);
+  drainIds = Object.fromEntries(rows.map((r) => [r.municipalId, r.id]));
   const along = [
     { longitude: 5.172, latitude: LAT },
     { longitude: 5.174, latitude: LAT },

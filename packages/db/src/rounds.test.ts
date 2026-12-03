@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization, createWorkingGroup } from "./admin";
@@ -13,7 +13,7 @@ import {
   startRound,
   stopRound,
 } from "./rounds";
-import { drainCheckAnimals, drainChecks, rounds, transects, users } from "./schema";
+import { drainCheckAnimals, drainChecks, drains, rounds, transects, users } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -59,10 +59,11 @@ beforeAll(async () => {
       { municipalId: "R-9", longitude: 5.175, latitude: LAT + 300 * M },
     ],
   });
-  const rows = await t.db.execute<{ id: string; municipal_id: string }>(
-    sql`select id, municipal_id from drains where organization_id = ${organizationId}`,
-  );
-  drainIds = Object.fromEntries(rows.rows.map((r) => [r.municipal_id, r.id]));
+  const rows = await t.db
+    .select({ id: drains.id, municipalId: drains.municipalId })
+    .from(drains)
+    .where(eq(drains.organizationId, organizationId));
+  drainIds = Object.fromEntries(rows.map((r) => [r.municipalId, r.id]));
   const along = [
     { longitude: 5.172, latitude: LAT },
     { longitude: 5.174, latitude: LAT },

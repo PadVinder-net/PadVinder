@@ -3,6 +3,7 @@ import {
   createOrganization,
   createTransect,
   createWorkingGroup,
+  drains,
   recordDrainCheck,
   rounds,
   startRound,
@@ -15,7 +16,7 @@ import {
   type TestDatabase,
 } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
@@ -57,8 +58,8 @@ beforeAll(async () => {
     createdBy: organization.adminUserId,
     drains: [{ municipalId: "Z-1", longitude: 5.1725, latitude: 52.0465 }],
   });
-  const row = await t.db.execute<{ id: string }>(sql`select id from drains`);
-  drainId = row.rows[0]!.id;
+  const [row] = await t.db.select({ id: drains.id }).from(drains);
+  drainId = row!.id;
   const along = [
     { longitude: 5.172, latitude: 52.0465 },
     { longitude: 5.174, latitude: 52.0465 },

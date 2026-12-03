@@ -7,7 +7,21 @@ import {
   type DrainCheckStatus,
   type FailureReason,
 } from "@padvinder/contracts";
-import { inArray, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Db, DbTransaction } from "./client";
 import { drainChecks, drains } from "./schema";
 
@@ -27,16 +41,6 @@ export type DrainCheckStats = {
   seasonCheckCount: number;
 };
 
-type StatsRow = {
-  drain_id: string;
-  last_checked_at: Date | null;
-  last_attempt_at: Date;
-  last_attempt_outcome: string;
-  last_attempt_failure_reason: string | null;
-  last_three_outcomes: string[];
-  season_check_count: number;
-};
-
 /**
  * The check statistics of every drain of these organizations that has a check, in one query, by
  * drain ID. A drain without a (not removed) check is not in the map. "Newest" is by
@@ -48,39 +52,63 @@ export async function drainCheckStats(
 ): Promise<Map<string, DrainCheckStats>> {
   if (input.organizationIds.length === 0) return new Map();
   const { start, end } = seasonBounds(input.season);
-  const result = await db.execute<StatsRow>(sql`
-    with ranked as (
-      select drain_id, observed_at, outcome, failure_reason,
-        row_number() over (partition by drain_id order by observed_at desc, id desc) as n
-      from ${drainChecks}
-      where ${inArray(drainChecks.organizationId, input.organizationIds)}
-        and deleted_at is null
-    )
-    select drain_id,
-      max(observed_at) filter (where outcome in ('animals', 'empty')) as last_checked_at,
-      max(observed_at) filter (where n = 1) as last_attempt_at,
-      max(outcome) filter (where n = 1) as last_attempt_outcome,
-      max(failure_reason) filter (where n = 1) as last_attempt_failure_reason,
-      array_agg(outcome order by n) filter (where n <= ${FAILED_ATTEMPTS_FLAG}) as last_three_outcomes,
-      (count(*) filter (
-        where observed_at >= ${start.toISOString()}::timestamptz
-          and observed_at < ${end.toISOString()}::timestamptz
-      ))::int as season_check_count
-    from ranked
-    group by drain_id
-  `);
+  const ranked = db.$with("ranked").as(
+    db
+      .select({
+        drainId: drainChecks.drainId,
+        observedAt: drainChecks.observedAt,
+        outcome: drainChecks.outcome,
+        failureReason: drainChecks.failureReason,
+        // A window function has no Drizzle operator.
+        n: sql<number>`row_number() over (partition by ${drainChecks.drainId} order by ${drainChecks.observedAt} desc, ${drainChecks.id} desc)`.as(
+          "n",
+        ),
+      })
+      .from(drainChecks)
+      .where(
+        and(
+          inArray(drainChecks.organizationId, input.organizationIds),
+          isNull(drainChecks.deletedAt),
+        ),
+      ),
+  );
+  const newest = eq(ranked.n, 1);
+  // An aggregate with `filter` has no Drizzle operator; the conditions inside are Drizzle's.
+  const rows = await db
+    .with(ranked)
+    .select({
+      drainId: ranked.drainId,
+      lastCheckedAt:
+        sql`max(${ranked.observedAt}) filter (where ${inArray(ranked.outcome, ["animals", "empty"])})`.mapWith(
+          drainChecks.observedAt,
+        ),
+      lastAttemptAt: sql`max(${ranked.observedAt}) filter (where ${newest})`.mapWith(
+        drainChecks.observedAt,
+      ),
+      lastAttemptOutcome: sql<DrainCheckOutcome>`max(${ranked.outcome}) filter (where ${newest})`,
+      lastAttemptFailureReason: sql<FailureReason | null>`max(${ranked.failureReason}) filter (where ${newest})`,
+      lastThreeOutcomes: sql<
+        DrainCheckOutcome[]
+      >`array_agg(${ranked.outcome} order by ${ranked.n}) filter (where ${lte(ranked.n, FAILED_ATTEMPTS_FLAG)})`,
+      seasonCheckCount:
+        sql`count(*) filter (where ${and(gte(ranked.observedAt, start), lt(ranked.observedAt, end))})`.mapWith(
+          Number,
+        ),
+    })
+    .from(ranked)
+    .groupBy(ranked.drainId);
   return new Map(
-    result.rows.map((row) => [
-      row.drain_id,
+    rows.map((row) => [
+      row.drainId,
       {
-        lastCheckedAt: row.last_checked_at ? new Date(row.last_checked_at) : null,
+        lastCheckedAt: row.lastCheckedAt,
         lastAttempt: {
-          observedAt: new Date(row.last_attempt_at),
-          outcome: row.last_attempt_outcome as DrainCheckOutcome,
-          failureReason: row.last_attempt_failure_reason as FailureReason | null,
+          observedAt: row.lastAttemptAt,
+          outcome: row.lastAttemptOutcome,
+          failureReason: row.lastAttemptFailureReason,
         },
-        lastThreeOutcomes: row.last_three_outcomes as DrainCheckOutcome[],
-        seasonCheckCount: Number(row.season_check_count),
+        lastThreeOutcomes: row.lastThreeOutcomes,
+        seasonCheckCount: row.seasonCheckCount,
       },
     ]),
   );
@@ -116,12 +144,24 @@ export function toDrainCheckStatus(
  * out) on an Amsterdam date less than `DRAIN_DUE_DAYS` days before today's Amsterdam date.
  */
 export function sqlDrainIsDue(now: Date): SQL {
-  const today = sql`(${now.toISOString()}::timestamptz at time zone 'Europe/Amsterdam')::date`;
-  return sql`not exists (
-    select 1 from ${drainChecks}
-    where ${drainChecks.drainId} = ${drains.id}
-      and ${drainChecks.deletedAt} is null
-      and ${drainChecks.outcome} in ('animals', 'empty')
-      and (${drainChecks.observedAt} at time zone 'Europe/Amsterdam')::date > ${today} - ${DRAIN_DUE_DAYS}::int
-  )`;
+  return notExists(
+    new QueryBuilder()
+      .select({ id: drainChecks.id })
+      .from(drainChecks)
+      .where(
+        and(
+          eq(drainChecks.drainId, drains.id),
+          isNull(drainChecks.deletedAt),
+          inArray(drainChecks.outcome, ["animals", "empty"]),
+          gt(
+            amsterdamDate(drainChecks.observedAt),
+            sql`${amsterdamDate(sql`${now.toISOString()}::timestamptz`)} - ${DRAIN_DUE_DAYS}::int`,
+          ),
+        ),
+      ),
+  );
 }
+
+/** The Amsterdam calendar date of a moment. A time zone conversion has no Drizzle operator. */
+const amsterdamDate = (moment: SQLWrapper): SQL =>
+  sql`(${moment} at time zone 'Europe/Amsterdam')::date`;
