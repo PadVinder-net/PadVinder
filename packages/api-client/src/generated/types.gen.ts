@@ -303,9 +303,11 @@ export type DrainInput = {
         name: string;
         color: string;
     }>;
+    checkStatus: DrainCheckStatusInput;
+    seasonCheckCount: number;
 };
 
-export type DrainListFilterInput = 'all' | 'notInTransect' | 'farFromStreet';
+export type DrainListFilterInput = 'all' | 'notInTransect' | 'farFromStreet' | 'due' | 'failedThreeTimes';
 
 export type DrainListResponseInput = {
     drains: Array<DrainInput>;
@@ -323,6 +325,7 @@ export type DrainMapPointInput = {
     latitude: number;
     farFromStreet: boolean;
     transectColor: string | null;
+    checkStatus: DrainCheckStatusInput;
 };
 
 export type DrainMapResponseInput = {
@@ -1135,9 +1138,11 @@ export type Drain = {
         name: string;
         color: string;
     }>;
+    checkStatus: DrainCheckStatus;
+    seasonCheckCount: number;
 };
 
-export type DrainListFilter = 'all' | 'notInTransect' | 'farFromStreet';
+export type DrainListFilter = 'all' | 'notInTransect' | 'farFromStreet' | 'due' | 'failedThreeTimes';
 
 export type DrainListResponse = {
     drains: Array<Drain>;
@@ -1155,6 +1160,7 @@ export type DrainMapPoint = {
     latitude: number;
     farFromStreet: boolean;
     transectColor: string | null;
+    checkStatus: DrainCheckStatus;
 };
 
 export type DrainMapResponse = {

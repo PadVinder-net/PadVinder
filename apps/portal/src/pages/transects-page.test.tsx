@@ -87,6 +87,12 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
               latitude: 52.03,
               farFromStreet: false,
               transectColor: null,
+              checkStatus: {
+                status: "due",
+                lastCheckedAt: null,
+                lastAttempt: null,
+                failedThreeTimes: false,
+              },
             },
           ],
         };

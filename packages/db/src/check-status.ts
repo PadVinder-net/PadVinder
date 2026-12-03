@@ -9,6 +9,8 @@ import {
 } from "@padvinder/contracts";
 import {
   and,
+  count,
+  desc,
   eq,
   gt,
   gte,
@@ -160,6 +162,26 @@ export function sqlDrainIsDue(now: Date): SQL {
         ),
       ),
   );
+}
+
+/**
+ * A condition on `drains`: "3x niet gelukt", the same rule as `toDrainCheckStatus`'s
+ * `failedThreeTimes`. The drain's `FAILED_ATTEMPTS_FLAG` newest checks (removed ones left out,
+ * by `observed_at desc, id desc`) exist and all failed.
+ */
+export function sqlDrainFailedThreeTimes(): SQL {
+  const newest = new QueryBuilder()
+    .select({ outcome: drainChecks.outcome })
+    .from(drainChecks)
+    .where(and(eq(drainChecks.drainId, drains.id), isNull(drainChecks.deletedAt)))
+    .orderBy(desc(drainChecks.observedAt), desc(drainChecks.id))
+    .limit(FAILED_ATTEMPTS_FLAG)
+    .as("newest");
+  const failedAmongNewest = new QueryBuilder()
+    .select({ n: count() })
+    .from(newest)
+    .where(eq(newest.outcome, "failed"));
+  return eq(failedAmongNewest, FAILED_ATTEMPTS_FLAG);
 }
 
 /** The Amsterdam calendar date of a moment. A time zone conversion has no Drizzle operator. */

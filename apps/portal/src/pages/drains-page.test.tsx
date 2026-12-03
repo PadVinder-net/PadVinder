@@ -57,6 +57,8 @@ function drain(id: string, organizationId: string, municipalId: string, extra?: 
     distanceToStreetM: 3,
     farFromStreet: false,
     transects: [],
+    checkStatus: { status: "due", lastCheckedAt: null, lastAttempt: null, failedThreeTimes: false },
+    seasonCheckCount: 0,
     ...extra,
   } satisfies Drain;
 }
@@ -131,6 +133,7 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
             latitude: candidate.location.latitude,
             farFromStreet: candidate.farFromStreet,
             transectColor: null,
+            checkStatus: candidate.checkStatus,
           })),
         };
         return Response.json(body);

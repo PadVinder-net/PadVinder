@@ -1392,6 +1392,14 @@
                 "color"
               ]
             }
+          },
+          "checkStatus": {
+            "$ref": "#/components/schemas/DrainCheckStatusInput"
+          },
+          "seasonCheckCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -1404,7 +1412,9 @@
           "location",
           "distanceToStreetM",
           "farFromStreet",
-          "transects"
+          "transects",
+          "checkStatus",
+          "seasonCheckCount"
         ]
       },
       "DrainListFilterInput": {
@@ -1412,7 +1422,9 @@
         "enum": [
           "all",
           "notInTransect",
-          "farFromStreet"
+          "farFromStreet",
+          "due",
+          "failedThreeTimes"
         ]
       },
       "DrainListResponseInput": {
@@ -1475,6 +1487,9 @@
           "transectColor": {
             "nullable": true,
             "type": "string"
+          },
+          "checkStatus": {
+            "$ref": "#/components/schemas/DrainCheckStatusInput"
           }
         },
         "required": [
@@ -1485,7 +1500,8 @@
           "longitude",
           "latitude",
           "farFromStreet",
-          "transectColor"
+          "transectColor",
+          "checkStatus"
         ]
       },
       "DrainMapResponseInput": {
@@ -4967,6 +4983,14 @@
               ],
               "additionalProperties": false
             }
+          },
+          "checkStatus": {
+            "$ref": "#/components/schemas/DrainCheckStatus"
+          },
+          "seasonCheckCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -4979,7 +5003,9 @@
           "location",
           "distanceToStreetM",
           "farFromStreet",
-          "transects"
+          "transects",
+          "checkStatus",
+          "seasonCheckCount"
         ],
         "additionalProperties": false
       },
@@ -4988,7 +5014,9 @@
         "enum": [
           "all",
           "notInTransect",
-          "farFromStreet"
+          "farFromStreet",
+          "due",
+          "failedThreeTimes"
         ]
       },
       "DrainListResponse": {
@@ -5052,6 +5080,9 @@
           "transectColor": {
             "nullable": true,
             "type": "string"
+          },
+          "checkStatus": {
+            "$ref": "#/components/schemas/DrainCheckStatus"
           }
         },
         "required": [
@@ -5062,7 +5093,8 @@
           "longitude",
           "latitude",
           "farFromStreet",
-          "transectColor"
+          "transectColor",
+          "checkStatus"
         ],
         "additionalProperties": false
       },

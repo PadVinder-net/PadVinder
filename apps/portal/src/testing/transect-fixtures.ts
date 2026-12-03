@@ -37,6 +37,7 @@ export const drainMapPoints: DrainMapPoint[] = Object.values(DRAINS).map((drain)
   houseNumber: null,
   farFromStreet: false,
   transectColor: null,
+  checkStatus: { status: "due", lastCheckedAt: null, lastAttempt: null, failedThreeTimes: false },
 }));
 
 export function transectDrain(

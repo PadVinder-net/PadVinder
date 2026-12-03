@@ -72,6 +72,12 @@ function api(transect: Transect | Response) {
       latitude: 52.03,
       farFromStreet: false,
       transectColor: null,
+      checkStatus: {
+        status: "due",
+        lastCheckedAt: null,
+        lastAttempt: null,
+        failedThreeTimes: false,
+      },
     })),
   };
   const other: TransectMapItem = {
