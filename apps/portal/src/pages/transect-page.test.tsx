@@ -45,6 +45,8 @@ function transectFixture(overrides: Partial<Transect> = {}): Transect {
     color: "#1f77b4",
     active: true,
     lengthM: 1100,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: {
       type: "LineString",
       coordinates: [
@@ -89,6 +91,8 @@ function api(transect: Transect | Response) {
     workingGroup: { id: "g2", name: "Zuid" },
     drainCount: 2,
     lengthM: 500,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: {
       type: "LineString",
       coordinates: [

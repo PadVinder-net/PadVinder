@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { routeStatusSchema } from "./check-status";
+import { checkPersonSchema } from "./drain-checks";
 import { NETHERLANDS_BOUNDS } from "./drain-file";
 
 /** No orange, grey or red: those mean "ver van een straat", muted and the brand. */
@@ -104,6 +106,24 @@ export type TransectRoute = z.infer<typeof transectRouteSchema>;
 
 const workingGroupRefSchema = z.object({ id: z.string(), name: z.string() });
 
+/** A round on a route that has not ended, with its walker as the viewer may know them. */
+export const runningRoundOnRouteSchema = z
+  .object({
+    id: z.uuid(),
+    startedAt: timestampSchema,
+    isOwn: z.boolean(),
+    person: checkPersonSchema,
+  })
+  .meta({ id: "RunningRoundOnRoute" });
+export type RunningRoundOnRoute = z.infer<typeof runningRoundOnRouteSchema>;
+
+/** A route's status (`routeStatusFor`); `decidingAttemptAt` is null while due or being walked. */
+export const routeCheckStatusSchema = z.object({
+  status: routeStatusSchema,
+  decidingAttemptAt: timestampSchema.nullable(),
+});
+export type RouteCheckStatus = z.infer<typeof routeCheckStatusSchema>;
+
 export const transectSummarySchema = z
   .object({
     id: z.string(),
@@ -114,6 +134,9 @@ export const transectSummarySchema = z
     workingGroup: workingGroupRefSchema,
     drainCount: z.number().int(),
     lengthM: z.number(),
+    checkStatus: routeCheckStatusSchema,
+    /** Oldest first. */
+    runningRounds: z.array(runningRoundOnRouteSchema),
   })
   .meta({ id: "TransectSummary" });
 export type TransectSummary = z.infer<typeof transectSummarySchema>;
@@ -183,6 +206,9 @@ export const transectSchema = z
     /** Six decimals, made by PostgreSQL. Clients send it back unchanged. */
     updatedAt: timestampSchema,
     mayEdit: z.boolean(),
+    checkStatus: routeCheckStatusSchema,
+    /** Oldest first. */
+    runningRounds: z.array(runningRoundOnRouteSchema),
   })
   .meta({ id: "Transect" });
 export type Transect = z.infer<typeof transectSchema>;

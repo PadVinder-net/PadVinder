@@ -578,6 +578,13 @@ export type TransectRouteInput = {
     drainIds: Array<string>;
 };
 
+export type RunningRoundOnRouteInput = {
+    id: string;
+    startedAt: string;
+    isOwn: boolean;
+    person: CheckPersonInput;
+};
+
 export type TransectSummaryInput = {
     id: string;
     name: string;
@@ -590,6 +597,11 @@ export type TransectSummaryInput = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
 };
 
 export type TransectListResponseInput = {
@@ -610,6 +622,11 @@ export type TransectMapItemInput = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
     line: LineStringInput;
 };
 
@@ -646,6 +663,11 @@ export type TransectInput = {
     alongDrains: Array<TransectDrainInput>;
     updatedAt: string;
     mayEdit: boolean;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
 };
 
 export type CreateTransectRequestInput = {
@@ -732,13 +754,6 @@ export type RunningRoundResponseInput = {
         lastActivityAt: string;
         transectName: string;
     } | null;
-};
-
-export type RunningRoundOnRouteInput = {
-    id: string;
-    startedAt: string;
-    isOwn: boolean;
-    person: CheckPersonInput;
 };
 
 export type PassSafetyTestRequestInput = {
@@ -1413,6 +1428,13 @@ export type TransectRoute = {
     drainIds: Array<string>;
 };
 
+export type RunningRoundOnRoute = {
+    id: string;
+    startedAt: string;
+    isOwn: boolean;
+    person: CheckPerson;
+};
+
 export type TransectSummary = {
     id: string;
     name: string;
@@ -1425,6 +1447,11 @@ export type TransectSummary = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
 };
 
 export type TransectListResponse = {
@@ -1445,6 +1472,11 @@ export type TransectMapItem = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
     line: LineString;
 };
 
@@ -1481,6 +1513,11 @@ export type Transect = {
     alongDrains: Array<TransectDrain>;
     updatedAt: string;
     mayEdit: boolean;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
 };
 
 export type CreateTransectRequest = {
@@ -1567,13 +1604,6 @@ export type RunningRoundResponse = {
         lastActivityAt: string;
         transectName: string;
     } | null;
-};
-
-export type RunningRoundOnRoute = {
-    id: string;
-    startedAt: string;
-    isOwn: boolean;
-    person: CheckPerson;
 };
 
 export type PassSafetyTestRequest = {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { checkPersonSchema, drainCheckSchema } from "./drain-checks";
+import { drainCheckSchema } from "./drain-checks";
 import { lineStringSchema } from "./transects";
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -67,13 +67,3 @@ export const runningRoundResponseSchema = z
   .object({ round: roundSchema.extend({ transectName: z.string() }).nullable() })
   .meta({ id: "RunningRoundResponse" });
 export type RunningRoundResponse = z.infer<typeof runningRoundResponseSchema>;
-
-export const runningRoundOnRouteSchema = z
-  .object({
-    id: z.uuid(),
-    startedAt: timestampSchema,
-    isOwn: z.boolean(),
-    person: checkPersonSchema,
-  })
-  .meta({ id: "RunningRoundOnRoute" });
-export type RunningRoundOnRoute = z.infer<typeof runningRoundOnRouteSchema>;

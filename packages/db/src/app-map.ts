@@ -1,24 +1,22 @@
 import {
   CHECK_CHANGE_WINDOW_MS,
-  routeStatusFor,
   seasonOf,
   type AppMap,
   type AppMapDrainTransect,
   type AppMapTransect,
   type DrainCheck,
-  type RunningRoundOnRoute,
 } from "@padvinder/contracts";
-import { and, asc, eq, gt, inArray, isNull, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql, type AnyColumn } from "drizzle-orm";
 import type { Access } from "./access";
-import { describeCheckPerson, loadCheckPeople, type CheckViewer } from "./check-people";
+import type { CheckViewer } from "./check-people";
 import { drainCheckStats, toDrainCheckStatus } from "./check-status";
 import type { Db } from "./client";
 import { selectDrainChecks, toDrainCheck } from "./drain-checks";
+import { runningRoundsOn, toRouteCheckStatus } from "./route-check-status";
 import {
   drainChecks,
   drains,
   organizations,
-  rounds,
   transectDrains,
   transects,
   workingGroups,
@@ -145,42 +143,10 @@ export async function getAppMap(
           gt(drainChecks.receivedAt, changeableSince),
         ),
       );
-      const shownTransectIds = transectRows.map((t) => t.id);
-      const runningRoundRows =
-        shownTransectIds.length === 0
-          ? []
-          : await tx
-              .select({
-                id: rounds.id,
-                organizationId: rounds.organizationId,
-                transectId: rounds.transectId,
-                userId: rounds.userId,
-                startedAt: rounds.startedAt,
-              })
-              .from(rounds)
-              .where(and(isNull(rounds.endedAt), inArray(rounds.transectId, shownTransectIds)))
-              .orderBy(asc(rounds.startedAt), asc(rounds.id));
-      const runningRounds = new Map<string, RunningRoundOnRoute[]>();
-      for (const organizationId of new Set(runningRoundRows.map((r) => r.organizationId))) {
-        const ofOrganization = runningRoundRows.filter((r) => r.organizationId === organizationId);
-        const people = await loadCheckPeople(tx, {
-          organizationId,
-          userIds: ofOrganization.map((r) => r.userId),
-        });
-        for (const round of ofOrganization) {
-          const person = people.get(round.userId);
-          const list = runningRounds.get(round.transectId) ?? [];
-          list.push({
-            id: round.id,
-            startedAt: round.startedAt.toISOString(),
-            isOwn: round.userId === userId,
-            person: person
-              ? describeCheckPerson(viewer, organizationId, person)
-              : { kind: "formerMember" },
-          });
-          runningRounds.set(round.transectId, list);
-        }
-      }
+      const runningRounds = await runningRoundsOn(tx, {
+        transectIds: transectRows.map((t) => t.id),
+        viewer,
+      });
       return { rows, stats, ownChecks, runningRounds };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -227,13 +193,6 @@ export async function getAppMap(
         .map((t) => {
           const drainIds = drainsOfTransect.get(t.id) ?? [];
           const running = runningRounds.get(t.id) ?? [];
-          const status = routeStatusFor({
-            drainLastAttemptAt: drainIds.map(
-              (drainId) => stats.get(drainId)?.lastAttempt?.observedAt ?? null,
-            ),
-            hasRunningRound: running.length > 0,
-            now,
-          });
           return {
             id: t.id,
             name: t.name,
@@ -242,10 +201,12 @@ export async function getAppMap(
             workingGroup: { id: t.workingGroupId, name: t.workingGroupName },
             drainCount: drainIds.length,
             lengthM: t.lengthM,
-            checkStatus: {
-              status: status.status,
-              decidingAttemptAt: status.decidingAttemptAt?.toISOString() ?? null,
-            },
+            checkStatus: toRouteCheckStatus({
+              drainIds,
+              stats,
+              hasRunningRound: running.length > 0,
+              now,
+            }),
             runningRounds: running,
             line: {
               type: "LineString" as const,

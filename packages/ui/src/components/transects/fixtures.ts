@@ -15,6 +15,8 @@ export const transectSummariesFixture: TransectSummary[] = [
     workingGroup: { id: "wg-noord", name: "Noord" },
     drainCount: 8,
     lengthM: 1100,
+    checkStatus: { status: "recentlyChecked", decidingAttemptAt: "2027-03-14T20:00:00.000Z" },
+    runningRounds: [],
   },
   {
     id: "transect-station",
@@ -25,6 +27,8 @@ export const transectSummariesFixture: TransectSummary[] = [
     workingGroup: { id: "wg-zuid", name: "Zuid" },
     drainCount: 1,
     lengthM: 650,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
   },
   {
     id: "transect-wandel",
@@ -35,6 +39,8 @@ export const transectSummariesFixture: TransectSummary[] = [
     workingGroup: { id: "wg-noord", name: "Noord" },
     drainCount: 0,
     lengthM: 2000,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
   },
 ];
 

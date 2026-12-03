@@ -90,6 +90,8 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
             workingGroup: { id: "g1", name: "Noord" },
             drainCount: 8,
             lengthM: 1100,
+            checkStatus: { status: "due", decidingAttemptAt: null },
+            runningRounds: [],
             line: {
               type: "LineString",
               coordinates: [

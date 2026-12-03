@@ -36,6 +36,8 @@ Tables in `packages/db/src/schema/transects.ts`; functions in `packages/db/src/t
 
   An unknown organization is 404 everywhere; another organization's transect and a missing one give the same 404.
 
+  Every transect in these answers carries `checkStatus` and `runningRounds` (oldest first), the same as on the app's map ([map.md](map.md), "Check status"), from `routeCheckInfo` (`packages/db/src/route-check-status.ts`) with `effectiveActor(actor)` as the viewer.
+
 - **Audit log.** `transect.created` (`transectName`, `workingGroupId`, `kind`, `drainCount`); `transect.updated` (only what changed: `transectNameFrom`/`To`, `workingGroupFrom`/`To`, `routeChanged: true`; always `workingGroupId`); `transect.deactivated` and `transect.activated` (`workingGroupId`). The subject is the transect. Changing name and `active` writes two entries. Never a coordinate, line or drain number. Filter group: Trajecten.
 - **Live event** `transects-changed` (audience `organization`, `notifyTransectsChanged`), sent in the transaction of every change.
 - **On drains.** `Drain.transects` (`{ id, name, color }`, by name), `DrainMapPoint.transectColor`, the filter `notInTransect` ("Niet in een traject") and the CSV column Trajecten count active transects only. An import row's `noLongerAlong` (`[{ transectId, name }]`, `drain_import_rows.no_longer_along`) is filled by the overview for a moved drain whose transect's line is now over 15 m away. It names every transect the drain is on, active or not, because one switched on again would refuse a save. A transect saved after the overview makes the import outdated through `drainsStamp`, so warnings are never stale at apply. `DrainMapPoint` also has `street` and `houseNumber`, for the editor.

@@ -14,6 +14,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { nobodyViewer } from "./drain-checks-testing";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createTransect, getTransect, updateTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -696,7 +697,7 @@ test("the Trajecten group filters the transect entries", async () => {
   const group = await workingGroup(org.id);
   const actor = await user();
   const made = await transect(org.id, group.id, actor.id);
-  const stored = await getTransect(db(), made.id);
+  const stored = await getTransect(db(), made.id, { viewer: nobodyViewer, now: new Date() });
   await updateTransect(
     db(),
     { transectId: made.id, updatedAt: stored!.updatedAt, patch: { active: false } },

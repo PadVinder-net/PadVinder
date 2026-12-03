@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
-import type { TransectRoute } from "@padvinder/contracts";
-import { auditLogEntries, drains, getTransect, sessions } from "@padvinder/db";
+import { SAFETY_TEST, type TransectRoute } from "@padvinder/contracts";
+import {
+  auditLogEntries,
+  drains,
+  getTransect,
+  recordSafetyClearance,
+  sessions,
+  type CheckViewer,
+} from "@padvinder/db";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -57,8 +64,18 @@ const patch = (id: string, headers: Record<string, string>, payload: unknown) =>
     payload: payload as object,
   });
 const headersOf = (member: CastMember) => cast.members[member].headers;
-const currentUpdatedAt = async (id: string) => (await getTransect(ctx.t.db, id))!.updatedAt;
-const groupOf = async (id: string) => (await getTransect(ctx.t.db, id))!.workingGroupId;
+/** For reads that only look at the transect itself, not at who walks it. */
+const unseen = {
+  viewer: {
+    userId: randomUUID(),
+    memberships: [],
+    adminOfOrganizationIds: [],
+    isPlatformAdmin: false,
+  } satisfies CheckViewer,
+  now: new Date(),
+};
+const currentUpdatedAt = async (id: string) => (await getTransect(ctx.t.db, id, unseen))!.updatedAt;
+const groupOf = async (id: string) => (await getTransect(ctx.t.db, id, unseen))!.workingGroupId;
 const newTransect = (overrides: Record<string, unknown> = {}) => ({
   workingGroupId: cast.workingGroup.workingGroupId,
   name: `Traject ${randomUUID()}`,
@@ -297,7 +314,7 @@ test("a drain too far from the line is 400 drain_not_along_line at its index", a
 
 test("a taken name is 409 name_taken at name", async () => {
   // Names are unique per working group, regardless of capitals.
-  const { name } = (await getTransect(ctx.t.db, otherGroupTransectId))!;
+  const { name } = (await getTransect(ctx.t.db, otherGroupTransectId, unseen))!;
   const response = await post(
     `/organizations/${cast.organization.id}/transects`,
     headersOf("organizationAdmin"),
@@ -323,7 +340,7 @@ test("a stale updatedAt is 409 transect_changed", async () => {
   });
   expect(second.statusCode).toBe(409);
   expect(second.json().code).toBe("transect_changed");
-  expect((await getTransect(ctx.t.db, transectId))!.name).toBe(name);
+  expect((await getTransect(ctx.t.db, transectId, unseen))!.name).toBe(name);
 });
 
 test("a save with the route as read, sent twice, renames once and writes one audit entry", async () => {
@@ -428,4 +445,87 @@ test("a body with an unknown field is 400", async () => {
   );
   expect(response.statusCode).toBe(400);
   expect(response.json().code).toBe("invalid_request");
+});
+
+test("each transect has its status and running rounds; the raw JSON names only people the viewer may see", async () => {
+  const walker = cast.members.volunteer;
+  const name = "Cast volunteer";
+  await recordSafetyClearance(ctx.t.db, {
+    id: uuidv7(),
+    userId: walker.userId,
+    testVersion: SAFETY_TEST.version,
+    passedAt: new Date(),
+    now: new Date(),
+  });
+  const before = await get(
+    `/organizations/${cast.organization.id}/transects`,
+    headersOf("volunteer"),
+  );
+  expect(before.json().transects.find((x: { id: string }) => x.id === transectId)).toMatchObject({
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
+  });
+
+  const roundId = uuidv7();
+  const started = await post("/rounds", walker.headers, {
+    id: roundId,
+    transectId,
+    startedAt: new Date().toISOString(),
+  });
+  expect(started.statusCode).toBe(201);
+  try {
+    const urls = [
+      `/organizations/${cast.organization.id}/transects`,
+      `/organizations/${cast.organization.id}/transects/map`,
+    ];
+    const roundOn = (text: string) => {
+      const body = JSON.parse(text) as { transects: { id: string }[] };
+      return body.transects.find((x) => x.id === transectId);
+    };
+    for (const url of urls) {
+      // A volunteer of another group learns the walker's group, not their name.
+      const outsider = (await get(url, headersOf("volunteerOtherGroup"))).body;
+      expect(roundOn(outsider)).toMatchObject({
+        checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+        runningRounds: [
+          {
+            id: roundId,
+            startedAt: expect.any(String),
+            isOwn: false,
+            person: { kind: "memberOf", workingGroupName: "Cast Werkgroep" },
+          },
+        ],
+      });
+      expect(outsider).not.toContain(name);
+      expect(outsider).not.toContain(walker.userId);
+      expect(outsider).not.toContain("@");
+
+      // The organization's admin sees the name.
+      const admin = (await get(url, headersOf("organizationAdmin"))).body;
+      expect(roundOn(admin)).toMatchObject({
+        runningRounds: [{ id: roundId, isOwn: false, person: { kind: "named", name } }],
+      });
+      expect(admin).not.toContain(walker.userId);
+      expect(admin).not.toContain("@");
+    }
+
+    const outsider = (await get(`/transects/${transectId}`, headersOf("volunteerOtherGroup"))).body;
+    expect(JSON.parse(outsider)).toMatchObject({
+      checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+      runningRounds: [
+        { id: roundId, person: { kind: "memberOf", workingGroupName: "Cast Werkgroep" } },
+      ],
+    });
+    expect(outsider).not.toContain(name);
+    expect(outsider).not.toContain(walker.userId);
+    const own = (await get(`/transects/${transectId}`, walker.headers)).json();
+    expect(own.runningRounds).toEqual([
+      expect.objectContaining({ id: roundId, isOwn: true, person: { kind: "named", name } }),
+    ]);
+  } finally {
+    const stopped = await post(`/rounds/${roundId}/stop`, walker.headers, {
+      endedAt: new Date().toISOString(),
+    });
+    expect(stopped.statusCode).toBe(200);
+  }
 });

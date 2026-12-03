@@ -52,6 +52,8 @@ function transect(
     workingGroup: group,
     drainCount: 4,
     lengthM: 850,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: {
       type: "LineString",
       coordinates: [

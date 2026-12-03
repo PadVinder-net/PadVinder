@@ -13,6 +13,7 @@ import {
 } from "./schema";
 import { listDrains } from "./drains";
 import { listTransects } from "./transects";
+import { nobodyViewer } from "./drain-checks-testing";
 import { seedDrainPositions } from "./seed-drains";
 import { cellsAround, missingStreetCells, STREET_MARGIN_M } from "./street-network/cells";
 import { sql } from "drizzle-orm";
@@ -242,7 +243,12 @@ test("the seed gives Voorbeeldstad two drain routes with their drains, and a sec
   await seed(t!.db);
   expect(await t!.db.select().from(auditLogEntries)).toHaveLength(audit.length);
   const organizationId = await voorbeeldstadId();
-  const { transects } = await listTransects(t!.db, { organizationId, pageSize: 50 });
+  const { transects } = await listTransects(t!.db, {
+    organizationId,
+    pageSize: 50,
+    viewer: nobodyViewer,
+    now: new Date(),
+  });
   expect(transects.map((x) => [x.name, x.workingGroup.name, x.kind, x.active])).toEqual([
     ["Rondje Noord", "Noord", "drain", true],
     ["Stationsroute", "Zuid", "drain", true],

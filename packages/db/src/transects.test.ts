@@ -3,13 +3,15 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { TRANSECT_COLORS, type LineString, type TransectRoute } from "@padvinder/contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import type { CheckViewer } from "./check-people";
 import { createOrganization, createWorkingGroup } from "./admin";
 import type { AuditActor } from "./audit-log";
 import { importTestDrains } from "./drains-testing";
 import { liveEventsChannel, notify } from "./notifications";
-import { auditLogEntries, transects } from "./schema";
+import { auditLogEntries, transects, users } from "./schema";
 import { cellOf } from "./street-network/cells";
 import { storeStreetNetwork } from "./street-network/store";
+import { insertTestCheck, insertTestRound, nobodyViewer } from "./drain-checks-testing";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import {
   createTransect,
@@ -23,6 +25,11 @@ import { buildTestLine } from "./transects-testing";
 
 let t: TestDatabase | undefined;
 let counter = 0;
+
+/** The moment of the answers in these tests: a Monday at noon in Amsterdam. */
+const NOW = new Date("2027-03-15T12:00:00+01:00");
+const HOUR = 60 * 60_000;
+const at = { viewer: nobodyViewer, now: NOW };
 
 // One degree of latitude is about 111195 m on the sphere; enough to place drains in meters.
 const M = 1 / 111195;
@@ -160,7 +167,7 @@ function create(o: Org, input: Partial<TransectInput> = {}) {
 }
 
 async function current(transectId: string) {
-  const transect = await getTransect(t!.db, transectId);
+  const transect = await getTransect(t!.db, transectId, at);
   if (!transect) throw new Error("transect missing");
   return transect;
 }
@@ -566,11 +573,16 @@ test("the list pages by name in Dutch order, filters by search and group, and ke
   ] as const) {
     ids[name] = (await create(o, { name, workingGroupId: group, active })).transectId;
   }
-  const first = await listTransects(t!.db, { organizationId: o.organizationId, pageSize: 2 });
+  const first = await listTransects(t!.db, {
+    ...at,
+    organizationId: o.organizationId,
+    pageSize: 2,
+  });
   expect(first.transects.map((x) => x.name)).toEqual(["aal", "Bever_1"]);
   expect(first.matchingCount).toBe(4);
   expect(first.nextCursor).not.toBeNull();
   const second = await listTransects(t!.db, {
+    ...at,
     organizationId: o.organizationId,
     pageSize: 2,
     cursor: first.nextCursor!,
@@ -586,14 +598,22 @@ test("the list pages by name in Dutch order, filters by search and group, and ke
     workingGroup: { id: o.zuid, name: "Zuid" },
     drainCount: 0,
     lengthM: expect.any(Number),
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
   });
 
   const search = (q: string) =>
-    listTransects(t!.db, { organizationId: o.organizationId, search: q, pageSize: 10 });
+    listTransects(t!.db, {
+      ...at,
+      organizationId: o.organizationId,
+      search: q,
+      pageSize: 10,
+    });
   expect((await search("AL")).transects.map((x) => x.name)).toEqual(["aal", "Zwaluw"]);
   expect((await search("_")).transects.map((x) => x.name)).toEqual(["Bever_1"]);
   expect((await search("%")).matchingCount).toBe(0);
   const zuid = await listTransects(t!.db, {
+    ...at,
     organizationId: o.organizationId,
     workingGroupId: o.zuid,
     pageSize: 10,
@@ -606,7 +626,11 @@ test("the list counts the drains of each transect", async () => {
   const o = await newOrganization(true);
   const d = o.drains;
   await create(o, { route: { waypoints, line, drainIds: [d.d1!, d.d3!] } });
-  const list = await listTransects(t!.db, { organizationId: o.organizationId, pageSize: 10 });
+  const list = await listTransects(t!.db, {
+    ...at,
+    organizationId: o.organizationId,
+    pageSize: 10,
+  });
   expect(list.transects.map((x) => x.drainCount)).toEqual([2]);
 });
 
@@ -615,15 +639,21 @@ test("the map lists every match with its line; status active leaves out the swit
   await create(o, { name: "Aan", active: true });
   await create(o, { name: "Uit", active: false });
   await create(o, { name: "Elders", workingGroupId: o.zuid });
-  const all = await listTransectMap(t!.db, { organizationId: o.organizationId, status: "all" });
+  const all = await listTransectMap(t!.db, {
+    ...at,
+    organizationId: o.organizationId,
+    status: "all",
+  });
   expect(all.map((x) => x.name)).toEqual(["Aan", "Elders", "Uit"]);
   expect(all[0]!.line).toEqual(line);
   const active = await listTransectMap(t!.db, {
+    ...at,
     organizationId: o.organizationId,
     status: "active",
   });
   expect(active.map((x) => x.name)).toEqual(["Aan", "Elders"]);
   const noord = await listTransectMap(t!.db, {
+    ...at,
     organizationId: o.organizationId,
     workingGroupId: o.noord,
     search: "a",
@@ -637,16 +667,154 @@ test("never lists a transect of another organization", async () => {
   const elsewhere = await newOrganization();
   await create(elsewhere, { name: "Vreemd" });
   expect(
-    (await listTransects(t!.db, { organizationId: o.organizationId, pageSize: 10 })).transects,
+    (
+      await listTransects(t!.db, {
+        ...at,
+        organizationId: o.organizationId,
+        pageSize: 10,
+      })
+    ).transects,
   ).toEqual([]);
-  expect(await listTransectMap(t!.db, { organizationId: o.organizationId, status: "all" })).toEqual(
-    [],
-  );
+  expect(
+    await listTransectMap(t!.db, {
+      ...at,
+      organizationId: o.organizationId,
+      status: "all",
+    }),
+  ).toEqual([]);
   expect(
     await listTransects(t!.db, {
+      ...at,
       organizationId: o.organizationId,
       workingGroupId: elsewhere.noord,
       pageSize: 10,
     }),
   ).toMatchObject({ transects: [], matchingCount: 0 });
+});
+
+async function newUser(name: string): Promise<string> {
+  counter += 1;
+  const [user] = await t!.db
+    .insert(users)
+    .values({ name, email: `transects-user-${counter}@example.test` })
+    .returning({ id: users.id });
+  return user!.id;
+}
+
+test("a route's status follows the newest attempt of each of its drains", async () => {
+  const o = await newOrganization(true);
+  const d = o.drains;
+  const someone = await newUser("Iemand");
+  // Both drains of Gedaan were attempted last night, one of them failed; d3 of Half never was.
+  const lastNight = new Date("2027-03-14T21:00:00+01:00");
+  await insertTestCheck(t!.db, {
+    organizationId: o.organizationId,
+    drainId: d.d1!,
+    userId: someone,
+    observedAt: new Date(lastNight.getTime() + HOUR / 6),
+    outcome: "empty",
+  });
+  await insertTestCheck(t!.db, {
+    organizationId: o.organizationId,
+    drainId: d.d2!,
+    userId: someone,
+    observedAt: lastNight,
+    outcome: "failed",
+  });
+  const gedaan = (
+    await create(o, { name: "Gedaan", route: { waypoints, line, drainIds: [d.d1!, d.d2!] } })
+  ).transectId;
+  const half = (
+    await create(o, { name: "Half", route: { waypoints, line, drainIds: [d.d1!, d.d3!] } })
+  ).transectId;
+  const recent = { status: "recentlyChecked", decidingAttemptAt: lastNight.toISOString() };
+  const due = { status: "due", decidingAttemptAt: null };
+
+  const list = await listTransects(t!.db, { ...at, organizationId: o.organizationId });
+  expect(list.transects.map((x) => [x.name, x.checkStatus, x.runningRounds])).toEqual([
+    ["Gedaan", recent, []],
+    ["Half", due, []],
+  ]);
+  const map = await listTransectMap(t!.db, {
+    ...at,
+    organizationId: o.organizationId,
+    status: "all",
+  });
+  expect(map.map((x) => [x.name, x.checkStatus, x.runningRounds])).toEqual([
+    ["Gedaan", recent, []],
+    ["Half", due, []],
+  ]);
+  expect(await getTransect(t!.db, gedaan, at)).toMatchObject({
+    checkStatus: recent,
+    runningRounds: [],
+  });
+  expect(await getTransect(t!.db, half, at)).toMatchObject({ checkStatus: due });
+});
+
+test("two running rounds on a route are both listed, oldest first, and make it beingWalked", async () => {
+  const o = await newOrganization(true);
+  const d = o.drains;
+  const transectId = (
+    await create(o, { name: "Samen", route: { waypoints, line, drainIds: [d.d1!] } })
+  ).transectId;
+  const me = await newUser("Ik");
+  const other = await newUser("Ander");
+  // Started later but stored first, so an order by insertion or ID would fail.
+  const later = await insertTestRound(t!.db, {
+    organizationId: o.organizationId,
+    transectId,
+    userId: me,
+    startedAt: new Date(NOW.getTime() - HOUR / 2),
+  });
+  const earlier = await insertTestRound(t!.db, {
+    organizationId: o.organizationId,
+    transectId,
+    userId: other,
+    startedAt: new Date(NOW.getTime() - HOUR),
+  });
+  await insertTestRound(t!.db, {
+    organizationId: o.organizationId,
+    transectId,
+    userId: other,
+    startedAt: new Date(NOW.getTime() - 3 * HOUR),
+    endedAt: new Date(NOW.getTime() - 2 * HOUR),
+  });
+  // An admin of the organization sees both names.
+  const viewer: CheckViewer = {
+    userId: me,
+    memberships: [],
+    adminOfOrganizationIds: [o.organizationId],
+    isPlatformAdmin: false,
+  };
+  const expected = {
+    checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+    runningRounds: [
+      {
+        id: earlier,
+        startedAt: new Date(NOW.getTime() - HOUR).toISOString(),
+        isOwn: false,
+        person: { kind: "named", name: "Ander" },
+      },
+      {
+        id: later,
+        startedAt: new Date(NOW.getTime() - HOUR / 2).toISOString(),
+        isOwn: true,
+        person: { kind: "named", name: "Ik" },
+      },
+    ],
+  };
+  const seenBy = { viewer, now: NOW };
+  const list = await listTransects(t!.db, { ...seenBy, organizationId: o.organizationId });
+  expect(list.transects[0]).toMatchObject(expected);
+  const map = await listTransectMap(t!.db, {
+    ...seenBy,
+    organizationId: o.organizationId,
+    status: "all",
+  });
+  expect(map[0]).toMatchObject(expected);
+  expect(await getTransect(t!.db, transectId, seenBy)).toMatchObject(expected);
+  // Someone outside the organization's groups and admins learns no name.
+  const outsider = JSON.stringify(await getTransect(t!.db, transectId, at));
+  expect(outsider).not.toContain("Ander");
+  expect(outsider).not.toContain("Ik");
 });
