@@ -53,6 +53,7 @@ test("returns the logged-in user", async () => {
     organizationAdminOf: [],
     membershipRequest: null,
     adminConfirmedUntil: null,
+    safetyClearance: null,
   });
 });
 

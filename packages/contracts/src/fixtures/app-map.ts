@@ -40,6 +40,8 @@ function drain(
     street: null,
     houseNumber: null,
     transects: [],
+    checkStatus: { status: "due", lastCheckedAt: null, lastAttempt: null, failedThreeTimes: false },
+    ownChecks: [],
     ...fields,
   };
 }
@@ -92,6 +94,8 @@ export const appMapTransectsFixture: AppMapTransect[] = [
     workingGroup: { id: "01a3f1c0-5a10-7c01-8d01-0a1b2c3d4a01", name: "Noord" },
     drainCount: 3,
     lengthM: 820,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: line([5.1695, 52.03], [5.1722, 52.0312], [5.1741, 52.0321], [5.1748, 52.0324]),
   },
   {
@@ -102,6 +106,8 @@ export const appMapTransectsFixture: AppMapTransect[] = [
     workingGroup: { id: "01a3f1c0-5a10-7c02-8d02-0a1b2c3d4a02", name: "Zuid" },
     drainCount: 1,
     lengthM: 1250,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: line([5.1755, 52.0324], [5.1765, 52.0328], [5.1782, 52.0335], [5.181, 52.0346]),
   },
 ];
@@ -135,6 +141,13 @@ export const appMapTwoOrganizationsFixture: AppMap = {
           longitude: 5.1685,
           latitude: 52.0285,
           transects: [],
+          checkStatus: {
+            status: "due",
+            lastCheckedAt: null,
+            lastAttempt: null,
+            failedThreeTimes: false,
+          },
+          ownChecks: [],
         },
       ],
       transects: [],

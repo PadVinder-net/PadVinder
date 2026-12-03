@@ -64,6 +64,8 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       ...roles,
       membershipRequest: membershipRequest && toMembershipRequest(membershipRequest),
       adminConfirmedUntil: adminConfirmedUntil(actor)?.toISOString() ?? null,
+      // Filled in Task 4
+      safetyClearance: null,
     };
   }
 

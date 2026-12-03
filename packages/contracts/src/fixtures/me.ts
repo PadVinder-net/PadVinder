@@ -28,6 +28,7 @@ export const meFixture: MeResponse = {
   organizationAdminOf: [],
   membershipRequest: null,
   adminConfirmedUntil: null,
+  safetyClearance: null,
 };
 
 export const meWithoutNameFixture: MeResponse = {

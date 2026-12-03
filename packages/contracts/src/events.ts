@@ -38,6 +38,22 @@ export const transectsChangedEventSchema = z.object({
 });
 export type TransectsChangedEvent = z.infer<typeof transectsChangedEventSchema>;
 
+/** A round on the transect started or ended. The apps refetch the route's running rounds. */
+export const roundsChangedEventSchema = z.object({
+  type: z.literal("rounds-changed"),
+  organizationId: z.uuid(),
+  transectId: z.uuid(),
+});
+export type RoundsChangedEvent = z.infer<typeof roundsChangedEventSchema>;
+
+/** A drain check was made or changed. The apps refetch the status of the drain. */
+export const drainChecksChangedEventSchema = z.object({
+  type: z.literal("drain-checks-changed"),
+  organizationId: z.uuid(),
+  drainId: z.uuid(),
+});
+export type DrainChecksChangedEvent = z.infer<typeof drainChecksChangedEventSchema>;
+
 /**
  * Everything the live stream (`/api/events`) can carry. To add an event, add a member here: its
  * `type` is the SSE event name. Declare its audience in `liveEventAudiences` and give it the IDs
@@ -51,6 +67,8 @@ export const liveEventSchema = z.discriminatedUnion("type", [
   accessChangedEventSchema,
   drainsChangedEventSchema,
   transectsChangedEventSchema,
+  roundsChangedEventSchema,
+  drainChecksChangedEventSchema,
 ]);
 export type LiveEvent = z.infer<typeof liveEventSchema>;
 export type LiveEventType = LiveEvent["type"];
@@ -81,4 +99,6 @@ export const liveEventAudiences: Record<LiveEventType, LiveEventAudience> = {
   "access-changed": "user",
   "drains-changed": "organization",
   "transects-changed": "organization",
+  "rounds-changed": "organization",
+  "drain-checks-changed": "organization",
 };

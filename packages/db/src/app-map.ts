@@ -129,6 +129,14 @@ export async function getAppMap(
           longitude: d.location.x,
           latitude: d.location.y,
           transects: transectsOfDrain.get(d.id) ?? [],
+          // Filled in Task 7
+          checkStatus: {
+            status: "due" as const,
+            lastCheckedAt: null,
+            lastAttempt: null,
+            failedThreeTimes: false,
+          },
+          ownChecks: [],
         })),
       transects: transectRows
         .filter((t) => t.organizationId === organization.id)
@@ -140,6 +148,9 @@ export async function getAppMap(
           workingGroup: { id: t.workingGroupId, name: t.workingGroupName },
           drainCount: drainCounts.get(t.id) ?? 0,
           lengthM: t.lengthM,
+          // Filled in Task 7
+          checkStatus: { status: "due" as const, decidingAttemptAt: null },
+          runningRounds: [],
           line: {
             type: "LineString" as const,
             // The contract's line type is [number, number][], the column's is GeoJSON's Position[].
