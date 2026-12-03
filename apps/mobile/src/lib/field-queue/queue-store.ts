@@ -29,7 +29,7 @@ export async function openFieldQueueStore(): Promise<FieldQueueStore> {
       db.getAllFromIndex(
         "items",
         "byAccount",
-        IDBKeyRange.bound([accountId, ""], [accountId, "￿"]),
+        IDBKeyRange.bound([accountId, ""], [accountId, "\uffff"]),
       ),
     async delete(id) {
       await db.delete("items", id);
