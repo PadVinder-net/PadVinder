@@ -3,6 +3,7 @@ import {
   apiErrorCode,
   useDownloadDrains,
   useDrain,
+  useDrainChecks,
   useDrainMap,
   useDrains,
   useMe,
@@ -13,6 +14,7 @@ import type { DrainListFilter, MeResponse } from "@padvinder/contracts";
 import {
   apiErrorMessage,
   Button,
+  DrainChecksPanel,
   DrainTable,
   drainCountText,
   FilterBadges,
@@ -58,6 +60,8 @@ const filterItems: { value: DrainListFilter; label: string }[] = [
   { value: "all", label: "Alles" },
   { value: "notInTransect", label: "Niet in een traject" },
   { value: "farFromStreet", label: "Ver van een straat" },
+  { value: "due", label: "Aan de beurt" },
+  { value: "failedThreeTimes", label: "3x niet gelukt" },
 ];
 
 /**
@@ -170,8 +174,9 @@ function Drains({
   const search = params.get("search") ?? "";
   const filterParam = params.get("filter");
   const filter: DrainListFilter =
-    filterParam === "farFromStreet" || filterParam === "notInTransect" ? filterParam : "all";
+    filterItems.find((item) => item.value === filterParam)?.value ?? "all";
   const list = useDrains(organizationId, { search, filter });
+  const checks = useDrainChecks(drainId);
   const map = useDrainMap(organizationId, { search, filter });
   const transectMap = useTransectMap(organizationId, { status: "active" });
   const download = useDownloadDrains({
@@ -215,7 +220,7 @@ function Drains({
   const [hovered, setHovered] = useState<MapTarget | null>(null);
   const select = (id: string) =>
     void navigate({ pathname: `/drains/${id}`, search: location.search });
-  const closePopup = () => void navigate({ pathname: "/drains", search: location.search });
+  const closeDrain = () => void navigate({ pathname: "/drains", search: location.search });
 
   const mapDrains: MapDrain[] = (map.data?.drains ?? []).map((point) => ({
     id: point.id,
@@ -324,6 +329,15 @@ function Drains({
           <MapSplitLayout
             table={
               <div className="flex flex-col items-start gap-4">
+                {drain && drain.id === drainId ? (
+                  <DrainChecksPanel
+                    municipalId={drain.municipalId}
+                    checks={checks.data?.checks}
+                    error={checks.error}
+                    onRetry={() => void checks.refetch()}
+                    onClose={closeDrain}
+                  />
+                ) : null}
                 {list.error ? (
                   <LoadError onRetry={list.refetch} />
                 ) : list.isPending ? (
@@ -381,7 +395,7 @@ function Drains({
                         position: drain.location,
                         checkStatus: drain.checkStatus,
                       }}
-                      onClose={closePopup}
+                      onClose={closeDrain}
                     />
                   ) : null}
                 </MapView>

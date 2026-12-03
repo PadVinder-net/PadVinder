@@ -212,7 +212,11 @@ export {
   transectSubtitle,
   transectSubtitleParts,
 } from "./lib/transects";
-export { TransectTable, type TransectTableProps } from "./components/transects/transect-table";
+export {
+  RouteStatusSummary,
+  TransectTable,
+  type TransectTableProps,
+} from "./components/transects/transect-table";
 export {
   TransectDrainList,
   type TransectDrainListProps,

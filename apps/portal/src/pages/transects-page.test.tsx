@@ -134,6 +134,8 @@ test("a coordinator sees the list with Nieuw traject; an inactive transect is gr
     "href",
     `/transects/new?organization=${organizationId}`,
   );
+  expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /Rondje Noord.*Aan de beurt/ })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /Stationsroute/ })).toHaveClass("text-muted-foreground");
   expect(screen.getByRole("row", { name: /Rondje Noord/ })).not.toHaveClass(
     "text-muted-foreground",

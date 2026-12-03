@@ -23,8 +23,17 @@ function YesNo({ yes }: { yes: boolean }) {
   );
 }
 
-/** A drain route's status: the chip, then who walks it now, or the age of the check that decides it. */
-function RouteStatusCell({ transect, now }: { transect: TransectSummary; now: Date }) {
+/**
+ * A drain route's status: the chip, then who walks it now, or the age of the check that decides it.
+ * In the table's Status column and under the title of the transect's page.
+ */
+export function RouteStatusSummary({
+  transect,
+  now = new Date(),
+}: {
+  transect: Pick<TransectSummary, "checkStatus" | "runningRounds">;
+  now?: Date;
+}) {
   const { status, decidingAttemptAt } = transect.checkStatus;
   return (
     <div className="flex flex-col items-start gap-1">
@@ -93,7 +102,7 @@ export function TransectTable({
               </TableCell>
               <TableCell>
                 {transect.kind === "drain" ? (
-                  <RouteStatusCell transect={transect} now={now} />
+                  <RouteStatusSummary transect={transect} now={now} />
                 ) : null}
               </TableCell>
             </TableRow>

@@ -2,6 +2,7 @@ import { createQueryClient } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import type {
   Drain,
+  DrainCheckListResponse,
   DrainListResponse,
   DrainMapResponse,
   MeResponse,
@@ -101,6 +102,33 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
             },
           },
         ],
+      };
+      return Response.json(body);
+    },
+  );
+  answerRequests(
+    (url) => /^\/api\/drains\/[^/]+\/checks$/.test(url.pathname),
+    (url) => {
+      urls.push(url);
+      const body: DrainCheckListResponse = {
+        season: 2027,
+        checks:
+          url.pathname === "/api/drains/d1/checks"
+            ? [
+                {
+                  id: "0192f3c0-0000-7000-8000-0000000000c1",
+                  observedAt: "2026-12-02T20:15:00+01:00",
+                  person: { kind: "named", name: "Sanne de Vries" },
+                  outcome: "empty",
+                  failureReason: null,
+                  failureText: null,
+                  note: null,
+                  changed: false,
+                  inRound: true,
+                  animals: [],
+                },
+              ]
+            : [],
       };
       return Response.json(body);
     },
@@ -472,4 +500,42 @@ test("a click on a transect line opens it", async () => {
   const { router } = renderPortal("/drains");
   await user.click(await screen.findByRole("button", { name: "Traject t1" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t1"));
+});
+
+test.each([
+  ["due", "Aan de beurt"],
+  ["failedThreeTimes", "3x niet gelukt"],
+] as const)("the address's ?filter=%s chooses %s and goes to the server", async (filter, label) => {
+  const urls = fakeApi(coordinatorMeFixture);
+  renderPortal(`/drains?filter=${filter}`);
+  expect(await screen.findByRole("radio", { name: label })).toBeChecked();
+  await waitFor(() =>
+    expect(
+      urls.some(
+        (url) => url.pathname.endsWith("/drains") && url.searchParams.get("filter") === filter,
+      ),
+    ).toBe(true),
+  );
+});
+
+test("a selected drain shows its checks beside the table, and Sluit closes it", async () => {
+  fakeApi(coordinatorMeFixture);
+  const user = userEvent.setup();
+  const { router } = renderPortal("/drains/d1?search=VBS");
+  const panel = await screen.findByRole("region", { name: "Controles dit seizoen" });
+  expect(within(panel).getByText("VBS-001")).toBeVisible();
+  expect(await within(panel).findByRole("row", { name: /Sanne de Vries.*Leeg/ })).toBeVisible();
+
+  await user.click(within(panel).getByRole("button", { name: "Sluit" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/drains"));
+  expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
+  expect(screen.queryByRole("region", { name: "Controles dit seizoen" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("drain-popup-stub")).not.toBeInTheDocument();
+});
+
+test("a drain without checks this season says so", async () => {
+  fakeApi(coordinatorMeFixture);
+  renderPortal("/drains/d2");
+  const panel = await screen.findByRole("region", { name: "Controles dit seizoen" });
+  expect(await within(panel).findByText("Nog geen controles dit seizoen.")).toBeVisible();
 });

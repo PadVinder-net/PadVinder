@@ -177,3 +177,40 @@ test.each([404, 403])("a transect answered with %i is the not-found page", async
     await screen.findByRole("heading", { level: 1, name: "Deze pagina bestaat niet" }),
   ).toBeVisible();
 });
+
+test("a route being walked shows its chip and who walks it, under the title", async () => {
+  api(
+    transectFixture({
+      checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+      runningRounds: [
+        {
+          id: "0192f3c0-0000-7000-8000-0000000000b1",
+          isOwn: false,
+          person: { kind: "named", name: "Sanne de Vries" },
+          startedAt: "2026-12-02T20:15:00+01:00",
+        },
+      ],
+    }),
+  );
+  renderPortal("/transects/t1");
+  await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
+  expect(screen.getByText("Wordt nu gelopen")).toBeVisible();
+  expect(screen.getByText(/^Wordt nu gelopen door Sanne de Vries, sinds /)).toBeVisible();
+});
+
+test("a route not being walked shows its chip and the age of its deciding check", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-03T12:00:00+01:00") });
+  try {
+    api(
+      transectFixture({
+        checkStatus: { status: "canRecheck", decidingAttemptAt: "2026-11-30T20:00:00+01:00" },
+      }),
+    );
+    renderPortal("/transects/t1");
+    await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
+    expect(screen.getByText("Kan weer")).toBeVisible();
+    expect(screen.getByText("Laatste controle 3 dagen geleden")).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});

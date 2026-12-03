@@ -11,6 +11,7 @@ import type { MeResponse, Transect } from "@padvinder/contracts";
 import {
   Button,
   MapSplitLayout,
+  RouteStatusSummary,
   TransectDrainList,
   transectLegendLabel,
   transectSubtitle,
@@ -197,6 +198,9 @@ function TransectView({ transect }: { transect: Transect }) {
               active: transect.active,
             })}
           </p>
+          <div className="mt-2 text-lg">
+            <RouteStatusSummary transect={transect} />
+          </div>
         </div>
         {transect.mayEdit ? (
           <Button asChild size="lg" variant="outline">
