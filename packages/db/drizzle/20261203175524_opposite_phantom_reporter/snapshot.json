@@ -1,0 +1,1742 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "56b36dea-14c8-40b2-8ea2-766a5696a1a8",
+  "prevIds": [
+    "b4085319-8ee8-4abf-9e56-765473e5c926"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_check_animals"
+      ],
+      "writes": [
+        "s|tbl|public.drain_check_animals",
+        "n|tbl|public.drain_check_animals",
+        "e|tbl|public.drain_check_animals",
+        "n|rel|public.drain_check_animals",
+        "n|type|public.drain_check_animals",
+        "n|rel|public.drain_check_animals_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_checks"
+      ],
+      "writes": [
+        "s|tbl|public.drain_checks",
+        "n|tbl|public.drain_checks",
+        "e|tbl|public.drain_checks",
+        "n|rel|public.drain_checks",
+        "n|type|public.drain_checks",
+        "n|rel|public.drain_checks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "rounds"
+      ],
+      "writes": [
+        "s|tbl|public.rounds",
+        "n|tbl|public.rounds",
+        "e|tbl|public.rounds",
+        "n|rel|public.rounds",
+        "n|type|public.rounds",
+        "n|rel|public.rounds_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "safety_clearances"
+      ],
+      "writes": [
+        "s|tbl|public.safety_clearances",
+        "n|tbl|public.safety_clearances",
+        "e|tbl|public.safety_clearances",
+        "n|rel|public.safety_clearances",
+        "n|type|public.safety_clearances",
+        "n|rel|public.safety_clearances_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "drain_check_animals",
+        "drain_check_animals_check_idx"
+      ],
+      "writes": [
+        "s|idx|public.drain_check_animals_check_idx",
+        "n|idx|public.drain_check_animals_check_idx",
+        "e|idx|public.drain_check_animals_check_idx",
+        "n|rel|public.drain_check_animals_check_idx"
+      ],
+      "reads": [
+        "n|tbl|public.drain_check_animals",
+        "n|sch|public",
+        "n|col|public.drain_check_animals.drain_check_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "drain_checks",
+        "drain_checks_drain_idx"
+      ],
+      "writes": [
+        "s|idx|public.drain_checks_drain_idx",
+        "n|idx|public.drain_checks_drain_idx",
+        "e|idx|public.drain_checks_drain_idx",
+        "n|rel|public.drain_checks_drain_idx"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|col|public.drain_checks.drain_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "drain_checks",
+        "drain_checks_round_idx"
+      ],
+      "writes": [
+        "s|idx|public.drain_checks_round_idx",
+        "n|idx|public.drain_checks_round_idx",
+        "e|idx|public.drain_checks_round_idx",
+        "n|rel|public.drain_checks_round_idx"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|col|public.drain_checks.round_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "drain_checks",
+        "drain_checks_organization_observed_idx"
+      ],
+      "writes": [
+        "s|idx|public.drain_checks_organization_observed_idx",
+        "n|idx|public.drain_checks_organization_observed_idx",
+        "e|idx|public.drain_checks_organization_observed_idx",
+        "n|rel|public.drain_checks_organization_observed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|col|public.drain_checks.organization_id",
+        "n|col|public.drain_checks.observed_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rounds",
+        "rounds_one_running_key"
+      ],
+      "writes": [
+        "s|idx|public.rounds_one_running_key",
+        "n|idx|public.rounds_one_running_key",
+        "e|idx|public.rounds_one_running_key",
+        "n|rel|public.rounds_one_running_key"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|col|public.rounds.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rounds",
+        "rounds_transect_running_idx"
+      ],
+      "writes": [
+        "s|idx|public.rounds_transect_running_idx",
+        "n|idx|public.rounds_transect_running_idx",
+        "e|idx|public.rounds_transect_running_idx",
+        "n|rel|public.rounds_transect_running_idx"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|col|public.rounds.transect_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rounds",
+        "rounds_last_activity_running_idx"
+      ],
+      "writes": [
+        "s|idx|public.rounds_last_activity_running_idx",
+        "n|idx|public.rounds_last_activity_running_idx",
+        "e|idx|public.rounds_last_activity_running_idx",
+        "n|rel|public.rounds_last_activity_running_idx"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|col|public.rounds.last_activity_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "safety_clearances",
+        "safety_clearances_user_season_idx"
+      ],
+      "writes": [
+        "s|idx|public.safety_clearances_user_season_idx",
+        "n|idx|public.safety_clearances_user_season_idx",
+        "e|idx|public.safety_clearances_user_season_idx",
+        "n|rel|public.safety_clearances_user_season_idx"
+      ],
+      "reads": [
+        "n|tbl|public.safety_clearances",
+        "n|sch|public",
+        "n|col|public.safety_clearances.user_id",
+        "n|col|public.safety_clearances.season"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_check_animals"
+      ],
+      "writes": [
+        "s|fk|public.drain_check_animals.drain_check_animals_drain_check_id_drain_checks_id_fkey",
+        "n|fk|public.drain_check_animals.drain_check_animals_drain_check_id_drain_checks_id_fkey",
+        "e|fk|public.drain_check_animals.drain_check_animals_drain_check_id_drain_checks_id_fkey",
+        "n|con|public.drain_check_animals.drain_check_animals_drain_check_id_drain_checks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_check_animals",
+        "n|sch|public",
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|col|public.drain_check_animals.drain_check_id",
+        "n|col|public.drain_checks.id",
+        "e|uniqueness|public.drain_checks.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_check_animals"
+      ],
+      "writes": [
+        "s|fk|public.drain_check_animals.drain_check_animals_species_id_species_id_fkey",
+        "n|fk|public.drain_check_animals.drain_check_animals_species_id_species_id_fkey",
+        "e|fk|public.drain_check_animals.drain_check_animals_species_id_species_id_fkey",
+        "n|con|public.drain_check_animals.drain_check_animals_species_id_species_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_check_animals",
+        "n|sch|public",
+        "n|tbl|public.species",
+        "n|sch|public",
+        "n|col|public.drain_check_animals.species_id",
+        "n|col|public.species.id",
+        "e|uniqueness|public.species.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_checks"
+      ],
+      "writes": [
+        "s|fk|public.drain_checks.drain_checks_organization_id_organizations_id_fkey",
+        "n|fk|public.drain_checks.drain_checks_organization_id_organizations_id_fkey",
+        "e|fk|public.drain_checks.drain_checks_organization_id_organizations_id_fkey",
+        "n|con|public.drain_checks.drain_checks_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.drain_checks.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_checks"
+      ],
+      "writes": [
+        "s|fk|public.drain_checks.drain_checks_drain_id_drains_id_fkey",
+        "n|fk|public.drain_checks.drain_checks_drain_id_drains_id_fkey",
+        "e|fk|public.drain_checks.drain_checks_drain_id_drains_id_fkey",
+        "n|con|public.drain_checks.drain_checks_drain_id_drains_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|tbl|public.drains",
+        "n|sch|public",
+        "n|col|public.drain_checks.drain_id",
+        "n|col|public.drains.id",
+        "e|uniqueness|public.drains.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_checks"
+      ],
+      "writes": [
+        "s|fk|public.drain_checks.drain_checks_round_id_rounds_id_fkey",
+        "n|fk|public.drain_checks.drain_checks_round_id_rounds_id_fkey",
+        "e|fk|public.drain_checks.drain_checks_round_id_rounds_id_fkey",
+        "n|con|public.drain_checks.drain_checks_round_id_rounds_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|col|public.drain_checks.round_id",
+        "n|col|public.rounds.id",
+        "e|uniqueness|public.rounds.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_checks"
+      ],
+      "writes": [
+        "s|fk|public.drain_checks.drain_checks_user_id_users_id_fkey",
+        "n|fk|public.drain_checks.drain_checks_user_id_users_id_fkey",
+        "e|fk|public.drain_checks.drain_checks_user_id_users_id_fkey",
+        "n|con|public.drain_checks.drain_checks_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.drain_checks.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "drain_checks"
+      ],
+      "writes": [
+        "s|fk|public.drain_checks.drain_checks_deleted_by_users_id_fkey",
+        "n|fk|public.drain_checks.drain_checks_deleted_by_users_id_fkey",
+        "e|fk|public.drain_checks.drain_checks_deleted_by_users_id_fkey",
+        "n|con|public.drain_checks.drain_checks_deleted_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.drain_checks",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.drain_checks.deleted_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "rounds"
+      ],
+      "writes": [
+        "s|fk|public.rounds.rounds_organization_id_organizations_id_fkey",
+        "n|fk|public.rounds.rounds_organization_id_organizations_id_fkey",
+        "e|fk|public.rounds.rounds_organization_id_organizations_id_fkey",
+        "n|con|public.rounds.rounds_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.rounds.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "rounds"
+      ],
+      "writes": [
+        "s|fk|public.rounds.rounds_transect_id_transects_id_fkey",
+        "n|fk|public.rounds.rounds_transect_id_transects_id_fkey",
+        "e|fk|public.rounds.rounds_transect_id_transects_id_fkey",
+        "n|con|public.rounds.rounds_transect_id_transects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|tbl|public.transects",
+        "n|sch|public",
+        "n|col|public.rounds.transect_id",
+        "n|col|public.transects.id",
+        "e|uniqueness|public.transects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "rounds"
+      ],
+      "writes": [
+        "s|fk|public.rounds.rounds_user_id_users_id_fkey",
+        "n|fk|public.rounds.rounds_user_id_users_id_fkey",
+        "e|fk|public.rounds.rounds_user_id_users_id_fkey",
+        "n|con|public.rounds.rounds_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.rounds.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "safety_clearances"
+      ],
+      "writes": [
+        "s|fk|public.safety_clearances.safety_clearances_user_id_users_id_fkey",
+        "n|fk|public.safety_clearances.safety_clearances_user_id_users_id_fkey",
+        "e|fk|public.safety_clearances.safety_clearances_user_id_users_id_fkey",
+        "n|con|public.safety_clearances.safety_clearances_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.safety_clearances",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.safety_clearances.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "drain_check_animals",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "drain_checks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "rounds",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "safety_clearances",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "species_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "other_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "condition",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "round_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "observed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "failure_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "failure_text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "location",
+        "type": "geometry(point,4326)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "location_accuracy_m",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "deleted_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "deleted_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "transect_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "ended_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "ended_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "last_activity_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "season",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "test_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "passed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_check_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "drain_check_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_drain_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "drain_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "\"observed_at\" desc",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "\"id\" desc",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"deleted_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_round_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "round_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_organization_observed_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "observed_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_one_running_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"ended_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_transect_running_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "transect_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"ended_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_last_activity_running_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "last_activity_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"ended_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "safety_clearances_user_season_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "season",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_drain_check_id_drain_checks_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "drain_check_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "drain_checks",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_species_id_species_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "species_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "species",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_drain_id_drains_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "drain_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "drains",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_round_id_rounds_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "round_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "rounds",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_deleted_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "deleted_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_transect_id_transects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "transect_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "transects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "safety_clearances_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "safety_clearances",
+        "name": "safety_clearances_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_kind_check",
+        "value": "\"kind\" in ('species', 'unknown', 'other')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_condition_check",
+        "value": "\"condition\" in ('alive', 'dead')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_count_check",
+        "value": "\"count\" >= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_species_check",
+        "value": "(\"kind\" = 'species') = (\"species_id\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_check_animals",
+        "name": "drain_check_animals_other_name_check",
+        "value": "(\"kind\" = 'other') = (\"other_name\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_outcome_check",
+        "value": "\"outcome\" in ('animals', 'empty', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_failure_reason_check",
+        "value": "(\"outcome\" = 'failed') = (\"failure_reason\" is not null) and (\"failure_reason\" is null or \"failure_reason\" in ('car_on_drain', 'grate_stuck', 'traffic', 'water_or_leaves', 'other'))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_failure_text_check",
+        "value": "(\"failure_reason\" = 'other') = (\"failure_text\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drain_checks",
+        "name": "drain_checks_deleted_pair_check",
+        "value": "(\"deleted_at\" is null) = (\"deleted_by\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_ended_by_check",
+        "value": "\"ended_by\" in ('person', 'system')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_ended_pair_check",
+        "value": "(\"ended_at\" is null) = (\"ended_by\" is null)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

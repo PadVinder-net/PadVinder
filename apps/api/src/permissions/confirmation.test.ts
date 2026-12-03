@@ -18,6 +18,7 @@ const base: Actor = {
   isPlatformAdmin: false,
   memberships: [],
   adminOfOrganizationIds: [],
+  safetyClearanceSeasons: [],
 };
 const agoMs = (ms: number | null) => (ms === null ? null : new Date(now.getTime() - ms));
 

@@ -27,6 +27,7 @@ function actor(parts: Partial<Omit<Actor, "userId" | "user">>): Actor {
     isPlatformAdmin: false,
     memberships: [],
     adminOfOrganizationIds: [],
+    safetyClearanceSeasons: [],
     ...parts,
   };
 }
