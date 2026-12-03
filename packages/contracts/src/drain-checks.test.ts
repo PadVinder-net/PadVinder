@@ -1,10 +1,13 @@
 import { describe, expect, test } from "vitest";
+import { z } from "zod";
 import {
   createDrainCheckRequestSchema,
   drainCheckContentSchema,
+  drainCheckSchema,
   normalizeOtherAnimalName,
   otherAnimalNameSchema,
   updateDrainCheckRequestSchema,
+  type DrainCheck,
 } from "./drain-checks";
 
 const speciesId = "0192f1a0-0000-7000-8000-000000000001";
@@ -77,6 +80,29 @@ describe("other animal name", () => {
     expect(otherAnimalNameSchema.safeParse("a".repeat(50)).success).toBe(true);
     expect(otherAnimalNameSchema.safeParse("   ").success).toBe(false);
     expect(otherAnimalNameSchema.parse("  Grote  MUIS ")).toBe("grote muis");
+  });
+});
+
+describe("drainCheckSchema", () => {
+  // The API encodes every answer through its schema: a one-way transform there is a 500.
+  test("encodes a check with an animal that is not on the list", () => {
+    const check: DrainCheck = {
+      id: speciesId,
+      drainId: speciesId,
+      roundId: null,
+      observedAt: "2027-03-01T19:00:00.000Z",
+      receivedAt: "2027-03-01T19:00:01.000Z",
+      updatedAt: "2027-03-01T19:00:01.000Z",
+      changed: false,
+      outcome: "animals",
+      failureReason: null,
+      failureText: null,
+      note: null,
+      animals: [{ kind: "other", otherName: "grote muis", condition: "dead", count: 1 }],
+      location: null,
+      mayChangeUntil: "2027-03-02T19:00:01.000Z",
+    };
+    expect(z.encode(drainCheckSchema, check)).toEqual(check);
   });
 });
 

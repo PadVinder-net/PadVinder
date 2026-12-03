@@ -18,17 +18,17 @@ export function normalizeOtherAnimalName(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-/** The name of an animal that is not on the species list: normalized, 1 to 50 characters, no `@`. */
+/**
+ * The name of an animal that is not on the species list: normalized, 1 to 50 characters, no `@`.
+ * `overwrite`, not `transform`: the schema is also in answers, and the API encodes answers, which
+ * a one-way transform refuses.
+ */
 export const otherAnimalNameSchema = z
   .string()
-  .transform(normalizeOtherAnimalName)
-  .pipe(
-    z
-      .string()
-      .min(1)
-      .max(50)
-      .refine((name) => !name.includes("@"), { message: "No @ in a name" }),
-  );
+  .overwrite(normalizeOtherAnimalName)
+  .min(1)
+  .max(50)
+  .refine((name) => !name.includes("@"), { message: "No @ in a name" });
 
 const conditionSchema = z.enum(["alive", "dead"]);
 const countSchema = z.number().int().min(1).max(999);

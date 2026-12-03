@@ -3757,6 +3757,156 @@ export type GetRunningRoundResponses = {
 
 export type GetRunningRoundResponse = GetRunningRoundResponses[keyof GetRunningRoundResponses];
 
+export type RecordDrainCheckData = {
+    body: CreateDrainCheckRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/drain-checks';
+};
+
+export type RecordDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type RecordDrainCheckError = RecordDrainCheckErrors[keyof RecordDrainCheckErrors];
+
+export type RecordDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheck;
+    /**
+     * Default Response
+     */
+    201: DrainCheck;
+};
+
+export type RecordDrainCheckResponse = RecordDrainCheckResponses[keyof RecordDrainCheckResponses];
+
+export type RemoveDrainCheckData = {
+    body?: never;
+    path: {
+        checkId: string;
+    };
+    query?: never;
+    url: '/api/drain-checks/{checkId}';
+};
+
+export type RemoveDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type RemoveDrainCheckError = RemoveDrainCheckErrors[keyof RemoveDrainCheckErrors];
+
+export type RemoveDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    204: null;
+};
+
+export type RemoveDrainCheckResponse = RemoveDrainCheckResponses[keyof RemoveDrainCheckResponses];
+
+export type GetDrainCheckData = {
+    body?: never;
+    path: {
+        checkId: string;
+    };
+    query?: never;
+    url: '/api/drain-checks/{checkId}';
+};
+
+export type GetDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type GetDrainCheckError = GetDrainCheckErrors[keyof GetDrainCheckErrors];
+
+export type GetDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheck;
+};
+
+export type GetDrainCheckResponse = GetDrainCheckResponses[keyof GetDrainCheckResponses];
+
+export type ChangeDrainCheckData = {
+    body: UpdateDrainCheckRequestInput;
+    path: {
+        checkId: string;
+    };
+    query?: never;
+    url: '/api/drain-checks/{checkId}';
+};
+
+export type ChangeDrainCheckErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+    /**
+     * Default Response
+     */
+    409: ApiError;
+};
+
+export type ChangeDrainCheckError = ChangeDrainCheckErrors[keyof ChangeDrainCheckErrors];
+
+export type ChangeDrainCheckResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheck;
+};
+
+export type ChangeDrainCheckResponse = ChangeDrainCheckResponses[keyof ChangeDrainCheckResponses];
+
 export type TriggerTestErrorData = {
     body?: never;
     path?: never;

@@ -95,8 +95,11 @@ export async function getRoundTarget(
   return row ? { ...row, kind: row.kind as TransectKind } : null;
 }
 
-/** Holds a lock on the rounds of one user until the transaction ends. */
-async function lockRoundsOfUser(tx: DbTransaction, userId: string): Promise<void> {
+/**
+ * Holds a lock on the field writes of one user until the transaction ends: their rounds and their
+ * drain checks (`recordDrainCheck`), so a start and a check of the same person never interleave.
+ */
+export async function lockRoundsOfUser(tx: DbTransaction, userId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_CLASS}, hashtext(${userId}))`);
 }
 
