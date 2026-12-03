@@ -12,6 +12,7 @@ import {
 import type { AuditActor } from "./audit-log";
 import type { Db } from "./client";
 import { createMembershipRequest } from "./membership-requests";
+import { seedDrainChecks } from "./seed-drain-checks";
 import { seedDrains } from "./seed-drains";
 import { seedTransects } from "./seed-transects";
 import { organizations, users, workingGroupMemberships } from "./schema";
@@ -199,4 +200,6 @@ export async function seed(db: Db): Promise<void> {
     requestedAt: now,
     now,
   });
+  // After seedTransects and the volunteer joining Noord: rounds and checks need the routes and people.
+  await seedDrainChecks(db, { organizationId: voorbeeldstad, now });
 }

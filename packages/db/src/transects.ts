@@ -12,7 +12,8 @@ import {
   type TransectSummary,
 } from "@padvinder/contracts";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
-import { isUniqueViolation, normalizeName } from "./admin";
+import { normalizeName } from "./admin";
+import { isUniqueViolation } from "./unique-violation";
 import { recordAudit, type AuditActor, type AuditDetails } from "./audit-log";
 import type { Db, DbTransaction } from "./client";
 import { lockOrganizationDrains } from "./drains-lock";

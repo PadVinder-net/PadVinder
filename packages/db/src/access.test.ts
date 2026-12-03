@@ -1,14 +1,20 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { getAccess } from "./access";
 import {
   organizationAdmins,
   organizations,
+  safetyClearances,
   users,
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
+
+vi.mock("@padvinder/contracts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@padvinder/contracts")>();
+  return { ...original, SAFETY_TEST: { ...original.SAFETY_TEST, minimumVersion: 2 } };
+});
 
 let t: TestDatabase | undefined;
 beforeAll(async () => {
@@ -48,6 +54,7 @@ test("a user without rows has no access", async () => {
     isPlatformAdmin: false,
     memberships: [],
     adminOfOrganizationIds: [],
+    safetyClearanceSeasons: [],
   });
 });
 
@@ -103,6 +110,7 @@ test("organization admin rows and the platform flag are reported", async () => {
     isPlatformAdmin: true,
     memberships: [],
     adminOfOrganizationIds: [org],
+    safetyClearanceSeasons: [],
   });
 });
 
@@ -137,4 +145,21 @@ test("a working group name is unique within an organization only", async () => {
   await insertGroup(a, "Dezelfde naam");
   await insertGroup(b, "Dezelfde naam");
   await expect(insertGroup(a, "Dezelfde naam")).rejects.toThrow();
+});
+
+test("safetyClearanceSeasons is empty without a clearance", async () => {
+  const userId = await insertUser("noclear@example.test");
+  expect((await getAccess(t!.db, userId))?.safetyClearanceSeasons).toEqual([]);
+});
+
+test("safetyClearanceSeasons lists each season once and ignores old test versions", async () => {
+  const userId = await insertUser("clear@example.test");
+  const passedAt = new Date("2027-02-01T10:00:00Z");
+  await t!.db.insert(safetyClearances).values([
+    { id: "019e0000-0000-7000-8000-000000000001", userId, season: 2028, testVersion: 2, passedAt },
+    { id: "019e0000-0000-7000-8000-000000000002", userId, season: 2027, testVersion: 3, passedAt },
+    { id: "019e0000-0000-7000-8000-000000000003", userId, season: 2027, testVersion: 2, passedAt },
+    { id: "019e0000-0000-7000-8000-000000000004", userId, season: 2026, testVersion: 1, passedAt },
+  ]);
+  expect((await getAccess(t!.db, userId))?.safetyClearanceSeasons).toEqual([2027, 2028]);
 });

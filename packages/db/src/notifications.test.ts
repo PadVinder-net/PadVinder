@@ -5,7 +5,9 @@ import {
   defineChannel,
   notify,
   notifyAccessChanged,
+  notifyDrainChecksChanged,
   notifyMembershipRequestsChanged,
+  notifyRoundsChanged,
   liveEventsChannel,
   type NotificationChannel,
 } from "./notifications";
@@ -70,6 +72,28 @@ test("notifyMembershipRequestsChanged sends the group and its organization only"
   expect(JSON.parse(await nextPayload())).toEqual({
     type: "membership-requests-changed",
     ...group,
+  });
+});
+
+test("notifyRoundsChanged sends the organization and the transect only", async () => {
+  const organizationId = "0192f1a0-0000-7000-8000-000000000004";
+  const transectId = "0192f1a0-0000-7000-8000-000000000005";
+  await t!.db.transaction((tx) => notifyRoundsChanged(tx, organizationId, transectId));
+  expect(JSON.parse(await nextPayload())).toEqual({
+    type: "rounds-changed",
+    organizationId,
+    transectId,
+  });
+});
+
+test("notifyDrainChecksChanged sends the organization and the drain only", async () => {
+  const organizationId = "0192f1a0-0000-7000-8000-000000000006";
+  const drainId = "0192f1a0-0000-7000-8000-000000000007";
+  await t!.db.transaction((tx) => notifyDrainChecksChanged(tx, organizationId, drainId));
+  expect(JSON.parse(await nextPayload())).toEqual({
+    type: "drain-checks-changed",
+    organizationId,
+    drainId,
   });
 });
 

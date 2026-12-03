@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { Actor } from "./actor";
+import { fieldAccess } from "./fields";
 import {
   authorize,
   decide,
+  fieldRelationTo,
   memberRelationTo,
   organizationRelationTo,
   type Permission,
@@ -27,6 +29,7 @@ function actor(parts: Partial<Omit<Actor, "userId" | "user">>): Actor {
     isPlatformAdmin: false,
     memberships: [],
     adminOfOrganizationIds: [],
+    safetyClearanceSeasons: [],
     ...parts,
   };
 }
@@ -286,6 +289,13 @@ const newActions = [
   "transect.view",
   "transect.create",
   "transect.update",
+  "round.start",
+  "round.stop",
+  "round.view",
+  "drainCheck.record",
+  "drainCheck.change",
+  "drainCheck.list",
+  "safetyTest.pass",
 ] as const;
 
 // One permission per existing action; a new action outside `newActions` is a type error here.
@@ -717,5 +727,159 @@ describe("transect permissions", () => {
     expect(requiredConfirmation({ action: "transect.view", target: org })).toBe("none");
     expect(requiredConfirmation({ action: "transect.create", target: groupA })).toBe("confirmed");
     expect(requiredConfirmation({ action: "transect.update", target: groupA })).toBe("confirmed");
+  });
+});
+
+describe("round and drain check permissions", () => {
+  const org = { organizationId: "o-a" };
+  // NOW (26 November 2026) is in the season 2027.
+  const cleared = (a: Actor): Actor => ({ ...a, safetyClearanceSeasons: [2027] });
+  const start = (t: typeof target, at: Date): Permission => ({
+    action: "round.start",
+    target: t,
+    at,
+  });
+  const record = (t: typeof org, at: Date): Permission => ({
+    action: "drainCheck.record",
+    target: t,
+    at,
+  });
+  const platformAdminAndOrganizationAdmin = actor({
+    isPlatformAdmin: true,
+    adminOfOrganizationIds: ["o-a"],
+  });
+
+  test("fieldRelationTo: a platform admin's flag counts for nothing", () => {
+    expect(fieldRelationTo(actors.platformAdmin, org)).toBe("outsider");
+    expect(fieldRelationTo(platformAdminAndOrganizationAdmin, org)).toBe("organizationAdmin");
+    expect(fieldRelationTo(actors.organizationAdmin, org)).toBe("organizationAdmin");
+    expect(fieldRelationTo(actors.coordinator, org)).toBe("coordinator");
+    expect(fieldRelationTo(actors.volunteerOtherGroup, org)).toBe("volunteer");
+    expect(fieldRelationTo(actors.adminOtherOrganization, org)).toBe("outsider");
+  });
+
+  test("round.start: members of the route's group and admins; others of the organization 403; outsiders and platform admins 404", () => {
+    const expected = {
+      platformAdmin: "hidden",
+      organizationAdmin: "allowed",
+      coordinator: "allowed",
+      volunteer: "allowed",
+      volunteerOtherGroup: "forbidden",
+      coordinatorOtherOrganization: "hidden",
+      adminOtherOrganization: "hidden",
+      applicant: "hidden",
+    } as const;
+    for (const [who, decision] of Object.entries(expected)) {
+      expect(decide(cleared(actors[who as Who]), start(target, NOW)), who).toBe(decision);
+    }
+    const coordinatorOfOtherGroup = cleared(
+      actor({ memberships: [m("g-a2", "o-a", "coordinator")] }),
+    );
+    expect(decide(coordinatorOfOtherGroup, start(target, NOW))).toBe("forbidden");
+    expect(decide(cleared(platformAdminAndOrganizationAdmin), start(target, NOW))).toBe("allowed");
+  });
+
+  test("drainCheck.record: every member and admin of the organization; outsiders and platform admins 404", () => {
+    const expected = {
+      platformAdmin: "hidden",
+      organizationAdmin: "allowed",
+      coordinator: "allowed",
+      volunteer: "allowed",
+      volunteerOtherGroup: "allowed",
+      coordinatorOtherOrganization: "hidden",
+      adminOtherOrganization: "hidden",
+      applicant: "hidden",
+    } as const;
+    for (const [who, decision] of Object.entries(expected)) {
+      expect(decide(cleared(actors[who as Who]), record(org, NOW)), who).toBe(decision);
+    }
+  });
+
+  test("round.start and drainCheck.record need this season's clearance, after the roles", () => {
+    expect(decide(actors.volunteer, start(target, NOW))).toBe("safetyTest");
+    expect(decide(actors.volunteer, record(org, NOW))).toBe("safetyTest");
+    expect(decide(actors.organizationAdmin, start(target, NOW))).toBe("safetyTest");
+    // Last season's clearance is not enough.
+    const lastSeason = { ...actors.volunteer, safetyClearanceSeasons: [2026] };
+    expect(decide(lastSeason, start(target, NOW))).toBe("safetyTest");
+    // The roles come first: an outsider stays 404, another member of the organization 403.
+    expect(decide(actors.coordinatorOtherOrganization, start(target, NOW))).toBe("hidden");
+    expect(decide(actors.platformAdmin, record(org, NOW))).toBe("hidden");
+    expect(decide(actors.volunteerOtherGroup, start(target, NOW))).toBe("forbidden");
+    expect(decide(cleared(actors.volunteer), start(target, NOW))).toBe("allowed");
+  });
+
+  test("the clearance counts for the season of the action, not of the arrival", () => {
+    const sent = {
+      ...actors.volunteer,
+      safetyClearanceSeasons: [2026],
+      now: new Date("2026-11-01T00:05:00+01:00"),
+    };
+    expect(decide(sent, record(org, new Date("2026-10-31T23:55:00+01:00")))).toBe("allowed");
+    expect(decide(sent, record(org, new Date("2026-11-01T00:01:00+01:00")))).toBe("safetyTest");
+    expect(decide(sent, start(target, new Date("2026-10-31T23:55:00+01:00")))).toBe("allowed");
+    expect(decide(sent, start(target, new Date("2026-11-01T00:01:00+01:00")))).toBe("safetyTest");
+  });
+
+  test("authorize throws 403 safety_test_required; the field rule neither includes nor reveals", () => {
+    expect(() => authorize(actors.volunteer, start(target, NOW))).toThrowError(
+      expect.objectContaining({ statusCode: 403, code: "safety_test_required" }),
+    );
+    expect(() => authorize(cleared(actors.volunteer), start(target, NOW))).not.toThrow();
+    expect(fieldAccess("safetyTest")).toEqual({ include: false, reveal: false });
+  });
+
+  test("drainCheck.change, round.stop and round.view are the owner's only", () => {
+    for (const action of ["drainCheck.change", "round.stop", "round.view"] as const) {
+      for (const who of Object.keys(actors) as Who[]) {
+        expect(decide(actors[who], { action, ownerId: "u-1" }), `${who} ${action}`).toBe("allowed");
+        expect(decide(actors[who], { action, ownerId: "u-2" }), `${who} ${action}`).toBe("hidden");
+      }
+      // Without a clearance too: stopping or correcting needs none.
+      expect(decide({ ...actors.volunteer, memberships: [] }, { action, ownerId: "u-1" })).toBe(
+        "allowed",
+      );
+    }
+  });
+
+  test("safetyTest.pass: everyone logged in", () => {
+    for (const who of Object.keys(actors) as Who[]) {
+      expect(decide(actors[who], { action: "safetyTest.pass" }), who).toBe("allowed");
+    }
+  });
+
+  test("drainCheck.list: coordinators, admins and platform admins; volunteers 403", () => {
+    const expected = {
+      platformAdmin: "allowed",
+      organizationAdmin: "allowed",
+      coordinator: "allowed",
+      volunteer: "forbidden",
+      volunteerOtherGroup: "forbidden",
+      coordinatorOtherOrganization: "hidden",
+      adminOtherOrganization: "hidden",
+      applicant: "hidden",
+    } as const;
+    for (const [who, decision] of Object.entries(expected)) {
+      expect(decide(actors[who as Who], { action: "drainCheck.list", target: org }), who).toBe(
+        decision,
+      );
+    }
+  });
+
+  test("every new permission needs no passkey", () => {
+    const permissions: Permission[] = [
+      start(target, NOW),
+      record(org, NOW),
+      { action: "round.stop", ownerId: "u-1" },
+      { action: "round.view", ownerId: "u-1" },
+      { action: "drainCheck.change", ownerId: "u-1" },
+      { action: "safetyTest.pass" },
+      { action: "drainCheck.list", target: org },
+    ];
+    for (const permission of permissions) {
+      expect(requiredConfirmation(permission), permission.action).toBe("none");
+      const unconfirmed = withConfirmation(cleared(actors.organizationAdmin), "none");
+      expect(decide(unconfirmed, permission), permission.action).toBe("allowed");
+    }
   });
 });

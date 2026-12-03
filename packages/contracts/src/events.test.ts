@@ -26,6 +26,8 @@ test("lists the event types of the union", () => {
     "access-changed",
     "drains-changed",
     "transects-changed",
+    "rounds-changed",
+    "drain-checks-changed",
   ]);
 });
 
@@ -63,4 +65,13 @@ test("the worker heartbeat is for platform admins", () => {
 test("every event type has a declared audience", () => {
   // The type demands it; this guards against an entry removed with a cast.
   expect(Object.keys(liveEventAudiences).sort()).toEqual([...LIVE_EVENT_TYPES].sort());
+});
+
+test("accepts rounds-changed and drain-checks-changed for the organization", () => {
+  const roundsChanged = { type: "rounds-changed", organizationId, transectId: userId };
+  const checksChanged = { type: "drain-checks-changed", organizationId, drainId: userId };
+  expect(liveEventSchema.parse(roundsChanged)).toEqual(roundsChanged);
+  expect(liveEventSchema.parse(checksChanged)).toEqual(checksChanged);
+  expect(liveEventAudiences["rounds-changed"]).toBe("organization");
+  expect(liveEventAudiences["drain-checks-changed"]).toBe("organization");
 });

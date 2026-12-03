@@ -981,7 +981,12 @@ describe("listRequestNotificationRecipients", () => {
 });
 
 describe("listReviewablePendingRequests", () => {
-  const none: Access = { isPlatformAdmin: false, memberships: [], adminOfOrganizationIds: [] };
+  const none: Access = {
+    isPlatformAdmin: false,
+    memberships: [],
+    adminOfOrganizationIds: [],
+    safetyClearanceSeasons: [],
+  };
   const coordinates = (workingGroupId: string, orgId = organizationId): Access["memberships"] => [
     { membershipId: uuidv7(), workingGroupId, organizationId: orgId, isCoordinator: true },
   ];

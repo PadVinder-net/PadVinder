@@ -202,3 +202,56 @@ test("expectStatuses tells 403 not_allowed from 403 passkey_required", async () 
   );
   expect(wrong2?.message).toContain("platformAdmin: expected passkey_required, got 403");
 });
+
+test("expectStatuses tells 403 safety_test_required from the other 403s", async () => {
+  const all = {
+    platformAdmin: 200,
+    platformAdminUnconfirmed: 200,
+    organizationAdmin: 200,
+    organizationAdminUnconfirmed: 200,
+    coordinator: 200,
+    volunteer: 200,
+    volunteerOtherGroup: 200,
+    coordinatorOtherOrganization: 200,
+    organizationAdminOtherOrganization: 200,
+    applicant: 200,
+    anonymous: 200,
+  } as const;
+  const volunteerAnswers = (code: string) => async (headers: Record<string, string>) =>
+    headers.cookie === cast.members.volunteer.headers.cookie
+      ? { statusCode: 403, body: JSON.stringify({ code }) }
+      : { statusCode: 200, body: "{}" };
+  const failure = (promise: Promise<void>) =>
+    promise.then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+
+  await expectStatuses(
+    cast,
+    { ...all, volunteer: "safety_test_required" },
+    volunteerAnswers("safety_test_required"),
+  );
+  const asPlain = await failure(
+    expectStatuses(cast, { ...all, volunteer: 403 }, volunteerAnswers("safety_test_required")),
+  );
+  expect(asPlain?.message).toContain("volunteer: expected 403, got safety_test_required");
+  const asPasskey = await failure(
+    expectStatuses(
+      cast,
+      { ...all, volunteer: "passkey_required" },
+      volunteerAnswers("safety_test_required"),
+    ),
+  );
+  expect(asPasskey?.message).toContain(
+    "volunteer: expected passkey_required, got safety_test_required",
+  );
+  const notAllowed = await failure(
+    expectStatuses(
+      cast,
+      { ...all, volunteer: "safety_test_required" },
+      volunteerAnswers("not_allowed"),
+    ),
+  );
+  expect(notAllowed?.message).toContain("volunteer: expected safety_test_required, got 403");
+});

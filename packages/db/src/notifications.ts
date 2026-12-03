@@ -96,3 +96,27 @@ export async function notifyTransectsChanged(
 ): Promise<void> {
   await notify(tx, liveEventsChannel, { type: "transects-changed", organizationId });
 }
+
+/**
+ * Tells the apps of the organization that a round on the transect started or ended. Call it in
+ * the transaction that makes the change, and only when something changed.
+ */
+export async function notifyRoundsChanged(
+  tx: DbTransaction,
+  organizationId: string,
+  transectId: string,
+): Promise<void> {
+  await notify(tx, liveEventsChannel, { type: "rounds-changed", organizationId, transectId });
+}
+
+/**
+ * Tells the apps of the organization that a check of the drain was made, changed or removed.
+ * Call it in the transaction that makes the change, and only when something changed.
+ */
+export async function notifyDrainChecksChanged(
+  tx: DbTransaction,
+  organizationId: string,
+  drainId: string,
+): Promise<void> {
+  await notify(tx, liveEventsChannel, { type: "drain-checks-changed", organizationId, drainId });
+}

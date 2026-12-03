@@ -4,9 +4,11 @@ import {
   grantPlatformAdmin,
   membershipRequests,
   passkeys,
+  safetyClearances,
   users,
   workingGroupMemberships,
 } from "@padvinder/db";
+import { SAFETY_TEST, seasonBounds, seasonOf } from "@padvinder/contracts";
 import { eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { createCast, type Cast } from "../testing/cast";
@@ -53,6 +55,7 @@ test("returns the logged-in user", async () => {
     organizationAdminOf: [],
     membershipRequest: null,
     adminConfirmedUntil: null,
+    safetyClearance: null,
   });
 });
 
@@ -353,4 +356,57 @@ test("adminConfirmedUntil is the passkey moment plus 24 hours, with an offset", 
   const until = (await meOf(admin)).adminConfirmedUntil as string;
   expect(until).toMatch(/(Z|[+-]\d\d:\d\d)$/);
   expect(new Date(until).getTime()).toBe(at.getTime() + 24 * 3_600_000);
+});
+
+test("me carries this season's clearance, and null for last season's", async () => {
+  const person = await loginAs(ctx, `clearance-${uuidv7().slice(-8)}@example.test`);
+  const season = seasonOf(new Date());
+  const insert = (row: { season: number; testVersion: number; passedAt: Date }) =>
+    ctx.t.db.insert(safetyClearances).values({ id: uuidv7(), userId: person.userId, ...row });
+  const lastSeasonDay = new Date(seasonBounds(season).start.getTime() - 24 * 3_600_000);
+  await insert({ season: season - 1, testVersion: SAFETY_TEST.version, passedAt: lastSeasonDay });
+  expect((await meOf(person)).safetyClearance).toBeNull();
+
+  // A version below the minimum does not count.
+  const start = seasonBounds(season).start;
+  await insert({
+    season,
+    testVersion: SAFETY_TEST.minimumVersion - 1,
+    passedAt: new Date(start.getTime() + 3 * 3_600_000),
+  });
+  expect((await meOf(person)).safetyClearance).toBeNull();
+
+  // The newest of this season's clearances.
+  const older = new Date(start.getTime() + 3_600_000);
+  const newer = new Date(start.getTime() + 2 * 3_600_000);
+  await insert({ season, testVersion: SAFETY_TEST.version, passedAt: newer });
+  await insert({ season, testVersion: SAFETY_TEST.version, passedAt: older });
+  const clearance = (await meOf(person)).safetyClearance as { season: number; passedAt: string };
+  expect(clearance.season).toBe(season);
+  expect(new Date(clearance.passedAt).getTime()).toBe(newer.getTime());
+  expect(clearance.passedAt).toMatch(/(Z|[+-]\d\d:\d\d)$/);
+});
+
+test("passing the test shows in me at once", async () => {
+  const person = await loginAs(ctx, `passer-${uuidv7().slice(-8)}@example.test`);
+  const passedAt = new Date().toISOString();
+  const res = await ctx.app.inject({
+    method: "POST",
+    url: "/api/safety-clearances",
+    headers: person.headers,
+    payload: {
+      id: uuidv7(),
+      testVersion: SAFETY_TEST.version,
+      passedAt,
+      answers: SAFETY_TEST.questions.map((q) => ({
+        questionId: q.id,
+        answerId: q.correctAnswerId,
+      })),
+    },
+  });
+  expect(res.statusCode).toBe(201);
+  expect((await meOf(person)).safetyClearance).toEqual({
+    season: seasonOf(new Date(passedAt)),
+    passedAt,
+  });
 });

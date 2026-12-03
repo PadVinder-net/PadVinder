@@ -1,6 +1,13 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gte, isNull } from "drizzle-orm";
+import { SAFETY_TEST } from "@padvinder/contracts";
 import type { Db } from "./client";
-import { organizationAdmins, users, workingGroupMemberships, workingGroups } from "./schema";
+import {
+  organizationAdmins,
+  safetyClearances,
+  users,
+  workingGroupMemberships,
+  workingGroups,
+} from "./schema";
 
 export type Access = {
   isPlatformAdmin: boolean;
@@ -11,6 +18,8 @@ export type Access = {
     isCoordinator: boolean;
   }[];
   adminOfOrganizationIds: string[];
+  /** Seasons with a safety clearance of at least `SAFETY_TEST.minimumVersion`, ascending. */
+  safetyClearanceSeasons: number[];
 };
 
 /**
@@ -38,9 +47,20 @@ export async function getAccess(db: Db, userId: string): Promise<Access | null> 
     .select({ organizationId: organizationAdmins.organizationId })
     .from(organizationAdmins)
     .where(eq(organizationAdmins.userId, userId));
+  const clearances = await db
+    .selectDistinct({ season: safetyClearances.season })
+    .from(safetyClearances)
+    .where(
+      and(
+        eq(safetyClearances.userId, userId),
+        gte(safetyClearances.testVersion, SAFETY_TEST.minimumVersion),
+      ),
+    )
+    .orderBy(safetyClearances.season);
   return {
     isPlatformAdmin: user.isPlatformAdmin,
     memberships,
     adminOfOrganizationIds: admins.map((row) => row.organizationId),
+    safetyClearanceSeasons: clearances.map((row) => row.season),
   };
 }

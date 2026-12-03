@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { drainCheckSchema, drainCheckStatusSchema } from "./drain-checks";
+import { routeStatusSchema } from "./check-status";
+import { runningRoundOnRouteSchema } from "./rounds";
 import { lineStringSchema, transectKindSchema } from "./transects";
 
 /** A route a drain is on. `shown` says whether the person sees that route (its line) in the answer. */
@@ -23,6 +26,9 @@ export const appMapDrainSchema = z
     longitude: z.number(),
     latitude: z.number(),
     transects: z.array(appMapDrainTransectSchema),
+    checkStatus: drainCheckStatusSchema,
+    /** The person's own checks of this drain that may still change. */
+    ownChecks: z.array(drainCheckSchema),
   })
   .meta({ id: "AppMapDrain" });
 export type AppMapDrain = z.infer<typeof appMapDrainSchema>;
@@ -37,6 +43,11 @@ export const appMapTransectSchema = z
     drainCount: z.number().int(),
     lengthM: z.number(),
     line: lineStringSchema,
+    checkStatus: z.object({
+      status: routeStatusSchema,
+      decidingAttemptAt: z.iso.datetime({ offset: true }).nullable(),
+    }),
+    runningRounds: z.array(runningRoundOnRouteSchema),
   })
   .meta({ id: "AppMapTransect" });
 export type AppMapTransect = z.infer<typeof appMapTransectSchema>;

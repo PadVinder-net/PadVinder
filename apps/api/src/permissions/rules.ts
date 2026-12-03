@@ -1,4 +1,4 @@
-import { apiErrorCodes } from "@padvinder/contracts";
+import { apiErrorCodes, seasonOf } from "@padvinder/contracts";
 import { apiError } from "../errors";
 import type { Actor } from "./actor";
 import { confirmationOf, hasAdminRole, withoutAdminRoles } from "./confirmation";
@@ -40,6 +40,17 @@ export type Permission =
   | { action: "drain.download"; target: OrganizationTarget }
   | { action: "streetNetwork.view"; target: OrganizationTarget }
   | { action: "transect.view"; target: OrganizationTarget }
+  /** Start a round on a transect: its working group; `at` is the round's `startedAt`. */
+  | { action: "round.start"; target: WorkingGroupTarget; at: Date }
+  /** Stop or read one's own round: `ownerId` is the user who started it. */
+  | { action: "round.stop" | "round.view"; ownerId: string }
+  /** Record a drain check: the drain's organization; `at` is the check's `observedAt`. */
+  | { action: "drainCheck.record"; target: OrganizationTarget; at: Date }
+  /** Change or remove one's own drain check: `ownerId` is the user who made it. */
+  | { action: "drainCheck.change"; ownerId: string }
+  | { action: "safetyTest.pass" }
+  /** The list of a drain's checks, for the portal: the drain's organization. */
+  | { action: "drainCheck.list"; target: OrganizationTarget }
   | { action: "transect.create"; target: WorkingGroupTarget }
   | {
       action: "transect.update";
@@ -70,9 +81,11 @@ export type Permission =
 
 /**
  * `hidden` is answered as 404, `forbidden` as 403 `not_allowed`, `confirm` as 403
- * `passkey_required`: the roles allow it, only a passkey confirmation is missing.
+ * `passkey_required`: the roles allow it, only a passkey confirmation is missing. `safetyTest` as
+ * 403 `safety_test_required`: the roles allow it, only the safety clearance of the action's
+ * season is missing.
  */
-export type Decision = "allowed" | "forbidden" | "hidden" | "confirm";
+export type Decision = "allowed" | "forbidden" | "hidden" | "confirm" | "safetyTest";
 
 /**
  * The confirmation an action needs: `recent` (10 minutes), `confirmed` (24 hours) or none. An
@@ -95,6 +108,15 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
     case "drain.view":
     case "transect.view":
       // The maintainer decided on 1 December 2026: a passkey is unnecessary for viewing routes and drains.
+      return "none";
+    case "round.start":
+    case "round.stop":
+    case "round.view":
+    case "drainCheck.record":
+    case "drainCheck.change":
+    case "safetyTest.pass":
+    case "drainCheck.list":
+      // Field actions: an admin walking a route needs no passkey, as viewing drains needs none.
       return "none";
     case "drain.download":
     case "streetNetwork.view":
@@ -132,6 +154,14 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
 export function relationTo(actor: Actor, target: WorkingGroupTarget): Relation {
   if (actor.isPlatformAdmin) return "platformAdmin";
   if (actor.adminOfOrganizationIds.includes(target.organizationId)) return "organizationAdmin";
+  return groupMembershipRelationTo(actor, target);
+}
+
+/** The actor's membership of a working group alone, without any admin role. */
+function groupMembershipRelationTo(
+  actor: Actor,
+  target: WorkingGroupTarget,
+): "coordinator" | "volunteer" | "outsider" {
   const membership = actor.memberships.find(
     (m) => m.workingGroupId === target.workingGroupId && m.organizationId === target.organizationId,
   );
@@ -156,6 +186,14 @@ export function memberRelationTo(
 ): "platformAdmin" | "organizationAdmin" | "coordinator" | "volunteer" | "outsider" {
   const admin = organizationRelationTo(actor, target);
   if (admin !== "outsider") return admin;
+  return membershipRelationTo(actor, target);
+}
+
+/** The actor's memberships of an organization's active working groups alone, without any admin role. */
+function membershipRelationTo(
+  actor: Actor,
+  target: OrganizationTarget,
+): "coordinator" | "volunteer" | "outsider" {
   const inOrganization = actor.memberships.filter(
     (m) => m.organizationId === target.organizationId,
   );
@@ -163,13 +201,57 @@ export function memberRelationTo(
   return inOrganization.length > 0 ? "volunteer" : "outsider";
 }
 
+/**
+ * The actor's relation to an organization for work in the field (rounds, drain checks, names):
+ * `memberRelationTo` without the platform admin flag, which gives nothing there. Only a
+ * membership of an active working group or an admin row counts.
+ */
+export function fieldRelationTo(
+  actor: Actor,
+  target: OrganizationTarget,
+): "organizationAdmin" | "coordinator" | "volunteer" | "outsider" {
+  if (actor.adminOfOrganizationIds.includes(target.organizationId)) return "organizationAdmin";
+  return membershipRelationTo(actor, target);
+}
+
+/** The actions that need a safety clearance for the season of their `at`, once the roles allow them. */
+function needsSafetyClearance(
+  permission: Permission,
+): permission is Extract<Permission, { action: "round.start" | "drainCheck.record" }> {
+  return permission.action === "round.start" || permission.action === "drainCheck.record";
+}
+
 const staff: readonly Relation[] = ["platformAdmin", "organizationAdmin", "coordinator"];
 
 /** By role alone, before any confirmation window. */
-function decideByRoles(actor: Actor, permission: Permission): Exclude<Decision, "confirm"> {
+function decideByRoles(
+  actor: Actor,
+  permission: Permission,
+): Exclude<Decision, "confirm" | "safetyTest"> {
   switch (permission.action) {
     case "admin.listAdministered":
+    case "safetyTest.pass":
       return "allowed";
+    case "round.stop":
+    case "round.view":
+    case "drainCheck.change":
+      // Someone else's round or check is not theirs to see.
+      return actor.userId === permission.ownerId ? "allowed" : "hidden";
+    case "round.start": {
+      const relation = fieldRelationTo(actor, permission.target);
+      if (relation === "outsider") return "hidden";
+      if (relation === "organizationAdmin") return "allowed";
+      return groupMembershipRelationTo(actor, permission.target) === "outsider"
+        ? "forbidden"
+        : "allowed";
+    }
+    case "drainCheck.record":
+      return fieldRelationTo(actor, permission.target) === "outsider" ? "hidden" : "allowed";
+    case "drainCheck.list": {
+      const relation = memberRelationTo(actor, permission.target);
+      if (relation === "outsider") return "hidden";
+      return relation === "volunteer" ? "forbidden" : "allowed";
+    }
     case "passkeys.listOwn":
     case "passkeys.removeOwn":
     case "passkeys.add":
@@ -297,6 +379,15 @@ export function decide(actor: Actor, permission: Permission): Decision {
   // for another organization.
   const full = decideByRoles(actor, permission);
   if (full !== "allowed") return full;
+  // Then the safety clearance, for the season of the action, not of its arrival (the maintainer,
+  // 3 December 2026): a check made on 31 October and sent on 1 November counts under the
+  // clearance of the season it was made in.
+  if (
+    needsSafetyClearance(permission) &&
+    !actor.safetyClearanceSeasons.includes(seasonOf(permission.at))
+  ) {
+    return "safetyTest";
+  }
   const needed = requiredConfirmation(permission);
   if (needed !== "none") {
     const confirmation = confirmationOf(actor);
@@ -322,5 +413,8 @@ export function authorize(actor: Actor, permission: Permission): void {
   if (decision === "forbidden") throw apiError(403, apiErrorCodes.notAllowed, "Not allowed");
   if (decision === "confirm") {
     throw apiError(403, apiErrorCodes.passkeyRequired, "Confirm with a passkey first");
+  }
+  if (decision === "safetyTest") {
+    throw apiError(403, apiErrorCodes.safetyTestRequired, "Pass this season's safety test first");
   }
 }

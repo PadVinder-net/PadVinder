@@ -9,6 +9,8 @@ import {
   getMeQueryKey,
   getMembershipRequestQueryKey,
   getDrainQueryKey,
+  getRoundQueryKey,
+  getRunningRoundQueryKey,
   getOrganizationQueryKey,
   listDrainsQueryKey,
   getStreetNetworkQueryKey,
@@ -226,4 +228,42 @@ test("a reopened stream refetches the app map", () => {
   queryClient.setQueryData(getAppMapQueryKey(), { organizations: [] });
   latestSource().onopen?.();
   expect(isInvalidated(queryClient, getAppMapQueryKey())).toBe(true);
+});
+
+test.each([
+  ["rounds-changed", { type: "rounds-changed", organizationId, transectId: northId }],
+  ["drain-checks-changed", { type: "drain-checks-changed", organizationId, drainId: northId }],
+])(
+  "%s refetches the app map, the rounds, and that organization's drains and transects",
+  (type, event) => {
+    const { queryClient } = setup();
+    const otherId = "0192f3c0-0000-7000-8000-0000000000bb";
+    const running = getRunningRoundQueryKey();
+    const round = getRoundQueryKey({ path: { roundId: "0192f3c0-0000-7000-8000-0000000000dd" } });
+    const drains = listDrainsQueryKey({ path: { organizationId } });
+    const transects = listTransectsQueryKey({ path: { organizationId } });
+    const theirDrains = listDrainsQueryKey({ path: { organizationId: otherId } });
+    const theirTransects = listTransectsQueryKey({ path: { organizationId: otherId } });
+    queryClient.setQueryData(getAppMapQueryKey(), { organizations: [] });
+    for (const key of [running, round, drains, transects, theirDrains, theirTransects]) {
+      queryClient.setQueryData(key, {});
+    }
+    emit(type, event);
+    expect(isInvalidated(queryClient, getAppMapQueryKey())).toBe(true);
+    expect(isInvalidated(queryClient, running)).toBe(true);
+    expect(isInvalidated(queryClient, round)).toBe(true);
+    expect(isInvalidated(queryClient, drains)).toBe(true);
+    expect(isInvalidated(queryClient, transects)).toBe(true);
+    expect(isInvalidated(queryClient, theirDrains)).toBe(false);
+    expect(isInvalidated(queryClient, theirTransects)).toBe(false);
+    expect(isInvalidated(queryClient, getMeQueryKey())).toBe(false);
+  },
+);
+
+test("a reopened stream refetches the rounds", () => {
+  const { queryClient } = setup();
+  const running = getRunningRoundQueryKey();
+  queryClient.setQueryData(running, { round: null });
+  latestSource().onopen?.();
+  expect(isInvalidated(queryClient, running)).toBe(true);
 });

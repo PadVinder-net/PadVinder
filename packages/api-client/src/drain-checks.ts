@@ -1,0 +1,103 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { passSafetyTest, type PassSafetyTestRequestInput, type SafetyClearance } from "./generated";
+import {
+  getAnimalSuggestionsOptions,
+  getDrainCheckOptions,
+  getRoundOptions,
+  getRunningRoundOptions,
+} from "./generated/@tanstack/react-query.gen";
+import { apiErrorCode } from "./error-messages";
+import { refetchMe } from "./me-query";
+import { isPasskeyRequired, waitsForPasskey } from "./passkey-confirmation";
+
+/**
+ * The retry of the round and check queries: the query client's default of three, but none for an
+ * answer that retrying cannot change (not found, not allowed) or that only a passkey confirmation
+ * solves. A query's own `retry` replaces the client's, so it must say this itself.
+ */
+const retryCheckQuery = (failureCount: number, error: unknown) => {
+  const code = apiErrorCode(error);
+  return (
+    code !== "not_found" && code !== "not_allowed" && !isPasskeyRequired(error) && failureCount < 3
+  );
+};
+
+/** One of the person's rounds, with its route's drains and its checks; off without an ID. */
+export function useRound(roundId: string | undefined) {
+  return useQuery({
+    ...getRoundOptions({ path: { roundId: roundId ?? "" } }),
+    enabled: roundId !== undefined,
+    retry: retryCheckQuery,
+  });
+}
+
+/** The person's running round, or `{ round: null }`: for reopening the round screen. */
+export function useRunningRound() {
+  return useQuery({ ...getRunningRoundOptions(), retry: retryCheckQuery });
+}
+
+/** One of the person's own drain checks, for the edit screen; off without an ID. */
+export function useDrainCheck(checkId: string | undefined) {
+  return useQuery({
+    ...getDrainCheckOptions({ path: { checkId: checkId ?? "" } }),
+    enabled: checkId !== undefined,
+    retry: retryCheckQuery,
+  });
+}
+
+/** The species and other animals used in the organization's checks, by how often; off without an organization. */
+export function useAnimalSuggestions(organizationId: string | undefined) {
+  return useQuery({
+    ...getAnimalSuggestionsOptions({ path: { organizationId: organizationId ?? "" } }),
+    enabled: organizationId !== undefined,
+    retry: retryCheckQuery,
+  });
+}
+
+/**
+ * Sends a passed safety test. Throws the API's error body. On success me is refetched (it holds
+ * `safetyClearance`) and `onPassed` runs. The callback is an option, never a `mutate` callback, so
+ * a resend runs it too.
+ */
+export function usePassSafetyTest({
+  onPassed,
+}: { onPassed?: (clearance: SafetyClearance) => void } = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: PassSafetyTestRequestInput): Promise<SafetyClearance> => {
+      const { data } = await passSafetyTest({ body, throwOnError: true });
+      return data;
+    },
+    onSuccess: (clearance) => {
+      onPassed?.(clearance);
+      return refetchMe(queryClient);
+    },
+  });
+}
+
+/**
+ * Refetches the round details and the running round. A query that `waitsForPasskey` is left
+ * alone, so a live event does not open the confirmation again.
+ */
+export function refetchRounds(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (query) => {
+      if (waitsForPasskey(query)) return false;
+      const key = query.queryKey[0] as { _id?: string };
+      return key._id === "getRound" || key._id === "getRunningRound";
+    },
+  });
+}
+
+/** Refetches one drain check, or every one when no ID is given. Leaves `waitsForPasskey` alone. */
+export function refetchDrainCheck(queryClient: QueryClient, checkId?: string): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (query) => {
+      if (waitsForPasskey(query)) return false;
+      const key = query.queryKey[0] as { _id?: string; path?: { checkId?: string } };
+      return (
+        key._id === "getDrainCheck" && (checkId === undefined || key.path?.checkId === checkId)
+      );
+    },
+  });
+}

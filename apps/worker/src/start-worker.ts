@@ -8,6 +8,7 @@ import { registerDrainImportJobs } from "./jobs/drain-import";
 import { registerHeartbeatJob } from "./jobs/heartbeat";
 import { registerMailJob } from "./jobs/mail";
 import { createOverpassClient } from "./jobs/overpass-client";
+import { registerRoundClosingJob } from "./jobs/round-closing";
 
 export type RunningWorker = { stop(): Promise<void> };
 
@@ -44,6 +45,7 @@ export async function startWorker(env: WorkerEnv, logger: Logger): Promise<Runni
       queueMail: createQueueMail(boss),
       logger,
     });
+    await registerRoundClosingJob(boss, { db, logger });
   } catch (error) {
     logger.error({ err: error }, "Worker failed to start");
     await stop().catch((stopError) =>
