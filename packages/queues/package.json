@@ -11,6 +11,6 @@
   "dependencies": {
     "@padvinder/db": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
-    "pg-boss": "^12.39.0"
+    "pg-boss": "^12.40.0"
   }
 }
