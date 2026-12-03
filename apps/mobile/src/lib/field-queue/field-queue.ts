@@ -181,13 +181,16 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
   }
 
   // The start is marked refused last: after a reload in between, it is sent again and this repeats.
-  async function refuse(refused: FieldQueueItem, answer: Answer) {
-    if (refused.kind === "round.start") {
-      const roundId = (refused.request.body as StartRoundRequest).id;
-      for (const item of await store.list(refused.accountId)) {
-        if (item.state === "waiting") await detachFromRefusedRound(item, [roundId]);
-      }
+  async function detachRound(start: FieldQueueItem) {
+    if (start.kind !== "round.start") return;
+    const roundId = (start.request.body as StartRoundRequest).id;
+    for (const item of await store.list(start.accountId)) {
+      if (item.state === "waiting") await detachFromRefusedRound(item, [roundId]);
     }
+  }
+
+  async function refuse(refused: FieldQueueItem, answer: Answer) {
+    await detachRound(refused);
     await store.update(refused.id, (item) => ({
       ...item,
       state: "refused",
@@ -221,6 +224,8 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
       const item = await store.get(itemId);
       if (!item) return;
       if (item.state !== "refused") throw new Error("Only a refused item can be removed");
+      // Without the start, nothing else would take its round's waiting items off the round.
+      await detachRound(item);
       await store.delete(itemId);
       deps.onChange();
     },

@@ -429,6 +429,26 @@ describe("field queue", () => {
     expect(await store.list("account-1")).toEqual([]);
   });
 
+  it("removing a refused start sends its waiting checks without the round and drops its stop", async () => {
+    const { queue, sent } = setup(() => ({ status: 201, code: null }));
+    const start: FieldQueueItem = {
+      ...startRound("round-1"),
+      state: "refused",
+      refusal: { status: 403, code: "safety_test_required" },
+    };
+    const inRound = check("round-1");
+    const stop = stopRound("round-1");
+    await putAll(start, inRound, stop);
+
+    await queue.remove(start.id);
+    await queue.start("account-1");
+
+    expect(sent).toEqual([
+      { ...inRound.request, body: { ...(inRound.request.body as object), roundId: null } },
+    ]);
+    expect(await store.list("account-1")).toEqual([]);
+  });
+
   it("remove deletes a refused item and refuses to delete a waiting one", async () => {
     const { queue } = setup(() => ({ status: 201, code: null }));
     const refused: FieldQueueItem = {
