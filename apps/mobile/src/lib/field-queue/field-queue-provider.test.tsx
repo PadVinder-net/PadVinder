@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test } from "vitest";
 import { RootLayout } from "../../components/root-layout";
 import { FieldQueueProvider, useFieldQueue } from "./field-queue-provider";
-import { createCheckItem } from "./field-writes";
+import { createCheckItem, removeCheckItem } from "./field-writes";
 import { openFieldQueueStore } from "./queue-store";
 
 const safetyTestRequired = () =>
@@ -96,6 +96,49 @@ test("a refused check is listed with its reason and removed after the question",
   const store = await openFieldQueueStore();
   try {
     expect(await store.list("account-refused")).toEqual([]);
+  } finally {
+    store.close();
+  }
+});
+
+test("after the last refused item is removed, a new refusal waits for a tap on the bar", async () => {
+  mockFetch({ "POST /api/drain-checks": safetyTestRequired() });
+  renderQueue("account-again");
+  await act(() => queue.enqueue(checkItem("account-again")));
+  await userEvent.click(await screen.findByRole("button", { name: "1 controle is niet bewaard" }));
+  await userEvent.click(
+    within(screen.getByRole("dialog", { name: "Niet bewaard" })).getByRole("button", {
+      name: "Verwijder",
+    }),
+  );
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Verwijder" }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Niet bewaard" })).toBeNull());
+
+  await act(() => queue.enqueue(checkItem("account-again")));
+  await screen.findByRole("button", { name: "1 controle is niet bewaard" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "1 controle is niet bewaard" }));
+  expect(screen.getByRole("dialog", { name: "Niet bewaard" })).toBeVisible();
+});
+
+test("another account's items are neither shown nor sent", async () => {
+  const store = await openFieldQueueStore();
+  const other = removeCheckItem("account-b", "019587a0-0000-7000-8000-0000000000bb", {
+    municipalId: "0999",
+  });
+  try {
+    await store.put(other);
+    const { calls } = mockFetch({ "POST /api/drain-checks": safetyTestRequired() });
+    renderQueue("account-a");
+    expect(screen.queryByRole("status")).toBeNull();
+    // A refusal of A's own item shows that the queue ran for A without touching B's item.
+    await act(() => queue.enqueue(checkItem("account-a")));
+    await screen.findByRole("button", { name: "1 controle is niet bewaard" });
+    expect(queue.items.map((item) => item.accountId)).toEqual(["account-a"]);
+    expect(calls).toEqual(["/api/drain-checks"]);
+    expect(await store.get(other.id)).toEqual(other);
   } finally {
     store.close();
   }

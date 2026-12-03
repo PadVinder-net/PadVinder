@@ -48,6 +48,8 @@ export function refusedItem(item: FieldQueueItem): RefusedItem {
 export function RootLayout() {
   const { waiting, refused, online, remove } = useFieldQueue();
   const [showRefused, setShowRefused] = useState(false);
+  // Closed once nothing is refused, so a later refusal does not open the sheet by itself.
+  if (showRefused && refused.length === 0) setShowRefused(false);
   return (
     <>
       <ConnectionBar
@@ -58,7 +60,7 @@ export function RootLayout() {
         refusedRoundCount={refused.filter((item) => !isCheck(item)).length}
         onOpenRefused={() => setShowRefused(true)}
       />
-      {showRefused && refused.length > 0 ? (
+      {showRefused ? (
         <RefusedItemsSheet
           items={refused.map(refusedItem)}
           onRemove={(id) => void remove(id).catch(() => {})}

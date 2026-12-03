@@ -119,6 +119,8 @@ export function FieldQueueProvider({
       }
       return created;
     });
+    // Without a store nothing is sent; `enqueue` and `remove` still reject to their caller.
+    queue.current.catch(() => {});
 
     const onVisible = () => {
       if (document.visibilityState === "visible") kick();
@@ -129,13 +131,16 @@ export function FieldQueueProvider({
       queue.current = null;
       document.removeEventListener("visibilitychange", onVisible);
       // The store closes once a send in progress has ended, as that send still writes to it.
-      void opened.then(({ store, queue: created }) => {
-        created.stop();
-        void created
-          .kick()
-          .catch(() => {})
-          .finally(() => store.close());
-      });
+      void opened.then(
+        ({ store, queue: created }) => {
+          created.stop();
+          void created
+            .kick()
+            .catch(() => {})
+            .finally(() => store.close());
+        },
+        () => {},
+      );
     };
     // `kick` reads the ref; `reportNetwork` and the query client never change.
   }, [accountId]);
