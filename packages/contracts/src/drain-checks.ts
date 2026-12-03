@@ -55,7 +55,8 @@ export type DrainCheckAnimal = z.infer<typeof drainCheckAnimalSchema>;
 
 export const MAX_CHECK_ANIMALS = 50;
 
-const failureTextSchema = z.string().trim().min(1).max(200);
+export const FAILURE_TEXT_MAX_LENGTH = 200;
+const failureTextSchema = z.string().trim().min(1).max(FAILURE_TEXT_MAX_LENGTH);
 const noteSchema = z.string().max(500);
 
 const drainCheckContentShape = {

@@ -13,7 +13,7 @@ const toneClasses = {
 const toneLabels = { alive: "levend", dead: "dood" };
 
 const shape =
-  "min-h-14 w-full rounded-[calc(var(--tile-radius)-var(--tile-inset))] text-base font-semibold";
+  "min-h-14 w-full rounded-[calc(var(--tile-radius,1rem)-var(--tile-inset,0.5rem))] text-base font-semibold";
 
 export function CountButton({ tone, count, onChange }: CountButtonProps) {
   const label = toneLabels[tone];
@@ -28,7 +28,7 @@ export function CountButton({ tone, count, onChange }: CountButtonProps) {
     <div className={cn(shape, "flex items-stretch", toneClasses[tone])}>
       <button
         type="button"
-        aria-label="Een minder"
+        aria-label={`Een ${label} minder`}
         onClick={() => onChange(count - 1)}
         className="min-w-14 text-2xl"
       >
@@ -40,7 +40,7 @@ export function CountButton({ tone, count, onChange }: CountButtonProps) {
       </div>
       <button
         type="button"
-        aria-label="Een erbij"
+        aria-label={`Een ${label} erbij`}
         onClick={() => onChange(count + 1)}
         className="min-w-14 text-2xl"
       >
