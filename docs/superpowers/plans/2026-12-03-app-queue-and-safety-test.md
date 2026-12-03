@@ -258,3 +258,21 @@ Nothing beyond the usual merge: no migration, no environment variable. Two new p
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+- 3 December 2026: `start(accountId)` returns the promise of the run it starts, so tests await it instead of a second kick, which would count as an extra pass.
+- 3 December 2026: when another tab holds the Web Lock, the queue looks again after 2 s, because that tab may be sending for another account and would leave this item waiting.
+- 3 December 2026: a check or stop queued after its round's start was refused is detached in the run (`roundId` null, the stop dropped), and `remove()` of a refused start detaches its round's waiting items first, so nothing waits forever on 409 `round_unknown`.
+- 3 December 2026: a kick during a run earns exactly one more pass, also after a failed send, so `online` during a failing request sends again at once.
+- 3 December 2026: `FieldQueueStore` has `close()`, so a provider that unmounts (logging out, another account) releases the database.
+- 3 December 2026: `send` has a 20 s timeout, counted as a network error, so a hung request cannot hold the queue and the lock.
+- 3 December 2026: `RefusedItemsSheet` has `onClose`; its items carry `kind` and `outcome`; round items ask `Weet je zeker dat je deze ronde verwijdert? Hij is niet bewaard.` (a text the plan left open).
+- 3 December 2026: `@padvinder/api-client` exports `requestApi`; it was not exported, and the queue sends its own requests.
+- 3 December 2026: `useConnection` takes `{ onBackOnline? }` and keeps one state for the whole app, so a failure the queue reports shows on every screen.
+- 3 December 2026: Explanation, Question and Declaration take `onClose`, because they render the frame; the visual-test harness runs a story's `play`, so a story can show ticked boxes; own copy `Verklaring` and `Meer informatie over de verzekering`.
+- 3 December 2026: `UpdatePrompt` stays in `AppLayout`, so the full-screen routes of the round plan do not show it.
+- 3 December 2026: `useSafetyGate()` also has `readExplanation()`, so the explanation read again from Meer is the same modal overlay with its own history entry, not a second copy of that logic in the screen.
+- 3 December 2026: `SafetyTestFrame` is `aria-modal` and takes the focus, and `SafetyGateProvider` makes the app behind an open overlay `inert`, so the page behind cannot be reached.
+- 3 December 2026: `mockFetch` (`@padvinder/api-client/testing`) also takes a function answer, so a test can read a request's body and fail a request without an answer.
+- 3 December 2026: the test "saving the name shows the app" answers me with the name after the `PATCH`, as the server does, because the gate's `useMe` refetches me when the app appears.
+- 3 December 2026: `grantSafetyClearance` makes the ID with PostgreSQL's `uuidv7()` and imports `seasonOf` and `SAFETY_TEST` from the contracts' source by path, because the root has no workspace packages.
+- 3 December 2026: the existing field-queue bullet of `docs/agents/drain-checks.md` moved into the new section "The field queue", so its rule lives in one place.

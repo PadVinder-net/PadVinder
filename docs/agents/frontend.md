@@ -1,6 +1,6 @@
 # Frontend: portal and app
 
-Read this before touching the portal's layout, navigation or pages, the passkey modal in the apps, forwarding between app and portal, PWA device features, or app icons and shadcn/ui.
+Read this before touching the portal's layout, navigation or pages, the app's layout, the passkey modal in the apps, forwarding between app and portal, PWA device features, or app icons and shadcn/ui.
 
 See also [AGENTS.md](../../AGENTS.md), [permissions.md](permissions.md), [auth.md](auth.md), [testing.md](testing.md), [drains.md](drains.md), [transects.md](transects.md).
 
@@ -22,6 +22,12 @@ The coordinator's request mail links to the app's address, `{origin}/app/more/me
 - A phone is `isPhoneScreen(window.screen)` (`packages/ui/src/lib/is-phone.ts`): the screen's shorter side under 600 CSS pixels, so a narrow laptop window is not one.
 - A build serves both apps from one origin. Under the dev servers the other app's port comes from the Vite defines `__PORTAL_DEV_PORT__` (mobile) and `__APP_DEV_PORT__` (portal), `null` in a build.
 - `e2e/portal-membership-requests.spec.ts` follows the link on a laptop and a phone.
+
+## The app's layout
+
+- **Around every route.** `RootLayout` (`apps/mobile/src/components/root-layout.tsx`) is the router's root: the connection bar (`ConnectionBar`: offline, sending, or refused items of the field queue, [drain-checks.md](drain-checks.md), "The field queue"), the sheet of refused items (`RefusedItemsSheet`), the screen, and `<Toaster placement="app" />` for `showToast`. Tabbed screens sit inside it in `AppLayout` (the tab bar and `UpdatePrompt`); a full-screen route of its own goes beside `AppLayout`, under `RootLayout`, so it keeps the bar and the toasts without the tabs.
+- **Sheets.** `BottomSheet` (`packages/ui/src/components/field/`) for a question or a short list over the lower part of the screen, tab bar included: mount it to open it; it closes through Sluit, Escape and the backdrop. Large buttons inside it (`h-14 text-lg`).
+- **Full-screen overlays.** The safety test covers the whole app as a modal with its own history entry ([drain-checks.md](drain-checks.md), "The safety test in the app").
 
 ## The passkey confirmation in the apps
 
