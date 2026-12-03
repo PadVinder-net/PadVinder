@@ -1,5 +1,11 @@
 import { SAFETY_TEST } from "@padvinder/contracts";
-import { recordSafetyClearance, rounds, safetyClearances, transects } from "@padvinder/db";
+import {
+  recordSafetyClearance,
+  rounds,
+  safetyClearances,
+  transects,
+  workingGroupMemberships,
+} from "@padvinder/db";
 import { eq, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -129,6 +135,24 @@ test("a resend answers the stored round even without a clearance now", async () 
     expect(resend.json()).toMatchObject({ id: body.id, transectId: noord });
   } finally {
     await clearCast();
+  }
+});
+
+test("a resend answers the stored round after the person lost their membership", async () => {
+  const body = startBody();
+  expect((await post("/rounds", body, headersOf("volunteer"))).statusCode).toBe(201);
+  const userId = cast.members.volunteer.userId;
+  await ctx.t.db.delete(workingGroupMemberships).where(eq(workingGroupMemberships.userId, userId));
+  try {
+    const resend = await post("/rounds", body, headersOf("volunteer"));
+    expect(resend.statusCode).toBe(200);
+    expect(resend.json()).toMatchObject({ id: body.id, transectId: noord });
+  } finally {
+    await ctx.t.db.insert(workingGroupMemberships).values({
+      userId,
+      workingGroupId: cast.workingGroup.workingGroupId,
+      isCoordinator: false,
+    });
   }
 });
 
