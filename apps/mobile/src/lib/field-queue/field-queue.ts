@@ -19,8 +19,8 @@ export type FieldQueueDeps = {
 };
 
 export type FieldQueue = {
-  /** Sends the account's items from now until `stop`. */
-  start(accountId: string): void;
+  /** Sends the account's items from now until `stop`; resolves when that first run has ended. */
+  start(accountId: string): Promise<void>;
   stop(): void;
   enqueue(item: FieldQueueItem): Promise<void>;
   /** Resolves when the run it started or joined has ended. */
@@ -35,9 +35,6 @@ export function nextDelayMs(attempts: number): number {
 }
 
 let persistAsked = false;
-
-/** `waiting`: a timer or the next `start` goes on; `stopped`: `stop` or `start` came during the run. */
-type RunEnd = "idle" | "waiting" | "stopped";
 
 export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
   const { store } = deps;
@@ -58,6 +55,9 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
     }, ms);
   }
 
+  // A kick after the run last read the list earns one more pass, also after a failed send: the
+  // caller may know the connection is back. Only a kick sets `again`, so a failing send never
+  // loops by itself.
   function kick(): Promise<void> {
     if (running) {
       again = true;
@@ -65,12 +65,11 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
     }
     running = (async () => {
       try {
-        let end: RunEnd;
         do {
           again = false;
           scheduled = null;
-          end = await runLocked();
-        } while (again && end !== "waiting");
+          await runLocked();
+        } while (again);
       } finally {
         running = null;
       }
@@ -78,54 +77,107 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
     return running;
   }
 
-  async function runLocked(): Promise<RunEnd> {
-    if (accountId === null) return "idle";
+  async function runLocked(): Promise<void> {
+    if (accountId === null) return;
     if (!deps.locks) return run();
-    const end = await deps.locks.request(LOCK_NAME, { ifAvailable: true }, (lock) =>
-      lock ? run() : null,
-    );
-    if (end !== null) return end;
+    const ran = await deps.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+      if (!lock) return false;
+      await run();
+      return true;
+    });
     // Another tab is sending, maybe for another account: look again later.
-    schedule(nextDelayMs(1));
-    return "waiting";
+    if (!ran) schedule(nextDelayMs(1));
   }
 
-  async function run(): Promise<RunEnd> {
+  async function run(): Promise<void> {
     const mine = session;
     const account = accountId;
-    if (account === null) return "idle";
+    if (account === null) return;
+
+    async function retryLater(item: FieldQueueItem) {
+      await store.update(item.id, (current) => ({ ...current, attempts: current.attempts + 1 }));
+      deps.onChange();
+      if (session === mine) schedule(nextDelayMs(item.attempts + 1));
+    }
+
     // The list is read again for every item, so an item enqueued during the run is sent in it.
     for (;;) {
-      const next = (await store.list(account)).find((item) => item.state === "waiting");
-      if (session !== mine) return "stopped";
-      if (!next) return "idle";
+      again = false;
+      const items = await store.list(account);
+      if (session !== mine) return;
+      const next = items.find((item) => item.state === "waiting");
+      if (!next) return;
 
-      let answer: Answer | null = null;
+      const refusedRounds = items
+        .filter((item) => item.kind === "round.start" && item.state === "refused")
+        .map((item) => (item.request.body as StartRoundRequest).id);
+      if (await detachFromRefusedRound(next, refusedRounds)) {
+        deps.onChange();
+        continue;
+      }
+
+      let answer: Answer;
       try {
         answer = await deps.send(next.request);
-        deps.onNetwork(true);
       } catch {
         deps.onNetwork(false);
+        return retryLater(next);
       }
-      const result = answer ? classifyAnswer(answer.status, answer.code) : "retry";
+      deps.onNetwork(true);
 
-      if (result === "done") {
-        await store.delete(next.id);
-        deps.onChange();
-        deps.onDone(next);
-      } else if (result === "refused" && answer) {
-        await refuse(next, answer);
-      } else if (result === "retry") {
-        await store.update(next.id, (item) => ({ ...item, attempts: item.attempts + 1 }));
-        deps.onChange();
-        if (session !== mine) return "stopped";
-        schedule(nextDelayMs(next.attempts + 1));
-        return "waiting";
-      } else {
-        return session === mine ? "waiting" : "stopped";
+      const result = classifyAnswer(answer.status, answer.code);
+      switch (result) {
+        case "done":
+          await store.delete(next.id);
+          deps.onChange();
+          deps.onDone(next);
+          break;
+        case "refused":
+          await refuse(next, answer);
+          break;
+        case "retry":
+          return retryLater(next);
+        case "loggedOut":
+          return;
+        default: {
+          const unknown: never = result;
+          throw new Error(`Unknown send result ${String(unknown)}`);
+        }
       }
-      if (session !== mine) return "stopped";
+      if (session !== mine) return;
     }
+  }
+
+  /**
+   * A waiting item of a round whose start was refused: the check is sent without the round, the
+   * stop is dropped, as the round does not exist on the server. True when the item was changed.
+   */
+  async function detachFromRefusedRound(
+    item: FieldQueueItem,
+    roundIds: string[],
+  ): Promise<boolean> {
+    const checkRoundId =
+      item.kind === "drainCheck.create"
+        ? (item.request.body as CreateDrainCheckRequest).roundId
+        : null;
+    if (checkRoundId !== null && roundIds.includes(checkRoundId)) {
+      await store.update(item.id, (current) => ({
+        ...current,
+        request: {
+          ...current.request,
+          body: { ...(current.request.body as CreateDrainCheckRequest), roundId: null },
+        },
+      }));
+      return true;
+    }
+    if (
+      item.kind === "round.stop" &&
+      roundIds.some((id) => item.request.path === stopRoundPath(id))
+    ) {
+      await store.delete(item.id);
+      return true;
+    }
+    return false;
   }
 
   // The start is marked refused last: after a reload in between, it is sent again and this repeats.
@@ -133,22 +185,7 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
     if (refused.kind === "round.start") {
       const roundId = (refused.request.body as StartRoundRequest).id;
       for (const item of await store.list(refused.accountId)) {
-        if (item.state !== "waiting") continue;
-        if (
-          item.kind === "drainCheck.create" &&
-          (item.request.body as CreateDrainCheckRequest).roundId === roundId
-        ) {
-          await store.update(item.id, (current) => ({
-            ...current,
-            request: {
-              ...current.request,
-              body: { ...(current.request.body as CreateDrainCheckRequest), roundId: null },
-            },
-          }));
-        } else if (item.kind === "round.stop" && item.request.path === stopRoundPath(roundId)) {
-          // The round does not exist on the server, so its stop could only be refused.
-          await store.delete(item.id);
-        }
+        if (item.state === "waiting") await detachFromRefusedRound(item, [roundId]);
       }
     }
     await store.update(refused.id, (item) => ({
@@ -163,7 +200,7 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
     start(nextAccountId) {
       accountId = nextAccountId;
       session += 1;
-      void kick();
+      return kick();
     },
     stop() {
       accountId = null;

@@ -142,8 +142,7 @@ describe("field queue", () => {
     const [a, b, c] = [check(), check(), check()];
     await putAll(c, a, b);
 
-    queue.start("account-1");
-    void queue.kick();
+    void queue.start("account-1");
     await queue.kick();
 
     expect(sent).toEqual([a.request, b.request, c.request]);
@@ -163,19 +162,19 @@ describe("field queue", () => {
     const queued = check();
     await putAll(queued);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
     const delays: number[] = [];
     for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await expect.poll(() => timers.pending.length).toBe(1);
       expect((await store.get(queued.id))?.attempts).toBe(attempt);
       delays.push(timers.fire());
-      await queue.kick();
+      await expect.poll(() => sent.length).toBe(attempt + 1);
     }
+    await expect.poll(async () => store.get(queued.id)).toBeUndefined();
 
     expect(delays).toEqual([2_000, 4_000, 8_000, 16_000, 30_000]);
     expect(sent).toHaveLength(6);
     expect(network).toEqual([false, true, false, true, false, true]);
-    expect(await store.get(queued.id)).toBeUndefined();
     expect(timers.pending).toEqual([]);
   });
 
@@ -184,8 +183,7 @@ describe("field queue", () => {
     const [first, second] = [check("round-1"), check()];
     await putAll(first, second);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([first.request]);
     expect(await store.get(first.id)).toMatchObject({ state: "waiting", attempts: 1 });
@@ -201,8 +199,7 @@ describe("field queue", () => {
     const [first, second] = [check(), check()];
     await putAll(first, second);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([first.request, second.request]);
     expect(done).toEqual([second.id]);
@@ -219,8 +216,7 @@ describe("field queue", () => {
     const [first, second] = [check(), check()];
     await putAll(first, second);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([first.request]);
     expect(await store.list("account-1")).toEqual([first, second]);
@@ -228,8 +224,7 @@ describe("field queue", () => {
 
     queue.stop();
     loggedIn = true;
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([first.request, first.request, second.request]);
     expect(await store.list("account-1")).toEqual([]);
@@ -241,8 +236,7 @@ describe("field queue", () => {
     const theirs = check(null, "account-2");
     await putAll(mine, theirs);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([mine.request]);
     expect(await store.list("account-1")).toEqual([]);
@@ -255,8 +249,7 @@ describe("field queue", () => {
     await queue.kick();
     expect(sent).toEqual([]);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
     queue.stop();
     await queue.enqueue(check());
     await queue.kick();
@@ -274,8 +267,7 @@ describe("field queue", () => {
     const [first, second] = [check(), check()];
     await putAll(first, second);
 
-    queue.start("account-1");
-    const run = queue.kick();
+    const run = queue.start("account-1");
     await expect.poll(() => sent.length).toBe(1);
     queue.stop();
     release({ status: 503, code: null });
@@ -297,8 +289,7 @@ describe("field queue", () => {
     const later = check();
     await putAll(first);
 
-    queue.start("account-1");
-    const run = queue.kick();
+    const run = queue.start("account-1");
     await expect.poll(() => sent.length).toBe(1);
     await queue.enqueue(later);
     release({ status: 201, code: null });
@@ -321,8 +312,7 @@ describe("field queue", () => {
     const otherRound = check("round-2");
     await putAll(start, inRound, stop, otherRound);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([
       start.request,
@@ -332,6 +322,50 @@ describe("field queue", () => {
     expect(await store.list("account-1")).toEqual([
       { ...start, state: "refused", refusal: { status: 403, code: "safety_test_required" } },
     ]);
+  });
+
+  it("a check or stop queued after its start was refused is sent without the round", async () => {
+    const { queue, sent } = setup((request) =>
+      request.path === "/api/rounds"
+        ? { status: 403, code: "safety_test_required" }
+        : { status: 201, code: null },
+    );
+    const start = startRound("round-1");
+    await putAll(start);
+    await queue.start("account-1");
+
+    const later = check("round-1");
+    await queue.enqueue(later);
+    await queue.enqueue(stopRound("round-1"));
+    await queue.kick();
+
+    expect(sent).toEqual([
+      start.request,
+      { ...later.request, body: { ...(later.request.body as object), roundId: null } },
+    ]);
+    expect((await store.list("account-1")).map((queued) => queued.id)).toEqual([start.id]);
+  });
+
+  it("a kick during a failing send sends again right after it, once", async () => {
+    let release: (answer: Answer) => void = () => {};
+    let calls = 0;
+    const { queue, sent } = setup(() => {
+      calls += 1;
+      return calls === 1
+        ? new Promise<Answer>((resolve) => (release = resolve))
+        : { status: 503, code: null };
+    });
+    const queued = check();
+    await putAll(queued);
+
+    const run = queue.start("account-1");
+    await expect.poll(() => sent.length).toBe(1);
+    void queue.kick();
+    release({ status: 503, code: null });
+    await run;
+
+    expect(sent).toEqual([queued.request, queued.request]);
+    expect((await store.get(queued.id))?.attempts).toBe(2);
   });
 
   it("keeps a change of a check behind the create of that check", async () => {
@@ -349,8 +383,7 @@ describe("field queue", () => {
     });
     await putAll(remove, change, create);
 
-    queue.start("account-1");
-    await queue.kick();
+    await queue.start("account-1");
 
     expect(sent).toEqual([create.request, change.request, remove.request]);
   });
@@ -361,13 +394,11 @@ describe("field queue", () => {
     const before = setup((request) =>
       same(request, first) ? { status: 201, code: null } : new Promise<Answer>(() => {}),
     );
-    before.queue.start("account-1");
-    void before.queue.kick();
+    void before.queue.start("account-1");
     await expect.poll(() => before.sent.length).toBe(2);
 
     const after = setup(() => ({ status: 201, code: null }));
-    after.queue.start("account-1");
-    await after.queue.kick();
+    await after.queue.start("account-1");
 
     expect(after.sent).toEqual([second.request, third.request]);
     expect(await store.list("account-1")).toEqual([]);
@@ -387,11 +418,9 @@ describe("field queue", () => {
     const [first, second] = [check(), check()];
     await putAll(first, second);
 
-    one.queue.start("account-1");
-    const run = one.queue.kick();
+    const run = one.queue.start("account-1");
     await expect.poll(() => one.sent.length).toBe(1);
-    two.queue.start("account-1");
-    await two.queue.kick();
+    await two.queue.start("account-1");
     release({ status: 201, code: null });
     await run;
 
