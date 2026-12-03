@@ -6,13 +6,23 @@ import {
   SafetyTestExplanation,
   SafetyTestQuestion,
 } from "@padvinder/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConnection } from "../hooks/use-connection";
 import { newId } from "../lib/new-id";
 
 const offlineMessage = "Je bent offline. Probeer het opnieuw als je weer verbinding hebt.";
 
 type Step = "explanation" | number | "declaration";
+
+/** No answer from the server at all: fetch rejected, the request timed out, or the browser is offline. */
+function isNetworkFailure(failure: unknown): boolean {
+  if (apiErrorCode(failure) !== null) return false;
+  return (
+    failure instanceof TypeError ||
+    (failure instanceof DOMException && failure.name === "TimeoutError") ||
+    !navigator.onLine
+  );
+}
 type Answer = { questionId: string; answerId: string };
 
 /**
@@ -27,17 +37,29 @@ export function SafetyTestFlow({ onPassed, onClose }: { onPassed(): void; onClos
   // Made at the first tap on Ik ga akkoord and sent unchanged on every retry, so a resend after a
   // lost answer stores one clearance.
   const clearance = useRef<{ id: string; passedAt: string } | null>(null);
+  // Set before `sending` can disable the button, so a double tap sends once.
+  const accepting = useRef(false);
+  // Closed while the request was on its way: the clearance is stored, but nothing runs.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const pass = usePassSafetyTest();
   const { reportNetwork } = useConnection();
   const { questions } = SAFETY_TEST;
 
   async function accept() {
+    if (accepting.current) return;
     clearance.current ??= { id: newId(), passedAt: new Date().toISOString() };
     setError(null);
     if (!navigator.onLine) {
       setError(offlineMessage);
       return;
     }
+    accepting.current = true;
     try {
       // Resolves after me is refetched, so `onPassed` sees the clearance.
       await pass.mutateAsync({
@@ -46,15 +68,15 @@ export function SafetyTestFlow({ onPassed, onClose }: { onPassed(): void; onClos
         answers,
       });
     } catch (failure) {
-      // No answer from the server at all: fetch rejected, or the browser went offline meanwhile.
-      const network =
-        apiErrorCode(failure) === null && (failure instanceof TypeError || !navigator.onLine);
+      const network = isNetworkFailure(failure);
       reportNetwork(!network);
-      setError(network ? offlineMessage : connectionMessage);
+      if (open.current) setError(network ? offlineMessage : connectionMessage);
       return;
+    } finally {
+      accepting.current = false;
     }
     reportNetwork(true);
-    onPassed();
+    if (open.current) onPassed();
   }
 
   if (step === "explanation") {

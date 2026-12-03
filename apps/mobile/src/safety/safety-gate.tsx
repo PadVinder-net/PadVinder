@@ -1,4 +1,5 @@
-import { useMe } from "@padvinder/api-client";
+import { meQueryOptions } from "@padvinder/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { SAFETY_TEST, seasonOf, type MeResponse } from "@padvinder/contracts";
 import { SafetyTestActionSheet, SafetyTestExplanation } from "@padvinder/ui";
 import {
@@ -91,13 +92,18 @@ function useOverlayHistory(onBack: () => void) {
  * logged in; the app behind an open overlay is `inert`.
  */
 export function SafetyGateProvider({ children }: { children: ReactNode }) {
-  const me = useMe();
+  // `AuthGate` keeps me current; mounting here asks for nothing more.
+  const me = useQuery({ ...meQueryOptions(), refetchOnMount: false });
   const current = me.data ? hasCurrentClearance(me.data, new Date()) : false;
   const currentRef = useRef(current);
   currentRef.current = current;
   const [sheet, setSheet] = useState<{ next: () => void } | null>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
-  const history = useOverlayHistory(() => setOverlay(null));
+  // The sheet and the test after it share one history entry: back closes whichever is open.
+  const history = useOverlayHistory(() => {
+    setSheet(null);
+    setOverlay(null);
+  });
 
   const openTest = useCallback(
     (next?: () => void) => {
@@ -110,8 +116,12 @@ export function SafetyGateProvider({ children }: { children: ReactNode }) {
     () => ({
       current,
       requireClearance: (next) => {
-        if (currentRef.current) next();
-        else setSheet({ next });
+        if (currentRef.current) {
+          next();
+          return;
+        }
+        history.enter();
+        setSheet({ next });
       },
       openTest,
       readExplanation: () => {
@@ -135,7 +145,10 @@ export function SafetyGateProvider({ children }: { children: ReactNode }) {
             setSheet(null);
             openTest(sheet.next);
           }}
-          onLater={() => setSheet(null)}
+          onLater={() => {
+            setSheet(null);
+            history.leave();
+          }}
         />
       ) : null}
       {overlay?.kind === "test" ? (

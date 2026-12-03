@@ -273,6 +273,8 @@ Recorded while building. One line each: what, and why.
 - 3 December 2026: `useSafetyGate()` also has `readExplanation()`, so the explanation read again from Meer is the same modal overlay with its own history entry, not a second copy of that logic in the screen.
 - 3 December 2026: `SafetyTestFrame` is `aria-modal` and takes the focus, and `SafetyGateProvider` makes the app behind an open overlay `inert`, so the page behind cannot be reached.
 - 3 December 2026: `mockFetch` (`@padvinder/api-client/testing`) also takes a function answer, so a test can read a request's body and fail a request without an answer.
-- 3 December 2026: the test "saving the name shows the app" answers me with the name after the `PATCH`, as the server does, because the gate's `useMe` refetches me when the app appears.
 - 3 December 2026: `grantSafetyClearance` makes the ID with PostgreSQL's `uuidv7()` and imports `seasonOf` and `SAFETY_TEST` from the contracts' source by path, because the root has no workspace packages.
 - 3 December 2026: the existing field-queue bullet of `docs/agents/drain-checks.md` moved into the new section "The field queue", so its rule lives in one place.
+- 3 December 2026: `usePassSafetyTest` gives up after 20 s (`PASS_SAFETY_TEST_TIMEOUT_MS`, an `AbortSignal.timeout` on the request), shown as offline, so a hung request does not leave "Ik ga akkoord" sending for good.
+- 3 December 2026: `SafetyGateProvider` reads me with `refetchOnMount: false`, because `AuthGate` keeps me current and the gate must not add a request.
+- 3 December 2026: the action sheet pushes the history entry the test then takes over, so the back gesture closes the sheet too, running nothing.

@@ -3,7 +3,7 @@ import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing"
 import { SAFETY_TEST, seasonOf, type MeResponse } from "@padvinder/contracts";
 import { meFixture } from "@padvinder/contracts/fixtures";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { hasCurrentClearance, SafetyGateProvider, useSafetyGate } from "./safety-gate";
@@ -255,4 +255,119 @@ test("a refused test shows the connection text and runs nothing", async () => {
     await screen.findByText("Het lukt nu niet. Controleer je verbinding en probeer het opnieuw."),
   ).toBeVisible();
   expect(next).not.toHaveBeenCalled();
+});
+
+/** Answers a pass request only when the test calls `answer`. */
+function mockHeldServer() {
+  let release: (response: Response) => void = () => {};
+  const sent: unknown[] = [];
+  let passed = false;
+  mockFetch({
+    "/api/me": () => (passed ? cleared : meFixture),
+    "POST /api/safety-clearances": async (request: Request) => {
+      sent.push(await request.json());
+      const response = await new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+      passed = true;
+      return response;
+    },
+  });
+  return { sent, answer: () => release(created()) };
+}
+
+async function reachDeclaration(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Controleer" }));
+  await user.click(await screen.findByRole("button", { name: "Start de toets" }));
+  await user.click(await screen.findByRole("button", { name: "Verder" }));
+  await answerAll(user);
+  await tickAll(user);
+}
+
+test("a pass that arrives after Sluit runs nothing and leaves a reopened test alone", async () => {
+  const server = mockHeldServer();
+  const user = userEvent.setup();
+  const next = vi.fn();
+  const { client } = renderGate(meFixture, next);
+  await reachDeclaration(user);
+  await user.click(screen.getByRole("button", { name: "Ik ga akkoord" }));
+  await waitFor(() => expect(server.sent).toHaveLength(1));
+  await user.click(screen.getByRole("button", { name: "Sluit" }));
+  await user.click(screen.getByRole("button", { name: "Controleer" }));
+  await user.click(await screen.findByRole("button", { name: "Start de toets" }));
+  expect(await explanationHeading()).toBeVisible();
+  const back = vi.spyOn(window.history, "back");
+
+  server.answer();
+  // The clearance is stored all the same: me is refetched and has it.
+  await waitFor(() => expect(client.getQueryData(getMeQueryKey())).toEqual(cleared));
+  expect(next).not.toHaveBeenCalled();
+  expect(back).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog", { name: SAFETY_TEST.explanation.title })).toBeVisible();
+});
+
+test("a double tap on Ik ga akkoord runs the action once", async () => {
+  const server = mockHeldServer();
+  const user = userEvent.setup();
+  const next = vi.fn();
+  renderGate(meFixture, next);
+  await reachDeclaration(user);
+  const accept = screen.getByRole("button", { name: "Ik ga akkoord" });
+  // Two taps before the button can show that it is sending.
+  act(() => {
+    accept.click();
+    accept.click();
+  });
+  await waitFor(() => expect(server.sent).toHaveLength(1));
+  server.answer();
+  await waitFor(() => expect(next).toHaveBeenCalledOnce());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(next).toHaveBeenCalledOnce();
+  expect(server.sent).toHaveLength(1);
+});
+
+test("a request that times out shows the offline text and keeps the ticks", async () => {
+  mockServer([
+    () => {
+      throw new DOMException("Timed out", "TimeoutError");
+    },
+  ]);
+  const user = userEvent.setup();
+  const next = vi.fn();
+  renderGate(meFixture, next);
+  await reachDeclaration(user);
+  await user.click(screen.getByRole("button", { name: "Ik ga akkoord" }));
+  expect(await screen.findByText(offlineText)).toBeVisible();
+  for (const box of screen.getAllByRole("checkbox")) expect(box).toBeChecked();
+  expect(screen.getByRole("button", { name: "Ik ga akkoord" })).toBeEnabled();
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("the back gesture closes the action sheet and runs nothing", async () => {
+  mockServer([]);
+  const user = userEvent.setup();
+  const next = vi.fn();
+  renderGate(meFixture, next);
+  await user.click(screen.getByRole("button", { name: "Controleer" }));
+  expect(await screen.findByText(/Doe eerst de veiligheidstoets/)).toBeVisible();
+  window.history.back();
+  await waitFor(() => expect(screen.queryByText(/Doe eerst de veiligheidstoets/)).toBeNull());
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("Niet nu removes the sheet's history entry", async () => {
+  mockServer([]);
+  const back = vi.spyOn(window.history, "back");
+  const user = userEvent.setup();
+  renderGate(meFixture, vi.fn());
+  await user.click(screen.getByRole("button", { name: "Controleer" }));
+  await user.click(await screen.findByRole("button", { name: "Niet nu" }));
+  expect(back).toHaveBeenCalledOnce();
+});
+
+test("the gate does not fetch me again when it mounts", async () => {
+  const { calls } = mockFetch({ "/api/me": meFixture });
+  renderGate(meFixture, vi.fn());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls).not.toContain("/api/me");
 });

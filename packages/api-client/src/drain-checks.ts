@@ -54,10 +54,13 @@ export function useAnimalSuggestions(organizationId: string | undefined) {
   });
 }
 
+/** As the field queue's send: a hung request must not leave "Ik ga akkoord" sending for good. */
+export const PASS_SAFETY_TEST_TIMEOUT_MS = 20_000;
+
 /**
- * Sends a passed safety test. Throws the API's error body. On success me is refetched (it holds
- * `safetyClearance`) and `onPassed` runs. The callback is an option, never a `mutate` callback, so
- * a resend runs it too.
+ * Sends a passed safety test. Throws the API's error body, or a `TimeoutError` after
+ * `PASS_SAFETY_TEST_TIMEOUT_MS`. On success me is refetched (it holds `safetyClearance`) and
+ * `onPassed` runs. The callback is an option, never a `mutate` callback, so a resend runs it too.
  */
 export function usePassSafetyTest({
   onPassed,
@@ -65,7 +68,11 @@ export function usePassSafetyTest({
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: PassSafetyTestRequestInput): Promise<SafetyClearance> => {
-      const { data } = await passSafetyTest({ body, throwOnError: true });
+      const { data } = await passSafetyTest({
+        body,
+        throwOnError: true,
+        signal: AbortSignal.timeout(PASS_SAFETY_TEST_TIMEOUT_MS),
+      });
       return data;
     },
     onSuccess: (clearance) => {
