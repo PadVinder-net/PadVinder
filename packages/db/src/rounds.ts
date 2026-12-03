@@ -311,7 +311,6 @@ export async function getRoundDetail(
     // A collation has no Drizzle operator.
     .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
   const checks = await selectDrainChecks(db, eq(drainChecks.roundId, roundId));
-  const now = new Date();
 
   return {
     userId: round.userId,
@@ -327,7 +326,7 @@ export async function getRoundDetail(
       },
     },
     drains: onRoute.map(toRoundDrain),
-    checks: checks.map((check) => toDrainCheck(check, now)),
+    checks: checks.map(toDrainCheck),
     extraDrains: extra.map((row) => toRoundDrain({ ...row, position: null })),
   };
 }

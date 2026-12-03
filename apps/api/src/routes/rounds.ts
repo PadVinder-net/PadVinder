@@ -1,6 +1,5 @@
 import {
   apiErrorCodes,
-  MAX_CLOCK_AHEAD_MS,
   roundDetailSchema,
   roundSchema,
   runningRoundResponseSchema,
@@ -22,6 +21,7 @@ import {
 } from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { assertNotAhead } from "../clock";
 import { apiError, errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
 
@@ -29,15 +29,6 @@ const roundParamsSchema = z.object({ roundId: z.uuid() });
 
 const idInUse = () => apiError(409, apiErrorCodes.idInUse, "This id belongs to another round");
 const notFound = () => apiError(404, apiErrorCodes.notFound, "Round not found");
-
-/** 400 at `field` when the phone's moment lies more than `MAX_CLOCK_AHEAD_MS` after `now`. */
-function assertNotAhead(moment: Date, now: Date, field: string): void {
-  if (moment.getTime() - now.getTime() > MAX_CLOCK_AHEAD_MS) {
-    throw apiError(400, apiErrorCodes.invalidRequest, `${field} is ahead of the server`, [
-      { path: field, message: "Too far ahead of the server's clock" },
-    ]);
-  }
-}
 
 export const roundRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   // A field write, sent through the app's queue: a resend after a lost answer gets the stored
@@ -67,7 +58,6 @@ export const roundRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         return toRound(stored);
       }
       const startedAt = new Date(body.startedAt);
-      assertNotAhead(startedAt, actor.now, "startedAt");
       const target = await getRoundTarget(db, body.transectId);
       if (!target) throw apiError(404, apiErrorCodes.notFound, "Transect not found");
       authorize(actor, {
@@ -75,6 +65,7 @@ export const roundRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         target: { workingGroupId: target.workingGroupId, organizationId: target.organizationId },
         at: startedAt,
       });
+      assertNotAhead(startedAt, actor.now, "startedAt");
       const result = await startRound(db, {
         id: body.id,
         userId: actor.userId,

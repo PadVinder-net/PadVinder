@@ -190,7 +190,7 @@ export async function getAppMap(
   const ownChecksOf = new Map<string, DrainCheck[]>();
   for (const record of read.ownChecks) {
     const list = ownChecksOf.get(record.drainId) ?? [];
-    list.push(toDrainCheck(record, now));
+    list.push(toDrainCheck(record));
     ownChecksOf.set(record.drainId, list);
   }
 

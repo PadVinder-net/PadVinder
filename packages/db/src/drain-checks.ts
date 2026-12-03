@@ -119,10 +119,9 @@ export async function selectDrainChecks(
 
 /**
  * The check as its maker sees it. The maker may change it until `CHECK_CHANGE_WINDOW_MS` after
- * it arrived; it counts as changed once `updatedAt` is after `receivedAt`. `now` is the moment of
- * the answer: the window itself depends only on `receivedAt`.
+ * it arrived; it counts as changed once `updatedAt` is after `receivedAt`.
  */
-export function toDrainCheck(record: DrainCheckRecord, _now: Date): DrainCheck {
+export function toDrainCheck(record: DrainCheckRecord): DrainCheck {
   return {
     id: record.id,
     drainId: record.drainId,

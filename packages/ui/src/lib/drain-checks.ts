@@ -1,5 +1,7 @@
 import {
   amsterdamDaysBetween,
+  DELETED_ACCOUNT_NAME,
+  FORMER_MEMBER_NAME,
   type CheckPerson,
   type DrainCheck,
   type DrainCheckStatus,
@@ -91,8 +93,8 @@ export function checkPersonText(person: CheckPerson): string {
     case "organizationAdmin":
       return "Een beheerder";
     case "formerMember":
-      return "Voormalig lid";
+      return FORMER_MEMBER_NAME;
     case "deletedAccount":
-      return "Verwijderd account";
+      return DELETED_ACCOUNT_NAME;
   }
 }

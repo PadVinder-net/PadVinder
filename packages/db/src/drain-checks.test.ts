@@ -351,7 +351,7 @@ test("toDrainCheck allows a change until 24 hours after the check arrived", asyn
   const userId = await newUser();
   const result = await record(userId, {}, "2027-03-01T19:01:00Z");
   if (result.outcome !== "created") throw new Error(result.outcome);
-  expect(toDrainCheck(result.check, at("2027-03-05T00:00:00Z")).mayChangeUntil).toBe(
+  expect(toDrainCheck(result.check).mayChangeUntil).toBe(
     new Date(at("2027-03-01T19:01:00Z").getTime() + CHECK_CHANGE_WINDOW_MS).toISOString(),
   );
 });

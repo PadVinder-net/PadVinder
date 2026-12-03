@@ -1,15 +1,17 @@
-import type {
-  AuditAction,
-  AuditActionGroup,
-  AuditLogEntry,
-  AuditLogPerson,
+import {
+  DELETED_ACCOUNT_NAME,
+  FORMER_MEMBER_NAME,
+  type AuditAction,
+  type AuditActionGroup,
+  type AuditLogEntry,
+  type AuditLogPerson,
 } from "@padvinder/contracts";
 import { displayName } from "./display-name";
 
 /** The fixed text for each kind of person the reader may not see by name. */
 const personTexts: Record<Exclude<AuditLogPerson["kind"], "named">, string> = {
-  former_member: "Voormalig lid",
-  deleted_account: "Verwijderd account",
+  former_member: FORMER_MEMBER_NAME,
+  deleted_account: DELETED_ACCOUNT_NAME,
   platform_admin: "Hoofdbeheerder",
   system: "Systeem",
 };

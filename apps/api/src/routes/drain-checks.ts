@@ -3,7 +3,6 @@ import {
   apiErrorCodes,
   createDrainCheckRequestSchema,
   drainCheckSchema,
-  MAX_CLOCK_AHEAD_MS,
   updateDrainCheckRequestSchema,
   type AnimalSuggestions,
   type DrainCheck,
@@ -23,6 +22,7 @@ import {
 } from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { assertNotAhead } from "../clock";
 import { apiError, errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
 
@@ -59,15 +59,13 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       const stored = await findDrainCheck(db, body.id);
       if (stored) {
         if (stored.userId !== actor.userId) throw idInUse();
-        return toDrainCheck(stored, actor.now);
+        return toDrainCheck(stored);
       }
       const target = await getDrainCheckTarget(db, body.drainId);
       if (!target) throw apiError(404, apiErrorCodes.notFound, "Drain not found");
       const observedAt = new Date(body.observedAt);
       authorize(actor, { action: "drainCheck.record", target, at: observedAt });
-      if (observedAt.getTime() - actor.now.getTime() > MAX_CLOCK_AHEAD_MS) {
-        throw invalidAt("observedAt", "Too far ahead of the server's clock");
-      }
+      assertNotAhead(observedAt, actor.now, "observedAt");
       const speciesIssues = await unknownSpeciesIssues(db, body.animals);
       if (speciesIssues.length > 0) {
         throw apiError(400, apiErrorCodes.invalidRequest, "Unknown species", speciesIssues);
@@ -76,9 +74,9 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       switch (result.outcome) {
         case "created":
           reply.code(201);
-          return toDrainCheck(result.check, actor.now);
+          return toDrainCheck(result.check);
         case "existing":
-          return toDrainCheck(result.check, actor.now);
+          return toDrainCheck(result.check);
         case "id_in_use":
           throw idInUse();
         case "drain_not_found":
@@ -116,7 +114,7 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
         userId: actor.userId,
       });
       if (!check) throw notFound();
-      return toDrainCheck(check, actor.now);
+      return toDrainCheck(check);
     },
   );
 
@@ -147,7 +145,7 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       switch (result.outcome) {
         case "changed":
         case "unchanged":
-          return toDrainCheck(result.check, actor.now);
+          return toDrainCheck(result.check);
         case "not_found":
           throw notFound();
         case "locked":

@@ -1,7 +1,6 @@
 import {
   apiErrorCodes,
   gradeSafetyTest,
-  MAX_CLOCK_AHEAD_MS,
   passSafetyTestRequestSchema,
   SAFETY_TEST,
   safetyClearanceSchema,
@@ -14,6 +13,7 @@ import {
   type SafetyClearanceRecord,
 } from "@padvinder/db";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { assertNotAhead } from "../clock";
 import { apiError, errorResponses } from "../errors";
 import { authorize } from "../permissions/rules";
 
@@ -58,6 +58,7 @@ export const safetyClearanceRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (a
         if (stored.userId !== actor.userId) throw idInUse();
         return toSafetyClearance(stored);
       }
+      assertNotAhead(new Date(body.passedAt), actor.now, "passedAt");
       if (body.testVersion !== SAFETY_TEST.version) {
         throw apiError(400, apiErrorCodes.invalidRequest, "Not the current test version", [
           { path: "testVersion", message: "Not the current test version" },
@@ -69,11 +70,6 @@ export const safetyClearanceRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (a
         ]);
       }
       const passedAt = new Date(body.passedAt);
-      if (passedAt.getTime() - actor.now.getTime() > MAX_CLOCK_AHEAD_MS) {
-        throw apiError(400, apiErrorCodes.invalidRequest, "passedAt is ahead of the server", [
-          { path: "passedAt", message: "Too far ahead of the server's clock" },
-        ]);
-      }
       const result = await recordSafetyClearance(db, {
         id: body.id,
         userId: actor.userId,

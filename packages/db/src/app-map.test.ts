@@ -362,7 +362,7 @@ test("the map carries each drain's status and the person's own changeable checks
     userId: me,
   });
   const [ownRecord] = await selectDrainChecks(t!.db, eq(drainChecks.id, own));
-  expect(drainOf(map, "D-1").ownChecks).toEqual([toDrainCheck(ownRecord!, NOW)]);
+  expect(drainOf(map, "D-1").ownChecks).toEqual([toDrainCheck(ownRecord!)]);
   expect(drainOf(map, "D-1").checkStatus).toMatchObject({ status: "recentlyChecked" });
   expect(drainOf(map, "D-2").ownChecks).toEqual([]);
   expect(drainOf(map, "D-2").checkStatus).toMatchObject({ status: "recentlyChecked" });

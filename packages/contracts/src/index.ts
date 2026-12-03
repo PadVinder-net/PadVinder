@@ -30,3 +30,4 @@ export * from "./check-status";
 export * from "./official-species";
 export * from "./safety-test";
 export * from "./seasons";
+export * from "./person-names";

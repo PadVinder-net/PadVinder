@@ -154,6 +154,14 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
 export function relationTo(actor: Actor, target: WorkingGroupTarget): Relation {
   if (actor.isPlatformAdmin) return "platformAdmin";
   if (actor.adminOfOrganizationIds.includes(target.organizationId)) return "organizationAdmin";
+  return groupMembershipRelationTo(actor, target);
+}
+
+/** The actor's membership of a working group alone, without any admin role. */
+function groupMembershipRelationTo(
+  actor: Actor,
+  target: WorkingGroupTarget,
+): "coordinator" | "volunteer" | "outsider" {
   const membership = actor.memberships.find(
     (m) => m.workingGroupId === target.workingGroupId && m.organizationId === target.organizationId,
   );
@@ -178,6 +186,14 @@ export function memberRelationTo(
 ): "platformAdmin" | "organizationAdmin" | "coordinator" | "volunteer" | "outsider" {
   const admin = organizationRelationTo(actor, target);
   if (admin !== "outsider") return admin;
+  return membershipRelationTo(actor, target);
+}
+
+/** The actor's memberships of an organization's active working groups alone, without any admin role. */
+function membershipRelationTo(
+  actor: Actor,
+  target: OrganizationTarget,
+): "coordinator" | "volunteer" | "outsider" {
   const inOrganization = actor.memberships.filter(
     (m) => m.organizationId === target.organizationId,
   );
@@ -194,9 +210,8 @@ export function fieldRelationTo(
   actor: Actor,
   target: OrganizationTarget,
 ): "organizationAdmin" | "coordinator" | "volunteer" | "outsider" {
-  const relation = memberRelationTo({ ...actor, isPlatformAdmin: false }, target);
-  if (relation === "platformAdmin") throw new Error("A platform admin flag was left in");
-  return relation;
+  if (actor.adminOfOrganizationIds.includes(target.organizationId)) return "organizationAdmin";
+  return membershipRelationTo(actor, target);
 }
 
 /** The actions that need a safety clearance for the season of their `at`, once the roles allow them. */
@@ -226,7 +241,7 @@ function decideByRoles(
       const relation = fieldRelationTo(actor, permission.target);
       if (relation === "outsider") return "hidden";
       if (relation === "organizationAdmin") return "allowed";
-      return relationTo({ ...actor, isPlatformAdmin: false }, permission.target) === "outsider"
+      return groupMembershipRelationTo(actor, permission.target) === "outsider"
         ? "forbidden"
         : "allowed";
     }
