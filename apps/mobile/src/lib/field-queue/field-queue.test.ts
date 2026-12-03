@@ -56,6 +56,16 @@ function fakeTimers() {
   };
 }
 
+/** Another tab holds the lock while `busy` is true, so nothing is sent in this one. */
+function lockHeldElsewhere() {
+  const lock = { busy: true };
+  const locks = {
+    request: (_name: string, _options: LockOptions, callback: (lock: Lock | null) => unknown) =>
+      callback(lock.busy ? null : { name: "padvinder-field-queue", mode: "exclusive" }),
+  } as unknown as LockManager;
+  return { lock, locks };
+}
+
 function fakeLocks() {
   let held = false;
   return {
@@ -95,6 +105,7 @@ function setup(
   const sent: Request[] = [];
   const done: string[] = [];
   const network: boolean[] = [];
+  const loggedOut: number[] = [];
   const timers = fakeTimers();
   const queue: FieldQueue = createFieldQueue({
     store,
@@ -106,9 +117,10 @@ function setup(
     onChange: () => {},
     onDone: (done_) => done.push(done_.id),
     onNetwork: (ok) => network.push(ok),
+    onLoggedOut: () => loggedOut.push(sent.length),
     setTimer: timers.setTimer,
   });
-  return { queue, sent, done, network, timers };
+  return { queue, sent, done, network, loggedOut, timers };
 }
 
 // The store hands back copies, so a request is recognized by its contents.
@@ -210,7 +222,7 @@ describe("field queue", () => {
 
   it("a 401 keeps every item, marks none refused, and sending resumes after start(sameAccount)", async () => {
     let loggedIn = false;
-    const { queue, sent, timers } = setup(() =>
+    const { queue, sent, loggedOut, timers } = setup(() =>
       loggedIn ? { status: 201, code: null } : { status: 401, code: "not_logged_in" },
     );
     const [first, second] = [check(), check()];
@@ -219,6 +231,8 @@ describe("field queue", () => {
     await queue.start("account-1");
 
     expect(sent).toEqual([first.request]);
+    // The app asks who is logged in, which leads to the login screen.
+    expect(loggedOut).toEqual([1]);
     expect(await store.list("account-1")).toEqual([first, second]);
     expect(timers.pending).toEqual([]);
 
@@ -430,7 +444,8 @@ describe("field queue", () => {
   });
 
   it("removing a refused start sends its waiting checks without the round and drops its stop", async () => {
-    const { queue, sent } = setup(() => ({ status: 201, code: null }));
+    const { lock, locks } = lockHeldElsewhere();
+    const { queue, sent } = setup(() => ({ status: 201, code: null }), { locks });
     const start: FieldQueueItem = {
       ...startRound("round-1"),
       state: "refused",
@@ -439,9 +454,11 @@ describe("field queue", () => {
     const inRound = check("round-1");
     const stop = stopRound("round-1");
     await putAll(start, inRound, stop);
+    await queue.start("account-1");
 
     await queue.remove(start.id);
-    await queue.start("account-1");
+    lock.busy = false;
+    await queue.kick();
 
     expect(sent).toEqual([
       { ...inRound.request, body: { ...(inRound.request.body as object), roundId: null } },
@@ -450,7 +467,8 @@ describe("field queue", () => {
   });
 
   it("remove deletes a refused item and refuses to delete a waiting one", async () => {
-    const { queue } = setup(() => ({ status: 201, code: null }));
+    const { locks } = lockHeldElsewhere();
+    const { queue } = setup(() => ({ status: 201, code: null }), { locks });
     const refused: FieldQueueItem = {
       ...check(),
       state: "refused",
@@ -458,10 +476,27 @@ describe("field queue", () => {
     };
     const waiting = check();
     await putAll(refused, waiting);
+    await queue.start("account-1");
 
     await queue.remove(refused.id);
     await expect(queue.remove(waiting.id)).rejects.toThrow();
 
     expect(await store.list("account-1")).toEqual([waiting]);
+  });
+
+  it("remove refuses another account's refused item", async () => {
+    const { locks } = lockHeldElsewhere();
+    const { queue } = setup(() => ({ status: 201, code: null }), { locks });
+    const theirs: FieldQueueItem = {
+      ...check(null, "account-2"),
+      state: "refused",
+      refusal: { status: 404, code: "not_found" },
+    };
+    await putAll(theirs);
+    await queue.start("account-1");
+
+    await expect(queue.remove(theirs.id)).rejects.toThrow("another account");
+
+    expect(await store.list("account-2")).toEqual([theirs]);
   });
 });

@@ -148,6 +148,7 @@ export { CrashScreen, type CrashScreenProps } from "./components/problem-report/
 export { CrashFlow, type CrashFlowProps } from "./components/problem-report/crash-flow";
 export {
   captureCrash,
+  captureHandledError,
   lastErrorEventId,
   sentErrorEventId,
   setBrowserMonitoringUser,

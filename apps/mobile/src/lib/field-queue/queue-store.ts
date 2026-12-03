@@ -1,4 +1,4 @@
-import { openDB } from "idb";
+import { openDB, type IDBPDatabase } from "idb";
 import { FIELD_QUEUE_DB, FIELD_QUEUE_DB_VERSION, type FieldQueueItem } from "./queue-item";
 
 export type FieldQueueStore = {
@@ -12,38 +12,85 @@ export type FieldQueueStore = {
   close(): void;
 };
 
+function isClosedConnection(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === "InvalidStateError";
+}
+
+/**
+ * Opens the store; rejects when the database cannot be opened. The connection lasts the session,
+ * so the store opens a new one when the browser drops it (`terminated`, or an operation failing
+ * with an `InvalidStateError`), and closes it when a later version of the database waits for it.
+ */
 export async function openFieldQueueStore(): Promise<FieldQueueStore> {
-  const db = await openDB(FIELD_QUEUE_DB, FIELD_QUEUE_DB_VERSION, {
-    upgrade(database) {
-      const items = database.createObjectStore("items", { keyPath: "id" });
-      items.createIndex("byAccount", ["accountId", "id"]);
-    },
-  });
+  let connection: Promise<IDBPDatabase> | null = null;
+  let closed = false;
+
+  function forget(opening: Promise<IDBPDatabase>) {
+    if (connection === opening) connection = null;
+  }
+
+  function database(): Promise<IDBPDatabase> {
+    if (closed) return Promise.reject(new Error("The field queue store is closed"));
+    if (connection) return connection;
+    const opening: Promise<IDBPDatabase> = openDB(FIELD_QUEUE_DB, FIELD_QUEUE_DB_VERSION, {
+      upgrade(db) {
+        const items = db.createObjectStore("items", { keyPath: "id" });
+        items.createIndex("byAccount", ["accountId", "id"]);
+      },
+      blocking() {
+        forget(opening);
+        void opening.then((db) => db.close());
+      },
+      terminated: () => forget(opening),
+    });
+    connection = opening;
+    opening.catch(() => forget(opening));
+    return opening;
+  }
+
+  async function withDatabase<T>(operation: (db: IDBPDatabase) => Promise<T>): Promise<T> {
+    const current = database();
+    try {
+      return await operation(await current);
+    } catch (error) {
+      if (!isClosedConnection(error)) throw error;
+      forget(current);
+      return operation(await database());
+    }
+  }
+
+  await database();
 
   return {
-    async put(item) {
-      await db.put("items", item);
-    },
-    get: (id) => db.get("items", id),
+    put: (item) => withDatabase(async (db) => void (await db.put("items", item))),
+    get: (id) => withDatabase((db) => db.get("items", id)),
     list: (accountId) =>
-      db.getAllFromIndex(
-        "items",
-        "byAccount",
-        IDBKeyRange.bound([accountId, ""], [accountId, "\uffff"]),
+      withDatabase((db) =>
+        db.getAllFromIndex(
+          "items",
+          "byAccount",
+          IDBKeyRange.bound([accountId, ""], [accountId, "￿"]),
+        ),
       ),
-    async delete(id) {
-      await db.delete("items", id);
+    delete: (id) => withDatabase((db) => db.delete("items", id)),
+    update: (id, change) =>
+      withDatabase(async (db) => {
+        const tx = db.transaction("items", "readwrite");
+        const current = await tx.store.get(id);
+        if (current) {
+          const next = change(current);
+          if (next === null) await tx.store.delete(id);
+          else await tx.store.put(next);
+        }
+        await tx.done;
+      }),
+    close() {
+      closed = true;
+      void connection?.then(
+        (db) => db.close(),
+        () => {},
+      );
+      connection = null;
     },
-    async update(id, change) {
-      const tx = db.transaction("items", "readwrite");
-      const current = await tx.store.get(id);
-      if (current) {
-        const next = change(current);
-        if (next === null) await tx.store.delete(id);
-        else await tx.store.put(next);
-      }
-      await tx.done;
-    },
-    close: () => db.close(),
   };
 }

@@ -9,6 +9,7 @@ import * as Sentry from "@sentry/react";
 import { afterEach, expect, test } from "vitest";
 import {
   captureCrash,
+  captureHandledError,
   lastErrorEventId,
   sentErrorEventId,
   setBrowserMonitoringUser,
@@ -263,6 +264,19 @@ test("a crash is reported once per error, as unhandled, and answers its event's 
   expect(t.events()[0]!.exception!.values![0]!.mechanism).toMatchObject({ handled: false });
   // Another error is another crash.
   expect(captureCrash(new Error("render failed"))).not.toBe(id);
+});
+
+test("a handled error is reported as handled, and not at all with Sentry off", async () => {
+  captureHandledError(new Error("before the start"));
+  const t = testTransport();
+  start(t);
+  captureHandledError(new Error("queue failed"));
+  await Sentry.flush(2000);
+  expect(t.events()).toHaveLength(1);
+  expect(t.events()[0]!.exception!.values![0]).toMatchObject({
+    value: "queue failed",
+    mechanism: { handled: true },
+  });
 });
 
 test("a crash dropped by the cap gives no event ID to link a report to", async () => {

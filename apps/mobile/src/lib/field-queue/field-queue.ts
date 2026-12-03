@@ -15,6 +15,8 @@ export type FieldQueueDeps = {
   onChange(): void;
   onDone(item: FieldQueueItem): void;
   onNetwork(ok: boolean): void;
+  /** A 401: the app asks who is logged in, so an ended session leads to the login screen. */
+  onLoggedOut(): void;
   setTimer?: typeof setTimeout;
 };
 
@@ -25,7 +27,7 @@ export type FieldQueue = {
   enqueue(item: FieldQueueItem): Promise<void>;
   /** Resolves when the run it started or joined has ended. */
   kick(): Promise<void>;
-  /** Deletes a refused item; rejects for a waiting one. */
+  /** Deletes a refused item of the started account; rejects for a waiting one or another's. */
   remove(itemId: string): Promise<void>;
 };
 
@@ -138,6 +140,7 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
         case "retry":
           return retryLater(next);
         case "loggedOut":
+          deps.onLoggedOut();
           return;
         default: {
           const unknown: never = result;
@@ -223,6 +226,7 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
     async remove(itemId) {
       const item = await store.get(itemId);
       if (!item) return;
+      if (item.accountId !== accountId) throw new Error("The item belongs to another account");
       if (item.state !== "refused") throw new Error("Only a refused item can be removed");
       // Without the start, nothing else would take its round's waiting items off the round.
       await detachRound(item);

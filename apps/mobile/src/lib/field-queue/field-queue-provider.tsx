@@ -2,9 +2,11 @@ import {
   apiErrorCode,
   refetchAppMap,
   refetchDrainCheck,
+  refetchMe,
   refetchRounds,
   requestApi,
 } from "@padvinder/api-client";
+import { captureHandledError } from "@padvinder/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -68,7 +70,7 @@ export function useFieldQueue(): FieldQueueValue {
 /**
  * The field queue of one account. Mount it with `key={accountId}`, so another account gets a
  * queue of its own. It sends from mount on, and again when the connection is back or the app is
- * visible again.
+ * visible again; then it also reads the store again, as another tab may have changed it.
  */
 export function FieldQueueProvider({
   accountId,
@@ -80,7 +82,9 @@ export function FieldQueueProvider({
   const queryClient = useQueryClient();
   const [items, setItems] = useState<FieldQueueItem[]>([]);
   const queue = useRef<Promise<FieldQueue> | null>(null);
-  const kick = () => void queue.current?.then((current) => current.kick()).catch(() => {});
+  // A failure of the queue goes to Sentry as the error alone: never an item or its body.
+  const kick = () =>
+    void queue.current?.then((current) => current.kick()).catch(captureHandledError);
   const { online, reportNetwork } = useConnection({ onBackOnline: kick });
 
   useEffect(() => {
@@ -89,12 +93,9 @@ export function FieldQueueProvider({
     const opened = openFieldQueueStore().then((store) => {
       const refresh = () => {
         const mine = ++version;
-        store.list(accountId).then(
-          (list) => {
-            if (!closed && mine === version) setItems(list);
-          },
-          () => {},
-        );
+        store.list(accountId).then((list) => {
+          if (!closed && mine === version) setItems(list);
+        }, captureHandledError);
       };
       const created = createFieldQueue({
         store,
@@ -109,21 +110,27 @@ export function FieldQueueProvider({
           ]).catch(() => {});
         },
         onNetwork: reportNetwork,
+        onLoggedOut: () => void refetchMe(queryClient),
       });
       return { store, queue: created, refresh };
     });
     queue.current = opened.then(({ queue: created, refresh }) => {
       if (!closed) {
         refresh();
-        void created.start(accountId).catch(() => {});
+        void created.start(accountId).catch(captureHandledError);
       }
       return created;
     });
     // Without a store nothing is sent; `enqueue` and `remove` still reject to their caller.
-    queue.current.catch(() => {});
+    queue.current.catch(captureHandledError);
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") kick();
+      if (document.visibilityState !== "visible") return;
+      void opened.then(
+        ({ refresh }) => refresh(),
+        () => {},
+      );
+      kick();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -152,6 +159,7 @@ export function FieldQueueProvider({
       refused: items.filter((item) => item.state === "refused"),
       online,
       async enqueue(item) {
+        if (item.accountId !== accountId) throw new Error("The item belongs to another account");
         if (!queue.current) throw new Error("The field queue is closed");
         await (await queue.current).enqueue(item);
       },
@@ -160,7 +168,7 @@ export function FieldQueueProvider({
         await (await queue.current).remove(itemId);
       },
     }),
-    [items, online],
+    [items, online, accountId],
   );
   return <FieldQueueContext.Provider value={value}>{children}</FieldQueueContext.Provider>;
 }

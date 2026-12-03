@@ -1,14 +1,42 @@
 import type { CreateDrainCheckRequest } from "@padvinder/contracts";
+import { useMe } from "@padvinder/api-client";
 import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { RootLayout } from "../../components/root-layout";
 import { FieldQueueProvider, useFieldQueue } from "./field-queue-provider";
 import { createCheckItem, removeCheckItem } from "./field-writes";
-import { openFieldQueueStore } from "./queue-store";
+import { openFieldQueueStore, type FieldQueueStore } from "./queue-store";
+
+const { captureHandledError, storeFault } = vi.hoisted(() => ({
+  captureHandledError: vi.fn(),
+  storeFault: { open: null as Error | null, list: null as Error | null },
+}));
+
+vi.mock("@padvinder/ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@padvinder/ui")>()),
+  captureHandledError,
+}));
+
+// The real store, unless a test makes opening it or listing its items fail.
+vi.mock("./queue-store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./queue-store")>();
+  return {
+    ...actual,
+    async openFieldQueueStore(): Promise<FieldQueueStore> {
+      if (storeFault.open) throw storeFault.open;
+      const store = await actual.openFieldQueueStore();
+      return {
+        ...store,
+        list: (accountId) =>
+          storeFault.list ? Promise.reject(storeFault.list) : store.list(accountId),
+      };
+    },
+  };
+});
 
 const safetyTestRequired = () =>
   Response.json(
@@ -18,6 +46,9 @@ const safetyTestRequired = () =>
 
 afterEach(() => {
   window.dispatchEvent(new Event("online"));
+  captureHandledError.mockReset();
+  storeFault.open = null;
+  storeFault.list = null;
 });
 
 let queue: ReturnType<typeof useFieldQueue>;
@@ -27,9 +58,28 @@ function Probe() {
   return null;
 }
 
-function renderQueue(accountId: string) {
+/** Watches me, as `AuthGate` does, so a refetch of me sends a request. */
+function MeProbe() {
+  useMe();
+  return null;
+}
+
+function renderQueue(accountId: string, { watchMe = false } = {}) {
   const router = createMemoryRouter([
-    { element: <RootLayout />, children: [{ index: true, element: <Probe /> }] },
+    {
+      element: <RootLayout />,
+      children: [
+        {
+          index: true,
+          element: (
+            <>
+              <Probe />
+              {watchMe ? <MeProbe /> : null}
+            </>
+          ),
+        },
+      ],
+    },
   ]);
   render(
     <QueryClientProvider client={createTestQueryClient()}>
@@ -142,4 +192,73 @@ test("another account's items are neither shown nor sent", async () => {
   } finally {
     store.close();
   }
+});
+
+test("a 401 asks who is logged in again and keeps the item waiting", async () => {
+  const { calls } = mockFetch({
+    "/api/me": { id: "account-401" },
+    "POST /api/drain-checks": Response.json(
+      { statusCode: 401, error: "Unauthorized", message: "x", code: "not_logged_in" },
+      { status: 401 },
+    ),
+  });
+  renderQueue("account-401", { watchMe: true });
+  await waitFor(() => expect(calls.filter((path) => path === "/api/me")).toHaveLength(1));
+
+  await act(() => queue.enqueue(checkItem("account-401")));
+
+  await waitFor(() => expect(calls.filter((path) => path === "/api/me")).toHaveLength(2));
+  expect(queue.waiting).toHaveLength(1);
+  expect(queue.refused).toEqual([]);
+});
+
+test("enqueue rejects an item of another account and stores nothing", async () => {
+  renderQueue("account-own");
+
+  await expect(queue.enqueue(checkItem("account-someone-else"))).rejects.toThrow("another account");
+
+  const store = await openFieldQueueStore();
+  try {
+    expect(await store.list("account-someone-else")).toEqual([]);
+  } finally {
+    store.close();
+  }
+});
+
+test("a failing queue is reported with the error only", async () => {
+  const fault = new Error("list failed");
+  storeFault.list = fault;
+  renderQueue("account-fault");
+
+  await waitFor(() => expect(captureHandledError).toHaveBeenCalledWith(fault));
+  for (const call of captureHandledError.mock.calls) expect(call).toEqual([fault]);
+});
+
+test("a store that cannot be opened is reported, and enqueue rejects to its caller", async () => {
+  const fault = new Error("open failed");
+  storeFault.open = fault;
+  renderQueue("account-no-store");
+
+  await waitFor(() => expect(captureHandledError).toHaveBeenCalledWith(fault));
+  await expect(queue.enqueue(checkItem("account-no-store"))).rejects.toBe(fault);
+});
+
+test("coming to the front shows what another tab changed in the queue", async () => {
+  renderQueue("account-tabs");
+  await act(async () => {});
+
+  // Another tab got a refusal: nothing in this tab sends or changes anything.
+  const store = await openFieldQueueStore();
+  try {
+    await store.put({
+      ...checkItem("account-tabs"),
+      state: "refused",
+      refusal: { status: 403, code: "safety_test_required" },
+    });
+  } finally {
+    store.close();
+  }
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+
+  await screen.findByRole("button", { name: "1 controle is niet bewaard" });
 });
