@@ -37,6 +37,7 @@ for (const [path, storyModule] of Object.entries(storyModules)) {
         (Story.parameters?.visualViewport as VisualViewport | undefined) ?? phoneViewport;
       await page.viewport(viewport.width, viewport.height);
       const screen = await render(<Story />);
+      await Story.play?.({ canvasElement: screen.container });
       await document.fonts.ready;
       // A map draws after its style, tiles, glyphs and sprites arrive (MapView's data-map-state).
       await expect

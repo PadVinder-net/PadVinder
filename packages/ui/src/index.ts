@@ -12,7 +12,7 @@ export {
   TableRow,
 } from "./components/ui/table";
 export { cn } from "./lib/utils";
-export { formatDate, formatDateTime, formatLength } from "./lib/format";
+export { formatDate, formatDateTime, formatLength, formatTime } from "./lib/format";
 export { displayName, nameInSentence, nameOrAddress } from "./lib/display-name";
 export { parseEmailLines, type EmailLines } from "./lib/email-lines";
 export { normalizeCode } from "./lib/code";
@@ -32,6 +32,7 @@ export {
   apiErrorMessage,
   connectionMessage,
   drainFileIssueMessage,
+  fieldWriteRefusalMessage,
   lastLoggedInPlatformAdminMessage,
   loginErrorMessage,
   logOutFailedMessage,
@@ -147,6 +148,7 @@ export { CrashScreen, type CrashScreenProps } from "./components/problem-report/
 export { CrashFlow, type CrashFlowProps } from "./components/problem-report/crash-flow";
 export {
   captureCrash,
+  captureHandledError,
   lastErrorEventId,
   sentErrorEventId,
   setBrowserMonitoringUser,
@@ -228,6 +230,7 @@ export {
   ageText,
   checkPersonText,
   checkResultText,
+  drainCheckOutcomeLabel,
   drainStatusLabel,
   failureReasonLabel,
   lastAttemptText,
@@ -235,3 +238,38 @@ export {
   routeStatusLabel,
 } from "./lib/drain-checks";
 export { StatusChip, type StatusChipProps } from "./components/drain-check/status-chip";
+export { BottomSheet, type BottomSheetProps } from "./components/field/bottom-sheet";
+export {
+  ConnectionBar,
+  connectionBarText,
+  type ConnectionBarProps,
+} from "./components/field/connection-bar";
+export {
+  RefusedItemsSheet,
+  type RefusedItem,
+  type RefusedItemsSheetProps,
+} from "./components/field/refused-items-sheet";
+export {
+  SafetyTestFrame,
+  type SafetyTestFrameProps,
+} from "./components/safety-test/safety-test-frame";
+export {
+  SafetyTestExplanation,
+  type SafetyTestExplanationProps,
+} from "./components/safety-test/safety-test-explanation";
+export {
+  SafetyTestQuestion,
+  type SafetyTestQuestionProps,
+} from "./components/safety-test/safety-test-question";
+export {
+  SafetyTestDeclaration,
+  type SafetyTestDeclarationProps,
+} from "./components/safety-test/safety-test-declaration";
+export {
+  SafetyTestActionSheet,
+  type SafetyTestActionSheetProps,
+} from "./components/safety-test/safety-test-action-sheet";
+export {
+  SafetyClearanceDone,
+  type SafetyClearanceDoneProps,
+} from "./components/safety-test/safety-clearance-done";

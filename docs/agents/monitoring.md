@@ -61,6 +61,7 @@ Google's front end before Sentry's ingest refuses the Alwaysdata service machine
 - **Same rules as the server:** every category off, `traceLifecycle: "static"`; `beforeSend`, `beforeSendTransaction` and `beforeBreadcrumb` scrub through `scrubBrowserEvent` and `scrubBrowserBreadcrumb`, which also strip attribute values from selectors.
 - **At most 10 error events per page load** (`MAX_ERRORS_PER_PAGE_LOAD`), so an error loop costs 10 events, not hundreds.
 - **Little from the page.** Console integration off; INP web vital off (it sends the tapped element's selector). `ui.click` and `ui.input` breadcrumbs keep only the element path as tag names plus a few attribute names (`elementPath`), never text, id, classes or attribute values.
+- **Handled errors.** `captureHandledError(error)` reports an error the app handled but a person must look at (the field queue's failures); pass the error alone, never the data it was working on.
 - **Ignored and recovered.** Offline network errors ("Failed to fetch" and its Safari and Firefox forms) are ignored as the whole message; the API reports its own 5xx. A failed chunk load after a deploy reloads once (`reloadOnPreloadError`).
 - **Tags and release.** `service` (`app` or `portal`) and `app_version`; release is the build's commit (`__GIT_COMMIT__`, from `GIT_COMMIT`, set by `scripts/build-release.sh`; else `dev`).
 - **User.** Only `{ id }`: each app's `AuthGate` sets it via `useBrowserMonitoringUser` (`setBrowserMonitoringUser`) and clears it on logout.

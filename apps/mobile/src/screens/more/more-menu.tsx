@@ -17,6 +17,8 @@ export function MoreMenu({ me }: { me: MeResponse }) {
   const hasMembers =
     directory.data !== undefined &&
     memberListWorkingGroups(me, directory.data.workingGroups).length > 0;
+  // A platform admin's flag alone gives no work in the field (AGENTS.md, "Permissions in code").
+  const fieldWork = me.memberships.length > 0 || me.organizationAdminOf.length > 0;
   const open = requests.groups.reduce((sum, group) => sum + group.requests.length, 0);
 
   return (
@@ -27,6 +29,13 @@ export function MoreMenu({ me }: { me: MeResponse }) {
             Profiel
           </Link>
         </li>
+        {fieldWork ? (
+          <li>
+            <Link to="/more/safety-test" className={itemClass}>
+              Veiligheidstoets
+            </Link>
+          </li>
+        ) : null}
         {reviews ? (
           <li>
             <Link

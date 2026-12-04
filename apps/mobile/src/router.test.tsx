@@ -80,7 +80,9 @@ test("a cold start on the Kaart tab shows the tab bar and a spinner while the ma
 
 /** Every path under /more, as written in the route table. */
 function morePaths(): string[] {
-  const more = routes[0]!.children!.find((route: RouteObject) => route.path === "more")!;
+  // The root route holds RootLayout; the tabbed AppLayout is its child.
+  const tabs = routes[0]!.children![0]!;
+  const more = tabs.children!.find((route: RouteObject) => route.path === "more")!;
   return more.children!.map((route: RouteObject) => (route.index ? "" : route.path!));
 }
 
@@ -90,6 +92,7 @@ test("no route under /more is Dutch, and every sub-screen links back", async () 
     "profile",
     "profile/passkeys",
     "profile/join",
+    "safety-test",
     "membership-requests",
     "membership-requests/:requestId",
     "members",
@@ -109,6 +112,7 @@ test("no route under /more is Dutch, and every sub-screen links back", async () 
     ["/app/more/profile", "/app/more"],
     ["/app/more/profile/join", "/app/more/profile"],
     ["/app/more/profile/passkeys", "/app/more/profile"],
+    ["/app/more/safety-test", "/app/more"],
     ["/app/more/membership-requests", "/app/more"],
     [`/app/more/membership-requests/${request.id}`, "/app/more/membership-requests"],
     ["/app/more/members", "/app/more"],

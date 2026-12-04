@@ -153,3 +153,17 @@ test("a refused location says so, and the next tap asks again", async ({ page, c
     "true",
   );
 });
+
+test("the connection bar pushes the map down, not under the tab bar", async ({ page, context }) => {
+  await context.setOffline(true);
+  await expect(page.getByRole("status")).toContainText("Offline");
+
+  const tabBar = await page.getByRole("navigation", { name: "Hoofdmenu" }).boundingBox();
+  // The bar's height reaches the map through a ResizeObserver: poll until the map has shrunk.
+  await expect(async () => {
+    const button = await page.getByRole("button", { name: "Mijn locatie" }).boundingBox();
+    expect(button!.y + button!.height).toBeLessThanOrEqual(tabBar!.y);
+  }).toPass();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await context.setOffline(false);
+});
