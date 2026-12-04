@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
-import { hostname, networkInterfaces } from "node:os";
+import { homedir, hostname, networkInterfaces } from "node:os";
+import { join } from "node:path";
 import { devHttpsEnv, localName } from "./lib/dev-https-env.ts";
 import { loadRootEnv } from "./load-env.ts";
 
@@ -22,17 +23,6 @@ function lanAddresses(): string[] {
     .map((entry) => entry.address);
 }
 
-function mkcertRootFolder(): string | undefined {
-  try {
-    return execFileSync("mkcert", ["-CAROOT"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return undefined;
-  }
-}
-
 loadRootEnv();
 
 const env = devHttpsEnv({
@@ -43,12 +33,16 @@ const env = devHttpsEnv({
 });
 
 console.log(`Open on your phone: ${env.PUBLIC_ORIGIN}/app/`);
-const caRoot = mkcertRootFolder();
-if (caRoot) console.log(`Install rootCA.pem from this folder on the phone once: ${caRoot}`);
+// vite-plugin-mkcert signs with its own CA, which it creates on the first run.
+console.log(
+  `Install this file on the phone once: ${join(homedir(), ".vite-plugin-mkcert", "rootCA.pem")}`,
+);
 
 const child = spawn("pnpm", ["--parallel", "--filter", "./apps/*", "dev"], {
   stdio: "inherit",
   env: { ...process.env, ...env },
 });
 process.on("SIGTERM", () => child.kill("SIGTERM"));
+// The terminal sends Ctrl-C to the child too; wait for it to finish shutting down.
+process.on("SIGINT", () => {});
 child.on("exit", (code) => process.exit(code ?? 1));
