@@ -5,6 +5,7 @@ import {
   type CheckPerson,
   type DrainCheck,
   type DrainCheckAnimal,
+  type DrainCheckOutcome,
   type DrainCheckStatus,
   type DrainStatus,
   type FailureReason,
@@ -84,6 +85,16 @@ export function lastAttemptText(status: DrainCheckStatus, now: Date): string | n
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+const outcomeLabels: Record<DrainCheckOutcome, string> = {
+  animals: "Dieren",
+  empty: "Leeg",
+  failed: "Niet gelukt",
+};
+
+export function drainCheckOutcomeLabel(outcome: DrainCheckOutcome): string {
+  return outcomeLabels[outcome];
 }
 
 export function checkResultText(

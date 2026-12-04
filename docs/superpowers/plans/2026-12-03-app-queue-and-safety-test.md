@@ -35,17 +35,17 @@ On 3 December 2026, in the repository at `f7ec332`, on npm and on the web:
 
 Dutch texts (from the design, except _plan_):
 
-| Where                      | Text                                                                                                                                                                                                                                           |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bar, offline               | `Offline`; subtitle `1 controle nog te versturen` / `{n} controles nog te versturen`                                                                                                                                                           |
-| Bar, sending               | `Versturen…` with the same subtitle                                                                                                                                                                                                            |
-| Bar, refused               | `1 controle is niet bewaard` / `{n} controles zijn niet bewaard` (_plan_: the design's "controle(s) is" split by number); only round items refused: `Je ronde is niet bewaard` (_plan_)                                                        |
-| Refused sheet              | heading `Niet bewaard` (_plan_); per item `Put {putnummer} · {tijd} · {uitkomst}` and the reason; `Verwijder`; question `Weet je zeker dat je deze controle verwijdert? Hij is niet bewaard.` (_plan_)                                         |
-| Reasons by code (_plan_)   | `safety_test_required`: `Je veiligheidstoets is niet meer geldig.`; `check_locked`: `Deze controle kan niet meer worden gewijzigd.`; `not_found`: `Deze put of ronde bestaat niet meer.`; other: `De server wilde deze controle niet bewaren.` |
-| Action sheet               | `Doe eerst de veiligheidstoets. Je mag putten pas controleren als je de toets van dit seizoen hebt gedaan.`; `Start de toets`, `Niet nu`                                                                                                       |
-| Test                       | `Voorlopige tekst` on every screen; `Sluit`; the texts of `SAFETY_TEST`; `Verder`, `Ik ga akkoord`; wrong answer `Dat klopt niet. Lees deze stap nog eens:` (_plan_) and `Probeer opnieuw` (_plan_)                                            |
-| Offline at "Ik ga akkoord" | `Je bent offline. Probeer het opnieuw als je weer verbinding hebt.`                                                                                                                                                                            |
-| Meer                       | item `Veiligheidstoets`; done `Gedaan op {datum}. Geldig tot en met 31 oktober {jaar}.`; `Lees de uitleg opnieuw` (_plan_); not done `Start de toets`                                                                                          |
+| Where                      | Text                                                                                                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bar, offline               | `Offline`; subtitle `1 controle nog te versturen` / `{n} controles nog te versturen`                                                                                                                                               |
+| Bar, sending               | `Versturen…` with the same subtitle                                                                                                                                                                                                |
+| Bar, refused               | `1 controle is niet bewaard` / `{n} controles zijn niet bewaard` (_plan_: the design's "controle(s) is" split by number); only round items refused: `Je ronde is niet bewaard` (_plan_)                                            |
+| Refused sheet              | heading `Niet bewaard` (_plan_); per item `Put {putnummer} · {tijd} · {uitkomst}` and the reason; `Verwijder`; question `Weet je zeker dat je deze controle verwijdert? Hij is niet bewaard.` (_plan_)                             |
+| Reasons by code (_plan_)   | `safety_test_required`: `Je veiligheidstoets is niet meer geldig.`; `check_locked`: `Deze controle kan niet meer worden gewijzigd.`; `not_found`: `Deze put of ronde bestaat niet meer.`; other: `PadVinder kon dit niet bewaren.` |
+| Action sheet               | `Doe eerst de veiligheidstoets. Je mag putten pas controleren als je de toets van dit seizoen hebt gedaan.`; `Start de toets`, `Niet nu`                                                                                           |
+| Test                       | `Voorlopige tekst` on every screen; `Sluit`; the texts of `SAFETY_TEST`; `Verder`, `Ik ga akkoord`; wrong answer `Dat klopt niet. Lees deze stap nog eens:` (_plan_) and `Probeer opnieuw` (_plan_)                                |
+| Offline at "Ik ga akkoord" | `Je bent offline. Probeer het opnieuw als je weer verbinding hebt.`                                                                                                                                                                |
+| Meer                       | item `Veiligheidstoets`; done `Gedaan op {datum}. Geldig tot en met 31 oktober {jaar}.`; `Lees de uitleg opnieuw` (_plan_); not done `Start de toets`                                                                              |
 
 ## Review Focus
 
@@ -238,7 +238,7 @@ test("remove deletes a refused item and refuses to delete a waiting one", ...);
 - `useFieldQueue()` (`items`, `waiting`, `refused`, `online`, `enqueue`, `remove`) and the item makers of `apps/mobile/src/lib/field-queue/field-writes.ts`: `startRoundItem`, `stopRoundItem`, `createCheckItem`, `changeCheckItem`, `removeCheckItem`. The round's screens combine the server's answer with `items` (each item's `request.body` and `subject`).
 - `useConnection().online` and `reportNetwork`.
 - `useSafetyGate().requireClearance(next)`, `.current`, `hasCurrentClearance(me, now)`.
-- `RootLayout` (the bar and `<Toaster placement="app" />` around every route); `showToast` from `@padvinder/ui`; `BottomSheet`.
+- `RootLayout` (the bar and `<Toaster placement="app" />` around every route; a full-screen route sized to the viewport subtracts `--connection-bar-height`); `showToast` from `@padvinder/ui`; `BottomSheet`.
 - `grantSafetyClearance(address)` in `e2e/helpers/safety.ts`.
 
 ## Deploy
@@ -258,3 +258,33 @@ Nothing beyond the usual merge: no migration, no environment variable. Two new p
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+- 3 December 2026: `start(accountId)` returns the promise of the run it starts, so tests await it instead of a second kick, which would count as an extra pass.
+- 3 December 2026: when another tab holds the Web Lock, the queue looks again after 2 s, because that tab may be sending for another account and would leave this item waiting.
+- 3 December 2026: a check or stop queued after its round's start was refused is detached in the run (`roundId` null, the stop dropped), and `remove()` of a refused start detaches its round's waiting items first, so nothing waits forever on 409 `round_unknown`.
+- 3 December 2026: a kick during a run earns exactly one more pass, also after a failed send, so `online` during a failing request sends again at once.
+- 3 December 2026: `FieldQueueStore` has `close()`, so a provider that unmounts (logging out, another account) releases the database.
+- 3 December 2026: `send` has a 20 s timeout, counted as a network error, so a hung request cannot hold the queue and the lock.
+- 3 December 2026: `RefusedItemsSheet` has `onClose`; its items carry `kind` and `outcome`; round items ask `Weet je zeker dat je deze ronde verwijdert? Hij is niet bewaard.` (a text the plan left open).
+- 3 December 2026: `@padvinder/api-client` exports `requestApi`; it was not exported, and the queue sends its own requests.
+- 3 December 2026: `useConnection` takes `{ onBackOnline? }` and keeps one state for the whole app, so a failure the queue reports shows on every screen.
+- 3 December 2026: Explanation, Question and Declaration take `onClose`, because they render the frame; the visual-test harness runs a story's `play`, so a story can show ticked boxes; own copy `Verklaring` and `Meer informatie over de verzekering`.
+- 3 December 2026: `UpdatePrompt` stays in `AppLayout`, so the full-screen routes of the round plan do not show it.
+- 3 December 2026: `useSafetyGate()` also has `readExplanation()`, so the explanation read again from Meer is the same modal overlay with its own history entry, not a second copy of that logic in the screen.
+- 3 December 2026: `SafetyTestFrame` is `aria-modal` and takes the focus, and `SafetyGateProvider` makes the app behind an open overlay `inert`, so the page behind cannot be reached.
+- 3 December 2026: `mockFetch` (`@padvinder/api-client/testing`) also takes a function answer, so a test can read a request's body and fail a request without an answer.
+- 3 December 2026: `grantSafetyClearance` makes the ID with PostgreSQL's `uuidv7()` and imports `seasonOf` and `SAFETY_TEST` from the contracts' source by path, because the root has no workspace packages.
+- 3 December 2026: the existing field-queue bullet of `docs/agents/drain-checks.md` moved into the new section "The field queue", so its rule lives in one place.
+- 3 December 2026: `usePassSafetyTest` gives up after 20 s (`PASS_SAFETY_TEST_TIMEOUT_MS`, an `AbortSignal.timeout` on the request), shown as offline, so a hung request does not leave "Ik ga akkoord" sending for good.
+- 3 December 2026: `SafetyGateProvider` reads me with `refetchOnMount: false`, because `AuthGate` keeps me current and the gate must not add a request.
+- 3 December 2026: the action sheet pushes the history entry the test then takes over, so the back gesture closes the sheet too, running nothing.
+- 3 December 2026 (final review): the queue's deps have `onLoggedOut()`, called on a 401; the provider calls `refetchMe`, because the queue sends through `requestApi`, past the query client's 401 handling, and would otherwise never lead to the login screen.
+- 3 December 2026 (final review): the store keeps one lazy connection that it opens again when the browser drops it (`terminated`, or an `InvalidStateError`, retried once) and closes on `blocking`, so a dropped connection does not stop the queue for the session and a later version is not blocked.
+- 3 December 2026 (final review): a failed store open, run (`start`, `kick`) or read of the list goes to Sentry through the new `captureHandledError` in `packages/ui`, the error alone; the constraint "errors go through the existing crash handling only" left queue failures without a trace.
+- 3 December 2026 (final review): `RootLayout` wraps the bar in a sticky element and publishes its height as `--connection-bar-height`; the map and `AppLayout`'s `main` subtract it, so the bar does not push the map under the tab bar.
+- 3 December 2026 (final review): coming to the front also reads the store again, so a bar in a second tab shows what the first changed.
+- 3 December 2026 (final review): a wrong answer about the unsafe paragraph (`aboutStep: 0`) says `Dat klopt niet. Lees dit nog eens:`, as that paragraph is not a step (own copy).
+- 3 December 2026 (final review): `useFieldQueue().enqueue` rejects an item of another account, and `remove` refuses one, so a caller cannot put or remove another account's item.
+- 4 December 2026 (maintainer, on #84): the fallback reason for a refused item is `PadVinder kon dit niet bewaren.`, for checks and rounds alike, instead of the plan's `De server wilde deze controle niet bewaren.` ("server" is jargon, and the text also shows under a round).
+- 4 December 2026 (maintainer, after trying it): Meer's Veiligheidstoets says what the test is and how long it counts before `Start de toets`; the done text has a check mark, with the end of its validity on a line of its own; the test's button panel casts a shadow on the text above it while there is more to scroll to, retracting with the last 24 px of scrolling.
+- 4 December 2026 (maintainer): step 7 reads `Als je met de put klaar bent, sluit je de put weer goed af.` and the third statement `Ik werk zoals in de uitleg en de toets staat.` (there was nothing "hierboven"); `SAFETY_TEST.version` is 2 for the changed texts, `minimumVersion` stays 1, because the rules did not change.

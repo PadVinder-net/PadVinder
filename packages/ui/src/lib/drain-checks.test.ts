@@ -4,6 +4,7 @@ import {
   ageText,
   checkPersonText,
   checkResultText,
+  drainCheckOutcomeLabel,
   drainStatusLabel,
   failedAttemptText,
   failureReasonLabel,
@@ -196,4 +197,10 @@ test("runningRoundText names the walker in a sentence, and when they started", (
   expect(runningRoundText({ person: { kind: "organizationAdmin" }, startedAt })).toBe(
     "Wordt nu gelopen door een beheerder, sinds 10-03-2027, 20:15:00",
   );
+});
+
+test("drainCheckOutcomeLabel names the three outcomes as on the buttons", () => {
+  expect(drainCheckOutcomeLabel("animals")).toBe("Dieren");
+  expect(drainCheckOutcomeLabel("empty")).toBe("Leeg");
+  expect(drainCheckOutcomeLabel("failed")).toBe("Niet gelukt");
 });

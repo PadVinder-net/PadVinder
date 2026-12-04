@@ -1,6 +1,6 @@
 # Frontend: portal and app
 
-Read this before touching the portal's layout, navigation or pages, the passkey modal in the apps, forwarding between app and portal, PWA device features, or app icons and shadcn/ui.
+Read this before touching the portal's layout, navigation or pages, the app's layout, the passkey modal in the apps, forwarding between app and portal, PWA device features, or app icons and shadcn/ui.
 
 See also [AGENTS.md](../../AGENTS.md), [permissions.md](permissions.md), [auth.md](auth.md), [testing.md](testing.md), [drains.md](drains.md), [transects.md](transects.md).
 
@@ -23,6 +23,12 @@ The coordinator's request mail links to the app's address, `{origin}/app/more/me
 - A build serves both apps from one origin. Under the dev servers the other app's port comes from the Vite defines `__PORTAL_DEV_PORT__` (mobile) and `__APP_DEV_PORT__` (portal), `null` in a build.
 - `e2e/portal-membership-requests.spec.ts` follows the link on a laptop and a phone.
 
+## The app's layout
+
+- **Around every route.** `RootLayout` (`apps/mobile/src/components/root-layout.tsx`) is the router's root: the connection bar (`ConnectionBar`: offline, sending, or refused items of the field queue, [drain-checks.md](drain-checks.md), "The field queue"), the sheet of refused items (`RefusedItemsSheet`), the screen, and `<Toaster placement="app" />` for `showToast`. Tabbed screens sit inside it in `AppLayout` (the tab bar and `UpdatePrompt`); a full-screen route of its own goes beside `AppLayout`, under `RootLayout`, so it keeps the bar and the toasts without the tabs. The bar takes room in the page, never over the screen: `RootLayout` publishes its height as the CSS variable `--connection-bar-height` (`0px` without a bar), and a screen sized to the viewport, such as the map, subtracts it.
+- **Sheets.** `BottomSheet` (`packages/ui/src/components/field/`) for a question or a short list over the lower part of the screen, tab bar included: mount it to open it; it closes through Sluit, Escape and the backdrop. Large buttons inside it (`h-14 text-lg`).
+- **Full-screen overlays.** The safety test covers the whole app as a modal with its own history entry ([drain-checks.md](drain-checks.md), "The safety test in the app").
+
 ## The passkey confirmation in the apps
 
 - **Trigger.** A query or mutation failing with `passkey_required` opens the one modal (`usePasskeyConfirmation` in `packages/api-client/src/passkey-confirmation.ts`, through `createQueryClient`'s caches). Not when every observer is a background one (`backgroundRequestMeta` on the observer's `meta`, set by `useManagedWorkingGroups({ background })`, `useRequestLists` and `useMemberLists` with `{ background }`: the portal's badge and the app's Meer menu count, which leave out what they could not load; a query that is a badge and a page at once is not background), and never for a query with no observers. `requestPasskeyConfirmation` opens it without a failed request (adding a further passkey, which then takes a second tap).
@@ -31,7 +37,7 @@ The coordinator's request mail links to the app's address, `{origin}/app/more/me
 - **Refetches.** Live-event, stream-reopen and mutation refetches skip a query waiting for a passkey (`waitsForPasskey`: idle with a `passkey_required` error), so a live event never reopens the modal; a page that mounts again asks again. Such a query is not retried and not refetched on window focus. `useAdminConfirmationExpiry` (mounted by both hosts) refetches when `adminConfirmedUntil` passes or moves later. Annuleer leaves the page with its usual error.
 - **Hooks and texts.** `packages/api-client/src/passkeys.ts`: `usePasskeys`, `useCreatePasskey({ onCreated })`, `useRemovePasskey`, `useResetOrganizationAdminPasskeys`, `useResetPlatformAdminPasskeys`; `hasAdminRole(me)` in `membership.ts`. Dutch texts: `passkeyErrorMessage` in `packages/ui/src/lib/messages.ts`.
 - **Hidden data.** Where a confirmation would show more, `PasskeyHidden` (`packages/ui`) shows a grey bar with the eye button "Toon met je toegangssleutel", which calls `requestPasskeyConfirmation`: under the group's name in the lists (the name stays), in place of `Database` on the system status (`HealthStatus`), and for contact details in `MemberDetail` and the portal's `MembersTable`. A member's detail open when the confirmation runs out shows the bar too, not the not-found text, while some group is hidden.
-- **In the app.** `isAdminConfirmed(me)` and `splitByConfirmation(me, groups, now, through)` (`packages/api-client/src/membership.ts`; `through` is `"membership"` for members, `"coordination"` for requests) split groups into those seen in full and `hiddenGroups`, shown by name with the bar. Groups of administered organizations load only while `adminConfirmedUntil` lies in the future, so an organization admin who coordinates one group uses it without a modal while the others wait behind an eye button. The Meer menu shows items by full roles and counts only what it loaded. Profiel shows the button Toegangssleutels to admins only, to `/more/profile/passkeys`, which shows results inline (the app has no toaster).
+- **In the app.** `isAdminConfirmed(me)` and `splitByConfirmation(me, groups, now, through)` (`packages/api-client/src/membership.ts`; `through` is `"membership"` for members, `"coordination"` for requests) split groups into those seen in full and `hiddenGroups`, shown by name with the bar. Groups of administered organizations load only while `adminConfirmedUntil` lies in the future, so an organization admin who coordinates one group uses it without a modal while the others wait behind an eye button. The Meer menu shows items by full roles and counts only what it loaded. Profiel shows the button Toegangssleutels to admins only, to `/more/profile/passkeys`, which shows results inline.
 
 ## Platform constraints (PWA)
 

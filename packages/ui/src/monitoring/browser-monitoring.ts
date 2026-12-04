@@ -146,6 +146,15 @@ export function captureCrash(error: unknown): string | undefined {
   return eventId;
 }
 
+/**
+ * Reports an error the app handled but a person should look at, such as a failure of the field
+ * queue. Pass the error only: its message must hold no name, address, position or request body.
+ */
+export function captureHandledError(error: unknown): void {
+  if (!enabled) return;
+  Sentry.captureException(error, { mechanism: { handled: true, type: "generic" } });
+}
+
 /** Stops Sentry and forgets this page load's user and breadcrumbs. For tests. */
 export async function stopBrowserMonitoring(): Promise<void> {
   if (!enabled) return;

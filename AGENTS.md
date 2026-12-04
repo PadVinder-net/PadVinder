@@ -22,21 +22,21 @@ Feature freeze around 1 February each year; during the migration season only fix
 
 ## Topic guides
 
-| Read                                                                   | Before you touch                                                                                                          |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [docs/agents/permissions.md](docs/agents/permissions.md)               | Roles, `authorize`/`decide`, passkey confirmation, admin power, the audit log, account deletion, locks on the last admin  |
-| [docs/agents/auth.md](docs/agents/auth.md)                             | Login, sessions, Better Auth and its allowlist, the passkey routes                                                        |
-| [docs/agents/administration.md](docs/agents/administration.md)         | Organizations, working groups, adding people, membership requests in the portal, species, `pnpm admin`                    |
-| [docs/agents/drains.md](docs/agents/drains.md)                         | Drains, drain imports, the drains pages, the CSV download, the street network and Overpass                                |
-| [docs/agents/transects.md](docs/agents/transects.md)                   | Transects (drain routes), their pages, the route editor                                                                   |
-| [docs/agents/drain-checks.md](docs/agents/drain-checks.md)             | Rounds, drain checks, the safety test, check status, the field queue                                                      |
-| [docs/agents/map.md](docs/agents/map.md)                               | `MapView`, map layers, the app's Kaart tab, `GET /api/map`                                                                |
-| [docs/agents/frontend.md](docs/agents/frontend.md)                     | The portal's layout and navigation, the passkey modal in the apps, forwarding between app and portal, PWA device features |
-| [docs/agents/mail.md](docs/agents/mail.md)                             | Mails, the mail queue, the SMTP mailer                                                                                    |
-| [docs/agents/monitoring.md](docs/agents/monitoring.md)                 | Logging, Sentry on server and browser, the tunnel, source maps, problem reports                                           |
-| [docs/agents/testing.md](docs/agents/testing.md)                       | Writing or running tests: test databases, the cast, Playwright, visual tests, seed data, the map fixture                  |
-| [docs/agents/development.md](docs/agents/development.md)               | Workspace setup, local databases and mail, the release build, CI job rules, deployment, toolchain pins                    |
-| [docs/agents/reference-examples.md](docs/agents/reference-examples.md) | A new feature slice, a live event (SSE), an idempotent write from the field: the example to copy                          |
+| Read                                                                   | Before you touch                                                                                                                            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/agents/permissions.md](docs/agents/permissions.md)               | Roles, `authorize`/`decide`, passkey confirmation, admin power, the audit log, account deletion, locks on the last admin                    |
+| [docs/agents/auth.md](docs/agents/auth.md)                             | Login, sessions, Better Auth and its allowlist, the passkey routes                                                                          |
+| [docs/agents/administration.md](docs/agents/administration.md)         | Organizations, working groups, adding people, membership requests in the portal, species, `pnpm admin`                                      |
+| [docs/agents/drains.md](docs/agents/drains.md)                         | Drains, drain imports, the drains pages, the CSV download, the street network and Overpass                                                  |
+| [docs/agents/transects.md](docs/agents/transects.md)                   | Transects (drain routes), their pages, the route editor                                                                                     |
+| [docs/agents/drain-checks.md](docs/agents/drain-checks.md)             | Rounds, drain checks, the safety test, check status, the field queue                                                                        |
+| [docs/agents/map.md](docs/agents/map.md)                               | `MapView`, map layers, the app's Kaart tab, `GET /api/map`                                                                                  |
+| [docs/agents/frontend.md](docs/agents/frontend.md)                     | The portal's layout and navigation, the app's layout, the passkey modal in the apps, forwarding between app and portal, PWA device features |
+| [docs/agents/mail.md](docs/agents/mail.md)                             | Mails, the mail queue, the SMTP mailer                                                                                                      |
+| [docs/agents/monitoring.md](docs/agents/monitoring.md)                 | Logging, Sentry on server and browser, the tunnel, source maps, problem reports                                                             |
+| [docs/agents/testing.md](docs/agents/testing.md)                       | Writing or running tests: test databases, the cast, Playwright, visual tests, seed data, the map fixture                                    |
+| [docs/agents/development.md](docs/agents/development.md)               | Workspace setup, local databases and mail, the release build, CI job rules, deployment, toolchain pins                                      |
+| [docs/agents/reference-examples.md](docs/agents/reference-examples.md) | A new feature slice, a live event (SSE), an idempotent write from the field: the example to copy                                            |
 
 ## Language
 
@@ -171,6 +171,7 @@ Shared packages export TypeScript source, with no build step. The api and worker
 | App form                 | PWA with React and TypeScript, built with Vite; `vite-plugin-pwa`, display `standalone`. No Capacitor for now                                                                                                                         | Decided |
 | Styling and components   | Tailwind with shadcn/ui                                                                                                                                                                                                               | Decided |
 | Data layer               | Client generated from the OpenAPI description, with TanStack Query. SSE updates the query cache                                                                                                                                       | Decided |
+| Field queue storage      | IndexedDB through `idb` 8.0.4 (exact); `fake-indexeddb` 6.2.8 in tests (exact)                                                                                                                                                        | Decided |
 | Routing                  | React Router                                                                                                                                                                                                                          | Decided |
 | Maps                     | MapLibre GL JS 6.20.0 through react-map-gl 8.1.3 (`react-map-gl/maplibre`), both exact; base map OpenFreeMap vector tiles (style liberty), its URL only in `OPENFREEMAP_STYLE_URL`                                                    | Decided |
 | Drawing lines on the map | Our own click handling on `Routing` from `terra-draw-route-snap-mode` 0.4.1 (exact; peer `terra-draw` 1.40.0) with `terra-route` 0.0.19 (exact); no Terra Draw drawing mode (`docs/superpowers/proofs/2026-12-route-editor-proof.md`) | Decided |

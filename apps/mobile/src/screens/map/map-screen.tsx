@@ -282,7 +282,7 @@ function MapWithSheets({
       : null;
 
   return (
-    <div className="relative h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))]">
+    <div className="relative h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom)-var(--connection-bar-height,0px))]">
       <MapView
         ref={mapRef}
         phone
