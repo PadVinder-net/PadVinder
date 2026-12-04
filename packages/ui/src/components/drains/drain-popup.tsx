@@ -36,13 +36,13 @@ export function DrainPopup({ drain, now = new Date(), onClose }: DrainPopupProps
     >
       <div className="space-y-0.5 text-sm text-foreground">
         <p className="font-bold">{drain.municipalId}</p>
-        <div className="py-1">
-          <StatusChip status={drain.checkStatus.status} />
-        </div>
-        <p>{lastCheckText(drain.checkStatus.lastCheckedAt, now)}</p>
         <p>{streetText(drain.street, drain.houseNumber)}</p>
         {drain.type !== null && <p>Type: {drain.type}</p>}
         <p>Trajecten: {transectsText(drain.transectNames)}</p>
+        <div className="pt-1.5 pb-1">
+          <StatusChip status={drain.checkStatus.status} />
+        </div>
+        <p>{lastCheckText(drain.checkStatus.lastCheckedAt, now)}</p>
       </div>
     </Popup>
   );

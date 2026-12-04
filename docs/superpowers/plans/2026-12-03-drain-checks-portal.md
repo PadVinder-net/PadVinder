@@ -203,6 +203,13 @@ Recorded while building. One line each: what, and why.
 - `{tijd}` and `Wanneer` use the portal's `formatDateTime`, with seconds, like the rest of the portal.
 - `retryCheckQuery` is exported from `packages/api-client/src/drain-checks.ts`, so `useDrainChecks` reuses it.
 - `DrainChecksPanel` picks its error text by code (`apiErrorMessage`) and offers `Probeer opnieuw` only for a network error or a 5xx; a failed refetch keeps the checks already shown.
-- The status cell of `TransectTable` is exported as `RouteStatusSummary` and reused under the title of `/transects/{id}`, for drain routes only; it has no story of its own (the `TransectTable` stories show it).
+- The status cell of `TransectTable` is exported as `RouteStatusSummary` and reused under the title of `/transects/{id}`, for drain routes only; it has no story of its own (the `TransectTable` stories show it). (Changed on 4 December, below.)
 - The `?filter=` reader of Putten accepts the values of the page's own `filterItems`.
 - `e2e/portal-drain-checks.spec.ts` passes the safety test through `POST /api/safety-clearances`, because `grantSafetyClearance` belongs to plan 2 and is not merged; the admin still uses `confirmSession`, because `importDrains` and `createDrainRoute` need it.
+
+4 December 2026, after review by the maintainer:
+
+- `DrainPopup` shows the status chip and `Laatste controle …` last, after the drain's details: the maintainer's review.
+- `TransectTable` has a column `Laatste controle` right of `Status`, for drain routes only, with the age only (`lastCheckAgeText`), empty while the route is walked; `Status` holds only the chip: the maintainer's review.
+- In `TransectTable` the `Wordt nu gelopen door …` lines moved into a tooltip on the chip (new shadcn `ui/tooltip.tsx`), which is focusable and carries them as its description; `RouteStatusSummary` keeps them visible under the title of `/transects/{id}` and got its own stories: the maintainer's review.
+- The `gewijzigd` badge in `DrainChecksPanel` is smaller, white on grey, and last in the `Uitkomst` cell on a line of its own: the maintainer's review.

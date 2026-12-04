@@ -32,7 +32,7 @@ test("the panel lists the checks newest first, with who, the outcome and the ani
   expect(cellTexts(rows[0]!)).toEqual([
     "14-03-2027, 20:42:00",
     "Sanne Bakker",
-    "2 levend, 3 doodgewijzigdRooster zat los, weer goed teruggelegd.",
+    "2 levend, 3 doodRooster zat los, weer goed teruggelegd.gewijzigd",
     "gewone pad: 2 levend, 1 doodonbekend: 1 doodmuis: 1 dood",
   ]);
   expect(cellTexts(rows[1]!)).toEqual(["11-03-2027, 20:15:00", "Een lid van Zuid", "Leeg", ""]);
@@ -43,7 +43,8 @@ test("the panel lists the checks newest first, with who, the outcome and the ani
     "",
   ]);
   expect(cellTexts(rows[3]!)[2]).toBe("Niet gelukt: auto op de put");
-  expect(within(rows[0]!).getByText("gewijzigd")).toBeTruthy();
+  const outcome = within(rows[0]!).getAllByRole("cell")[2]!;
+  expect(outcome.lastElementChild?.textContent).toBe("gewijzigd");
   expect(screen.getAllByText("gewijzigd")).toHaveLength(1);
 });
 

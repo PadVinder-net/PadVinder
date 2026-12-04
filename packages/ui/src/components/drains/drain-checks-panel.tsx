@@ -61,16 +61,17 @@ function ChecksTable({ checks }: { checks: DrainCheckListItem[] }) {
             <TableCell>{formatDateTime(check.observedAt)}</TableCell>
             <TableCell>{checkPersonText(check.person)}</TableCell>
             <TableCell className="whitespace-normal">
-              <p>
-                {checkResultText(check)}
-                {check.changed ? (
-                  <Badge variant="outline" className="ml-2">
-                    gewijzigd
-                  </Badge>
-                ) : null}
-              </p>
+              <p>{checkResultText(check)}</p>
               {check.failureText !== null ? <p>{check.failureText}</p> : null}
               {check.note !== null ? <p className="text-muted-foreground">{check.note}</p> : null}
+              {check.changed ? (
+                <div className="mt-1">
+                  {/* White on gray-600 has a contrast of about 7.5:1. */}
+                  <Badge className="bg-gray-600 px-1.5 py-0 text-[0.6875rem] text-white">
+                    gewijzigd
+                  </Badge>
+                </div>
+              ) : null}
             </TableCell>
             <TableCell className="whitespace-normal">
               {animalLines(check.animals).map((line) => (
