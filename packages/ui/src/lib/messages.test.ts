@@ -270,9 +270,7 @@ test("a refused field write has a Dutch reason per code, and a general one for t
     "Deze controle kan niet meer worden gewijzigd.",
   );
   expect(fieldWriteRefusalMessage("not_found")).toBe("Deze put of ronde bestaat niet meer.");
-  expect(fieldWriteRefusalMessage("invalid_request")).toBe(
-    "De server wilde deze controle niet bewaren.",
-  );
-  expect(fieldWriteRefusalMessage(null)).toBe("De server wilde deze controle niet bewaren.");
-  expect(fieldWriteRefusalMessage("toString")).toBe("De server wilde deze controle niet bewaren.");
+  expect(fieldWriteRefusalMessage("invalid_request")).toBe("PadVinder kon dit niet bewaren.");
+  expect(fieldWriteRefusalMessage(null)).toBe("PadVinder kon dit niet bewaren.");
+  expect(fieldWriteRefusalMessage("toString")).toBe("PadVinder kon dit niet bewaren.");
 });

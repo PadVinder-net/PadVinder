@@ -111,7 +111,7 @@ export function fieldWriteRefusalMessage(code: string | null): string {
     (code !== null &&
       Object.hasOwn(fieldWriteRefusalMessages, code) &&
       fieldWriteRefusalMessages[code]) ||
-    "De server wilde deze controle niet bewaren."
+    "PadVinder kon dit niet bewaren."
   );
 }
 
