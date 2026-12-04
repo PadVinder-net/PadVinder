@@ -27,7 +27,7 @@ Approved by the maintainer on 4 December 2026. A small change.
   - `PUBLIC_ORIGIN`: `https://<name>.local:<MOBILE_PORT>`. Not an IP address: WebAuthn rejects an IP address as the relying party ID, so passkeys would fail
   - `LOGIN_RATE_LIMITS=on`, which the API requires with https
 - Both Vite configs pass `DEV_HTTPS_HOSTS` to `mkcert({ hosts })`, so the certificate covers every host.
-- The script prints the phone URL (`<PUBLIC_ORIGIN>/app/`) and the root certificate's folder (`mkcert -CAROOT`, when mkcert is on the path).
+- The script prints the phone URL (`<PUBLIC_ORIGIN>/app/`) and the path of the root certificate (`~/.vite-plugin-mkcert/rootCA.pem`).
 - Building the origins is a pure function with a Vitest test.
 - `docs/agents/development.md` describes the command and the phone's one-time steps, replacing "Not yet tried on a phone".
 

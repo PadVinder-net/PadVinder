@@ -41,8 +41,8 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port,
       strictPort: true,
-      // Over the local network, as in the mobile app.
-      ...(https ? { host: true } : {}),
+      // Over the local network, as in the mobile app, with the hosts allowed for hot reload.
+      ...(https ? { host: true, allowedHosts: hosts ?? [".local"] } : {}),
       // `/api/events` is a long-lived SSE stream; the proxy passes it through unbuffered.
       proxy: { "/api": { target: `http://localhost:${env.API_PORT}` } },
     },

@@ -67,8 +67,9 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port,
       strictPort: true,
-      // Over the local network, so a phone can reach the dev server with HTTPS.
-      ...(https ? { host: true } : {}),
+      // Over the local network, so a phone can reach the dev server with HTTPS. Vite also checks the
+      // Host of the hot reload websocket: it allows only localhost and IP addresses unless listed.
+      ...(https ? { host: true, allowedHosts: hosts ?? [".local"] } : {}),
       // `/api/events` is a long-lived SSE stream; the proxy passes it through unbuffered.
       proxy: { "/api": { target: `http://localhost:${env.API_PORT}` } },
     },
