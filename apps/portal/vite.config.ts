@@ -18,6 +18,8 @@ export default defineConfig(({ command, mode }) => {
     );
   }
   const https = env.DEV_HTTPS === "1";
+  // The names and addresses the dev certificate covers; scripts/dev-https.ts sets them.
+  const hosts = env.DEV_HTTPS_HOSTS?.split(",");
   // The commit, Sentry's release: scripts/build-release.sh sets GIT_COMMIT. Empty counts as unset.
   const gitCommit = env.GIT_COMMIT || "dev";
 
@@ -39,11 +41,11 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port,
       strictPort: true,
-      // Over the local network, as in the mobile app.
-      ...(https ? { host: true } : {}),
+      // Over the local network, as in the mobile app, with the hosts allowed for hot reload.
+      ...(https ? { host: true, allowedHosts: hosts ?? [".local"] } : {}),
       // `/api/events` is a long-lived SSE stream; the proxy passes it through unbuffered.
       proxy: { "/api": { target: `http://localhost:${env.API_PORT}` } },
     },
-    plugins: [react(), tailwindcss(), mapFixturePlugin(), ...(https ? [mkcert()] : [])],
+    plugins: [react(), tailwindcss(), mapFixturePlugin(), ...(https ? [mkcert({ hosts })] : [])],
   };
 });
