@@ -43,7 +43,9 @@ export function SafetyTestFrame({ title, onClose, footer, children }: SafetyTest
         <div className="mt-4">{children}</div>
       </div>
       {footer && (
-        <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        // The shadow falls on the text above, so it shows there is more to scroll to (the
+        // maintainer, 4 December 2026).
+        <div className="relative shrink-0 bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-12px_16px_-8px_rgb(0_0_0/0.18)]">
           {footer}
         </div>
       )}

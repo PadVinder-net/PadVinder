@@ -24,6 +24,11 @@ test("without a clearance, Start de toets opens the test", async () => {
   renderApp("/app/more/safety-test");
   expect(await screen.findByRole("heading", { name: "Veiligheidstoets" })).toBeVisible();
   expect(screen.queryByText(/Gedaan op/)).toBeNull();
+  expect(
+    screen.getByText(
+      `Voordat je putten controleert, doe je de veiligheidstoets. Je leest hoe je veilig een put controleert, beantwoordt zes vragen en gaat akkoord met de afspraken. De toets geldt voor dit seizoen, tot en met 31 oktober ${seasonOf(new Date())}.`,
+    ),
+  ).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Start de toets" }));
   expect(await screen.findByRole("dialog", { name: SAFETY_TEST.explanation.title })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Verder" }));

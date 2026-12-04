@@ -1,4 +1,5 @@
 import { useMe } from "@padvinder/api-client";
+import { seasonOf } from "@padvinder/contracts";
 import { Button, SafetyClearanceDone } from "@padvinder/ui";
 import { useSafetyGate } from "../../safety/safety-gate";
 import { SubScreen } from "./sub-screen";
@@ -18,9 +19,16 @@ export function SafetyTestScreen() {
           onReadAgain={gate.readExplanation}
         />
       ) : (
-        <Button className="h-14 w-full text-lg" onClick={() => gate.openTest()}>
-          Start de toets
-        </Button>
+        <>
+          <p className="text-lg">
+            Voordat je putten controleert, doe je de veiligheidstoets. Je leest hoe je veilig een
+            put controleert, beantwoordt zes vragen en gaat akkoord met de afspraken. De toets geldt
+            voor dit seizoen, tot en met 31 oktober {seasonOf(new Date())}.
+          </p>
+          <Button className="h-14 w-full text-lg" onClick={() => gate.openTest()}>
+            Start de toets
+          </Button>
+        </>
       )}
     </SubScreen>
   );
