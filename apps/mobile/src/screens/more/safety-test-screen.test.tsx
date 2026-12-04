@@ -42,7 +42,8 @@ test("with a clearance, it says when it was done and opens the explanation to re
   };
   mockFetch({ "/api/me": cleared });
   renderApp("/app/more/safety-test");
-  expect(await screen.findByText(/^Gedaan op .*Geldig tot en met 31 oktober/)).toBeVisible();
+  expect(await screen.findByText(/^Gedaan op /)).toBeVisible();
+  expect(screen.getByText(`Geldig tot en met 31 oktober ${seasonOf(new Date())}.`)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Start de toets" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Lees de uitleg opnieuw" }));
   expect(await screen.findByRole("dialog", { name: SAFETY_TEST.explanation.title })).toBeVisible();

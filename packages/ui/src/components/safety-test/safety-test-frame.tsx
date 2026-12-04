@@ -1,5 +1,5 @@
 import { SAFETY_TEST } from "@padvinder/contracts";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 export type SafetyTestFrameProps = {
   title: string;
@@ -14,9 +14,44 @@ export type SafetyTestFrameProps = {
  * modal dialog that takes the focus when it appears, as `BottomSheet` does, so no button shows a
  * focus ring; the app behind it is made `inert` by whoever opens it.
  */
+/** The height of the footer's shadow in CSS pixels, and the last stretch of scrolling it retracts over. */
+const SHADOW_PX = 24;
+
+/**
+ * The footer casts a shadow on the text while there is more to scroll to, and it retracts with the
+ * last `SHADOW_PX` of scrolling (the maintainer, 4 December 2026). Written to the element's style
+ * on each scroll, not through state, so scrolling does not re-render the screen.
+ */
+function useScrollShadow(active: boolean) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const shadow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const cast = shadow.current;
+    if (!active || element === null || cast === null) return;
+    const update = () => {
+      const left = element.scrollHeight - element.clientHeight - element.scrollTop;
+      cast.style.transform = `scaleY(${Math.min(Math.max(left, 0), SHADOW_PX) / SHADOW_PX})`;
+    };
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    // A wrong answer or a resized screen changes how far there is left to scroll.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    if (content.current) observer?.observe(content.current);
+    return () => {
+      element.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, [active]);
+  return { scroller, content, shadow };
+}
+
 export function SafetyTestFrame({ title, onClose, footer, children }: SafetyTestFrameProps) {
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => dialog.current?.focus(), []);
+  const { scroller, content, shadow } = useScrollShadow(Boolean(footer));
   return (
     <div
       ref={dialog}
@@ -35,17 +70,27 @@ export function SafetyTestFrame({ title, onClose, footer, children }: SafetyTest
           Sluit
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <h1 className="text-2xl leading-snug font-semibold">{title}</h1>
-        {SAFETY_TEST.provisional && (
-          <p className="mt-1 text-base text-muted-foreground">Voorlopige tekst</p>
-        )}
-        <div className="mt-4">{children}</div>
+      <div
+        ref={scroller}
+        data-slot="safety-test-scroller"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
+        <div ref={content}>
+          <h1 className="text-2xl leading-snug font-semibold">{title}</h1>
+          {SAFETY_TEST.provisional && (
+            <p className="mt-1 text-base text-muted-foreground">Voorlopige tekst</p>
+          )}
+          <div className="mt-4">{children}</div>
+        </div>
       </div>
       {footer && (
-        // The shadow falls on the text above, so it shows there is more to scroll to (the
-        // maintainer, 4 December 2026).
-        <div className="relative shrink-0 bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-12px_16px_-8px_rgb(0_0_0/0.18)]">
+        <div className="relative shrink-0 bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div
+            ref={shadow}
+            aria-hidden="true"
+            data-slot="safety-test-shadow"
+            className="pointer-events-none absolute inset-x-0 bottom-full h-6 origin-bottom bg-linear-to-t from-black/15 to-transparent"
+          />
           {footer}
         </div>
       )}

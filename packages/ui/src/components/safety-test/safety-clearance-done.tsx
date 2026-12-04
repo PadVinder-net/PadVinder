@@ -30,9 +30,10 @@ export function SafetyClearanceDone({ passedAt, season, onReadAgain }: SafetyCle
     <div className="flex flex-col items-start gap-1">
       <div className="flex items-center gap-3">
         <CheckIcon />
-        <p className="text-lg">
-          Gedaan op {formatDate(passedAt)}. Geldig tot en met 31 oktober {season}.
-        </p>
+        <div className="text-lg">
+          <p>Gedaan op {formatDate(passedAt)}.</p>
+          <p>Geldig tot en met 31 oktober {season}.</p>
+        </div>
       </div>
       <TextButton onClick={onReadAgain} className="-ml-3">
         Lees de uitleg opnieuw
