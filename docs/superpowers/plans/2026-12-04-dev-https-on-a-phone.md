@@ -45,7 +45,14 @@
 
 ```ts
 test("builds origins for every host and both ports", () => {
-  expect(devHttpsEnv({ localName: "mac.local", addresses: ["192.168.1.25"], mobilePort: "4101", portalPort: "4102" })).toEqual({
+  expect(
+    devHttpsEnv({
+      localName: "mac.local",
+      addresses: ["192.168.1.25"],
+      mobilePort: "4101",
+      portalPort: "4102",
+    }),
+  ).toEqual({
     DEV_HTTPS: "1",
     DEV_HTTPS_HOSTS: "localhost,mac.local,192.168.1.25",
     ALLOWED_ORIGINS:
@@ -59,13 +66,30 @@ test("lowercases and adds .local once", () => {
   expect(localName("Mac.local")).toBe("mac.local");
 });
 test("works without a network address", () => {
-  expect(devHttpsEnv({ localName: "mac.local", addresses: [], mobilePort: "4101", portalPort: "4102" }).DEV_HTTPS_HOSTS).toBe("localhost,mac.local");
+  expect(
+    devHttpsEnv({ localName: "mac.local", addresses: [], mobilePort: "4101", portalPort: "4102" })
+      .DEV_HTTPS_HOSTS,
+  ).toBe("localhost,mac.local");
 });
 test("drops duplicate hosts", () => {
-  expect(devHttpsEnv({ localName: "mac.local", addresses: ["10.0.0.2", "10.0.0.2"], mobilePort: "4101", portalPort: "4102" }).DEV_HTTPS_HOSTS).toBe("localhost,mac.local,10.0.0.2");
+  expect(
+    devHttpsEnv({
+      localName: "mac.local",
+      addresses: ["10.0.0.2", "10.0.0.2"],
+      mobilePort: "4101",
+      portalPort: "4102",
+    }).DEV_HTTPS_HOSTS,
+  ).toBe("localhost,mac.local,10.0.0.2");
 });
 test("refuses a missing port", () => {
-  expect(() => devHttpsEnv({ localName: "mac.local", addresses: [], mobilePort: undefined, portalPort: "4102" })).toThrow(/MOBILE_PORT.*setup-workspace\.sh/);
+  expect(() =>
+    devHttpsEnv({
+      localName: "mac.local",
+      addresses: [],
+      mobilePort: undefined,
+      portalPort: "4102",
+    }),
+  ).toThrow(/MOBILE_PORT.*setup-workspace\.sh/);
 });
 ```
 
