@@ -1,5 +1,5 @@
 import type { AppMapTransect } from "@padvinder/contracts";
-import { appMapTransectsFixture } from "@padvinder/contracts/fixtures";
+import { appMapRunningRound, appMapTransectsFixture } from "@padvinder/contracts/fixtures";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
@@ -133,14 +133,7 @@ test("the card says Nog niet gecontroleerd, or who walks it since when", () => {
       transect={{
         ...rondjeNoord!,
         checkStatus: { status: "beingWalked", decidingAttemptAt: null },
-        runningRounds: [
-          {
-            id: "01a3f1c0-5a10-7f30-8a30-0a1b2c3d4e30",
-            startedAt: "2027-03-12T20:10:00+01:00",
-            isOwn: false,
-            person: { kind: "named", name: "Sanne" },
-          },
-        ],
+        runningRounds: [appMapRunningRound],
       }}
       now={roundNow}
       onOpen={() => {}}
@@ -163,4 +156,45 @@ test("the notice bar shows title, text and an action", async () => {
   expect(screen.getByText("Daarna mag je putten controleren.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Start" }));
   expect(act).toHaveBeenCalled();
+});
+
+test("the card shows only the earliest of several running rounds", () => {
+  render(
+    <TonightCard
+      transect={{
+        ...rondjeNoord!,
+        checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+        runningRounds: [
+          {
+            ...appMapRunningRound,
+            id: "01a3f1c0-5a10-7f30-8a30-0a1b2c3d4e31",
+            startedAt: "2027-03-12T20:20:00+01:00",
+            person: { kind: "named", name: "Daan" },
+          },
+          appMapRunningRound,
+        ],
+      }}
+      now={roundNow}
+      onOpen={() => {}}
+    />,
+  );
+  expect(screen.getByText("Sanne, sinds 20:10")).toBeVisible();
+  expect(screen.queryByText(/Daan/)).toBeNull();
+});
+
+test("the summary skips an animal total of zero", () => {
+  render(
+    <RoundSummary
+      summary={{
+        ...midRoundSummary,
+        animalTotals: [{ key: "other:geen", kind: "other", otherName: "geen", alive: 0, dead: 0 }],
+      }}
+      checks={[]}
+      speciesName={() => ""}
+      onBack={() => {}}
+      onConfirm={() => {}}
+      onEdit={() => {}}
+    />,
+  );
+  expect(screen.queryByText("geen")).toBeNull();
 });

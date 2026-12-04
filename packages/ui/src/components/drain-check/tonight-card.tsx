@@ -12,7 +12,10 @@ export type TonightCardProps = {
 };
 
 export function TonightCard({ transect, now, onOpen }: TonightCardProps) {
-  const running = transect.runningRounds;
+  // Three lines: with several running rounds only the earliest shows.
+  const earliest = [...transect.runningRounds].sort((a, b) =>
+    a.startedAt.localeCompare(b.startedAt),
+  )[0];
   return (
     <button
       type="button"
@@ -27,12 +30,10 @@ export function TonightCard({ transect, now, onOpen }: TonightCardProps) {
         <StatusChip status={transect.checkStatus.status} />
       </span>
       <span className="text-base">{`${formatLength(transect.lengthM)} • ${drainCountText(transect.drainCount)}`}</span>
-      {running.length > 0 ? (
-        running.map((round) => (
-          <span key={round.id} className="text-base text-gray-600">
-            {`${checkPersonText(round.person)}, sinds ${formatTime(round.startedAt)}`}
-          </span>
-        ))
+      {earliest !== undefined ? (
+        <span className="text-base text-gray-600">
+          {`${checkPersonText(earliest.person)}, sinds ${formatTime(earliest.startedAt)}`}
+        </span>
       ) : (
         <span className="text-base text-gray-600">
           {lastCheckText(transect.checkStatus.decidingAttemptAt, now)}

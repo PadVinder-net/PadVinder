@@ -1,3 +1,4 @@
+import { EditCheckButton, mayChangeCheck } from "./edit-check-button";
 import { checkResultText } from "../../lib/drain-checks";
 import { streetText } from "../../lib/drains";
 import type { RoundRow } from "../../lib/known-check";
@@ -53,15 +54,11 @@ export function RoundDrainList({
             ) : (
               <div className="flex shrink-0 items-center gap-1">
                 <span className="max-w-[9rem] text-right text-base">{checkResultText(check)}</span>
-                {new Date(check.mayChangeUntil) > now && (
-                  <button
-                    type="button"
-                    aria-label={`Wijzig je controle van put ${drain.municipalId}`}
+                {mayChangeCheck(check, now) && (
+                  <EditCheckButton
+                    municipalId={drain.municipalId}
                     onClick={() => onEdit(check.id)}
-                    className="min-h-11 min-w-11 rounded-md text-xl"
-                  >
-                    <span aria-hidden="true">✎</span>
-                  </button>
+                  />
                 )}
               </div>
             )}

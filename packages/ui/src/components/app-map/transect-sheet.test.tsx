@@ -1,4 +1,4 @@
-import { appMapTransectsFixture } from "@padvinder/contracts/fixtures";
+import { appMapRunningRound, appMapTransectsFixture } from "@padvinder/contracts/fixtures";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
@@ -56,12 +56,7 @@ test("each running round shows who walks it since when", () => {
         ...rondjeNoord!,
         checkStatus: { status: "beingWalked", decidingAttemptAt: null },
         runningRounds: [
-          {
-            id: "01a3f1c0-5a10-7f30-8a30-0a1b2c3d4e30",
-            startedAt: "2027-03-12T20:10:00+01:00",
-            isOwn: false,
-            person: { kind: "memberOf", workingGroupName: "Noord" },
-          },
+          { ...appMapRunningRound, person: { kind: "memberOf", workingGroupName: "Noord" } },
         ],
       }}
       now={now}

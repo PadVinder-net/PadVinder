@@ -1,3 +1,4 @@
+import { EditCheckButton, mayChangeCheck } from "./edit-check-button";
 import { checkResultText } from "../../lib/drain-checks";
 import type { KnownCheck, RoundSummaryModel } from "../../lib/known-check";
 
@@ -39,29 +40,31 @@ export function RoundSummary({
         ))}
         {summary.notChecked > 0 && <li>{`Nog niet gecontroleerd: ${summary.notChecked}`}</li>}
       </ul>
-      {summary.animalTotals.length > 0 && (
+      {summary.animalTotals.some((total) => total.alive > 0 || total.dead > 0) && (
         <section aria-label="Dieren per soort">
           <h2 className="text-lg font-semibold">Dieren</h2>
           <ul className="text-base">
-            {summary.animalTotals.map((total) => (
-              <li key={total.key} className="flex justify-between gap-2">
-                <span>
-                  {total.kind === "species"
-                    ? speciesName(total.speciesId ?? "")
-                    : total.kind === "other"
-                      ? (total.otherName ?? "")
-                      : "Onbekend"}
-                </span>
-                <span>
-                  {[
-                    total.alive > 0 ? `${total.alive} levend` : null,
-                    total.dead > 0 ? `${total.dead} dood` : null,
-                  ]
-                    .filter((part) => part !== null)
-                    .join(", ")}
-                </span>
-              </li>
-            ))}
+            {summary.animalTotals
+              .filter((total) => total.alive > 0 || total.dead > 0)
+              .map((total) => (
+                <li key={total.key} className="flex justify-between gap-2">
+                  <span>
+                    {total.kind === "species"
+                      ? speciesName(total.speciesId ?? "")
+                      : total.kind === "other"
+                        ? (total.otherName ?? "")
+                        : "Onbekend"}
+                  </span>
+                  <span>
+                    {[
+                      total.alive > 0 ? `${total.alive} levend` : null,
+                      total.dead > 0 ? `${total.dead} dood` : null,
+                    ]
+                      .filter((part) => part !== null)
+                      .join(", ")}
+                  </span>
+                </li>
+              ))}
           </ul>
         </section>
       )}
@@ -71,15 +74,8 @@ export function RoundSummary({
             <span className="text-base font-semibold">{`Put ${municipalId}`}</span>
             <span className="flex items-center gap-1 text-base">
               {checkResultText(check)}
-              {new Date(check.mayChangeUntil) > now && (
-                <button
-                  type="button"
-                  aria-label={`Wijzig je controle van put ${municipalId}`}
-                  onClick={() => onEdit(check.id)}
-                  className="min-h-11 min-w-11 rounded-md text-xl"
-                >
-                  <span aria-hidden="true">✎</span>
-                </button>
+              {mayChangeCheck(check, now) && (
+                <EditCheckButton municipalId={municipalId} onClick={() => onEdit(check.id)} />
               )}
             </span>
           </li>
