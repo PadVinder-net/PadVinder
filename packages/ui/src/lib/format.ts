@@ -30,3 +30,14 @@ export function formatLength(meters: number): string {
   if (whole < 1000) return `${whole} m`;
   return `${kilometerFormatter.format(meters / 1000)} km`;
 }
+
+const timeFormatter = new Intl.DateTimeFormat("nl-NL", {
+  timeZone: "Europe/Amsterdam",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** The Amsterdam time of day of a moment, like "20:15". */
+export function formatTime(value: Date | string): string {
+  return timeFormatter.format(typeof value === "string" ? new Date(value) : value);
+}

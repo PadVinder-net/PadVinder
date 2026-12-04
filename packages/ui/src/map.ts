@@ -70,6 +70,7 @@ export { circlePolygon, locationFeatures } from "./components/map/location";
 export {
   mapFixtureDrains,
   mapFixtureEditorDrains,
+  mapFixtureRoundDrains,
   mapFixtureEditorTransects,
   mapFixtureImportChanges,
   mapFixtureImportLegend,

@@ -72,6 +72,20 @@ describe("drainFeatures", () => {
     });
   });
 
+  test("the next numbered drain is larger with a thick accent ring", () => {
+    const [next, other] = drainFeatures([
+      { id: "d1", position, variant: "numbered", color: "#2563eb", number: 3, next: true },
+      { id: "d2", position, variant: "numbered", color: "#2563eb", number: 4 },
+    ]).features;
+    expect(next?.properties).toMatchObject({
+      label: "3",
+      radius: 12,
+      stroke: MAP_COLORS.accent,
+      strokeWidth: 4,
+    });
+    expect(other?.properties.radius).toBe(9);
+  });
+
   test("a numbered label is dark on a white fill and white on a coloured one", () => {
     const [coloured, none] = drainFeatures([
       { id: "d1", position, variant: "numbered", color: "#2563eb", number: 3 },
