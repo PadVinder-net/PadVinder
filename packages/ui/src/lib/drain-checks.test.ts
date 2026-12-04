@@ -6,10 +6,13 @@ import {
   checkResultText,
   drainCheckOutcomeLabel,
   drainStatusLabel,
+  failedAttemptText,
   failureReasonLabel,
   lastAttemptText,
+  lastCheckAgeText,
   lastCheckText,
   routeStatusLabel,
+  runningRoundText,
 } from "./drain-checks";
 
 const now = new Date("2027-03-10T12:00:00+01:00");
@@ -49,6 +52,11 @@ test("ageText across the change to winter time", () => {
 test("lastCheckText", () => {
   expect(lastCheckText(null, now)).toBe("Nog niet gecontroleerd");
   expect(lastCheckText("2027-03-09T10:00:00+01:00", now)).toBe("Laatste controle gisteren");
+});
+
+test("lastCheckAgeText", () => {
+  expect(lastCheckAgeText(null, now)).toBe("Nog niet");
+  expect(lastCheckAgeText("2027-03-09T10:00:00+01:00", now)).toBe("gisteren");
 });
 
 const status = (over: Partial<DrainCheckStatus>): DrainCheckStatus => ({
@@ -147,6 +155,48 @@ test("checkPersonText", () => {
   expect(checkPersonText({ kind: "organizationAdmin" })).toBe("Een beheerder");
   expect(checkPersonText({ kind: "formerMember" })).toBe("Voormalig lid");
   expect(checkPersonText({ kind: "deletedAccount" })).toBe("Verwijderd account");
+});
+
+test("failedAttemptText is the newer failed attempt without its label, for a table cell", () => {
+  const failed = status({
+    lastCheckedAt: "2027-03-01T10:00:00+01:00",
+    lastAttempt: {
+      observedAt: "2027-03-09T10:00:00+01:00",
+      outcome: "failed",
+      failureReason: "grate_stuck",
+    },
+  });
+  expect(failedAttemptText(failed, now)).toBe("Niet gelukt (rooster zit vast), gisteren");
+  expect(lastAttemptText(failed, now)).toBe(
+    "Laatste poging: niet gelukt (rooster zit vast), gisteren",
+  );
+  expect(failedAttemptText(status({}), now)).toBeNull();
+});
+
+test("checkResultText takes animals with only a condition and a count", () => {
+  expect(
+    checkResultText({
+      outcome: "animals",
+      failureReason: null,
+      animals: [
+        { condition: "alive", count: 2 },
+        { condition: "dead", count: 1 },
+      ],
+    }),
+  ).toBe("2 levend, 1 dood");
+});
+
+test("runningRoundText names the walker in a sentence, and when they started", () => {
+  const startedAt = "2027-03-10T20:15:00+01:00";
+  expect(runningRoundText({ person: { kind: "named", name: "Sanne Bakker" }, startedAt })).toBe(
+    "Wordt nu gelopen door Sanne Bakker, sinds 10-03-2027, 20:15:00",
+  );
+  expect(
+    runningRoundText({ person: { kind: "memberOf", workingGroupName: "Zuid" }, startedAt }),
+  ).toBe("Wordt nu gelopen door een lid van Zuid, sinds 10-03-2027, 20:15:00");
+  expect(runningRoundText({ person: { kind: "organizationAdmin" }, startedAt })).toBe(
+    "Wordt nu gelopen door een beheerder, sinds 10-03-2027, 20:15:00",
+  );
 });
 
 test("drainCheckOutcomeLabel names the three outcomes as on the buttons", () => {

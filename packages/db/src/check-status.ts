@@ -7,7 +7,20 @@ import {
   type DrainCheckStatus,
   type FailureReason,
 } from "@padvinder/contracts";
-import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, notExists, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  type SQL,
+} from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Db, DbTransaction } from "./client";
 import { drainChecks, drains } from "./schema";
@@ -39,13 +52,13 @@ export type DrainCheckStats = {
 /**
  * The check statistics of every drain of these organizations that has a check, in one query, by
  * drain ID. A drain without a (not removed) check is not in the map. "Newest" is by
- * `observed_at desc, id desc`.
+ * `observed_at desc, id desc`. With `drainIds` only those drains are read.
  */
 export async function drainCheckStats(
   db: Db | DbTransaction,
-  input: { organizationIds: string[]; season: number },
+  input: { organizationIds: string[]; season: number; drainIds?: string[] },
 ): Promise<Map<string, DrainCheckStats>> {
-  if (input.organizationIds.length === 0) return new Map();
+  if (input.organizationIds.length === 0 || input.drainIds?.length === 0) return new Map();
   const { start, end } = seasonBounds(input.season);
   const ranked = db.$with("ranked").as(
     db
@@ -64,6 +77,7 @@ export async function drainCheckStats(
       .where(
         and(
           inArray(drainChecks.organizationId, input.organizationIds),
+          input.drainIds ? inArray(drainChecks.drainId, input.drainIds) : undefined,
           isNull(drainChecks.deletedAt),
         ),
       ),
@@ -150,4 +164,24 @@ export function sqlDrainIsDue(now: Date): SQL {
         ),
       ),
   );
+}
+
+/**
+ * A condition on `drains`: "3x niet gelukt", the same rule as `toDrainCheckStatus`'s
+ * `failedThreeTimes`. The drain's `FAILED_ATTEMPTS_FLAG` newest checks (removed ones left out,
+ * by `observed_at desc, id desc`) exist and all failed.
+ */
+export function sqlDrainFailedThreeTimes(): SQL {
+  const newest = new QueryBuilder()
+    .select({ outcome: drainChecks.outcome })
+    .from(drainChecks)
+    .where(and(eq(drainChecks.drainId, drains.id), isNull(drainChecks.deletedAt)))
+    .orderBy(desc(drainChecks.observedAt), desc(drainChecks.id))
+    .limit(FAILED_ATTEMPTS_FLAG)
+    .as("newest");
+  const failedAmongNewest = new QueryBuilder()
+    .select({ n: count() })
+    .from(newest)
+    .where(eq(newest.outcome, "failed"));
+  return eq(failedAmongNewest, FAILED_ATTEMPTS_FLAG);
 }

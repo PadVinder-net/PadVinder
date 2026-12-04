@@ -1,12 +1,12 @@
-import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { AppMap, DrainCheckOutcome, LineString } from "@padvinder/contracts";
+import type { AppMap, LineString } from "@padvinder/contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createOrganization, createWorkingGroup, updateWorkingGroup } from "./admin";
 import { getAppMap, appMapOrganizationIds, type AppMapAccess } from "./app-map";
 import { toDrainCheck, selectDrainChecks } from "./drain-checks";
+import { insertTestCheck, insertTestRound, nobodyViewer } from "./drain-checks-testing";
 import { importTestDrains } from "./drains-testing";
-import { drainChecks, drains as drainsTable, rounds, users } from "./schema";
+import { drainChecks, drains as drainsTable, users } from "./schema";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createTransect, getTransect, updateTransect } from "./transects";
 import { buildTestLine } from "./transects-testing";
@@ -141,53 +141,8 @@ async function newUser(name: string): Promise<string> {
   return user!.id;
 }
 
-async function insertCheck(input: {
-  organizationId: string;
-  drainId: string;
-  userId: string;
-  observedAt: Date;
-  receivedAt?: Date;
-  outcome: DrainCheckOutcome;
-  removed?: boolean;
-}): Promise<string> {
-  const id = randomUUID();
-  const receivedAt = input.receivedAt ?? input.observedAt;
-  await t!.db.insert(drainChecks).values({
-    id,
-    organizationId: input.organizationId,
-    drainId: input.drainId,
-    roundId: null,
-    userId: input.userId,
-    observedAt: input.observedAt,
-    receivedAt,
-    updatedAt: receivedAt,
-    outcome: input.outcome,
-    failureReason: input.outcome === "failed" ? "car_on_drain" : null,
-    ...(input.removed ? { deletedAt: receivedAt, deletedBy: input.userId } : {}),
-  });
-  return id;
-}
-
-async function insertRound(input: {
-  organizationId: string;
-  transectId: string;
-  userId: string;
-  startedAt: Date;
-  endedAt?: Date;
-}): Promise<string> {
-  const id = randomUUID();
-  await t!.db.insert(rounds).values({
-    id,
-    organizationId: input.organizationId,
-    transectId: input.transectId,
-    userId: input.userId,
-    startedAt: input.startedAt,
-    lastActivityAt: input.startedAt,
-    endedAt: input.endedAt ?? null,
-    endedBy: input.endedAt ? "person" : null,
-  });
-  return id;
-}
+const insertCheck = (input: Parameters<typeof insertTestCheck>[1]) => insertTestCheck(t!.db, input);
+const insertRound = (input: Parameters<typeof insertTestRound>[1]) => insertTestRound(t!.db, input);
 
 const drainOf = (map: AppMap, municipalId: string) =>
   map.organizations[0]!.drains.find((d) => d.municipalId === municipalId)!;
@@ -228,7 +183,7 @@ test("an admin row shows every route, also of groups the admin is not in", async
 
 test("an inactive transect is nowhere in the answer", async () => {
   const o = await newOrg();
-  const current = await getTransect(t!.db, o.b);
+  const current = await getTransect(t!.db, o.b, { viewer: nobodyViewer, now: NOW });
   await updateTransect(
     t!.db,
     { transectId: o.b, updatedAt: current!.updatedAt, patch: { active: false } },
@@ -297,7 +252,9 @@ test("a route carries its working group, kind, drain count, length and line", as
     drainCount: 2,
   });
   expect(route.lengthM).toBeGreaterThan(0);
-  expect(route.line).toEqual((await getTransect(t!.db, o.a))!.line);
+  expect(route.line).toEqual(
+    (await getTransect(t!.db, o.a, { viewer: nobodyViewer, now: NOW }))!.line,
+  );
   expect(map.organizations[0]!.drains[0]).toMatchObject({ type: "kolk", longitude: 5.1725 });
 });
 

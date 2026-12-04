@@ -2,10 +2,14 @@ import {
   animalSuggestionsResponseSchema,
   apiErrorCodes,
   createDrainCheckRequestSchema,
+  drainCheckListQuerySchema,
+  drainCheckListResponseSchema,
   drainCheckSchema,
+  seasonOf,
   updateDrainCheckRequestSchema,
   type AnimalSuggestions,
   type DrainCheck,
+  type DrainCheckListResponse,
 } from "@padvinder/contracts";
 import {
   changeDrainCheck,
@@ -13,6 +17,7 @@ import {
   getDrainCheckTarget,
   getOwnDrainCheck,
   listAnimalSuggestions,
+  listDrainChecks,
   organizationExists,
   recordDrainCheck,
   removeDrainCheck,
@@ -24,10 +29,12 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { assertNotAhead } from "../clock";
 import { apiError, errorResponses } from "../errors";
+import { effectiveActor } from "../permissions/confirmation";
 import { authorize } from "../permissions/rules";
 
 const checkParamsSchema = z.object({ checkId: z.uuid() });
 const organizationParamsSchema = z.object({ organizationId: z.uuid() });
+const drainParamsSchema = z.object({ drainId: z.uuid() });
 
 const idInUse = () => apiError(409, apiErrorCodes.idInUse, "This id belongs to another check");
 const notFound = () => apiError(404, apiErrorCodes.notFound, "Drain check not found");
@@ -212,6 +219,32 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
         throw apiError(404, apiErrorCodes.notFound, "Organization not found");
       }
       return listAnimalSuggestions(db, organizationId);
+    },
+  );
+
+  // The portal's list of a drain's checks. It changes nothing, so it needs no passkey.
+  app.get(
+    "/drains/:drainId/checks",
+    {
+      preHandler: app.requireActor,
+      schema: {
+        operationId: "listDrainChecks",
+        summary: "A drain's checks of one season, newest first, for coordinators and admins",
+        params: drainParamsSchema,
+        querystring: drainCheckListQuerySchema,
+        response: { 200: drainCheckListResponseSchema, ...errorResponses(400, 401, 403, 404) },
+      },
+    },
+    async (request): Promise<DrainCheckListResponse> => {
+      const actor = request.actor!;
+      const { drainId } = request.params;
+      const target = await getDrainCheckTarget(db, drainId);
+      if (!target) throw apiError(404, apiErrorCodes.notFound, "Drain not found");
+      authorize(actor, { action: "drainCheck.list", target });
+      const season = request.query.season ?? seasonOf(actor.now);
+      // Names follow what the person may see without the admin power a passkey confirms.
+      const checks = await listDrainChecks(db, { drainId, season, viewer: effectiveActor(actor) });
+      return { season, checks };
     },
   );
 };

@@ -220,3 +220,45 @@ export const animalSuggestionsResponseSchema = z
   })
   .meta({ id: "AnimalSuggestions" });
 export type AnimalSuggestions = z.infer<typeof animalSuggestionsResponseSchema>;
+
+/**
+ * A check in the list of a drain's checks, for coordinators and admins. No position and no user
+ * ID: the maker is a `CheckPerson`.
+ */
+export const drainCheckListItemSchema = z
+  .object({
+    id: z.uuid(),
+    observedAt: timestampSchema,
+    person: checkPersonSchema,
+    outcome: drainCheckOutcomeSchema,
+    failureReason: failureReasonSchema.nullable(),
+    failureText: z.string().nullable(),
+    note: z.string().nullable(),
+    /** Its maker changed it after it arrived. */
+    changed: z.boolean(),
+    /** It was made in a round. */
+    inRound: z.boolean(),
+    animals: z.array(
+      z.object({
+        kind: z.enum(["species", "unknown", "other"]),
+        speciesId: z.uuid().nullable(),
+        /** The species' Dutch name, the other animal's name, or `onbekend`. */
+        name: z.string(),
+        condition: conditionSchema,
+        count: z.number().int(),
+      }),
+    ),
+  })
+  .meta({ id: "DrainCheckListItem" });
+export type DrainCheckListItem = z.infer<typeof drainCheckListItemSchema>;
+
+export const drainCheckListQuerySchema = z.strictObject({
+  /** The season to list; this season when absent. */
+  season: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+
+/** A drain's checks of one season, newest first (by `observedAt`, then ID). */
+export const drainCheckListResponseSchema = z
+  .object({ season: z.number().int(), checks: z.array(drainCheckListItemSchema) })
+  .meta({ id: "DrainCheckListResponse" });
+export type DrainCheckListResponse = z.infer<typeof drainCheckListResponseSchema>;

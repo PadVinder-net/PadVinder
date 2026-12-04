@@ -18,6 +18,8 @@ export const toTransect = (record: TransectRecord, mayEdit: boolean): Transect =
   alongDrains: record.alongDrains,
   updatedAt: record.updatedAt,
   mayEdit,
+  checkStatus: record.checkStatus,
+  runningRounds: record.runningRounds,
 });
 
 const drainIssues = (indexes: number[] | undefined, message: string, code?: string) =>

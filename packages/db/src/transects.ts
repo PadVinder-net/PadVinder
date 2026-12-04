@@ -16,10 +16,12 @@ import { QueryBuilder } from "drizzle-orm/pg-core";
 import { normalizeName } from "./admin";
 import { isUniqueViolation } from "./unique-violation";
 import { recordAudit, type AuditActor, type AuditDetails } from "./audit-log";
+import type { CheckViewer } from "./check-people";
 import type { Db, DbTransaction } from "./client";
 import { lockOrganizationDrains } from "./drains-lock";
 import { notifyTransectsChanged } from "./notifications";
 import { encodeOrderCursor, escapeLike, requireOrderCursor } from "./order-cursor";
+import { routeCheckInfo, type RouteCheckInfo } from "./route-check-status";
 import { drains, transectDrains, transects, workingGroups } from "./schema";
 import {
   advisoryXactLock,
@@ -399,10 +401,14 @@ const drainColumns = {
 
 /**
  * The transect with its working group's name, its drains in walking order (each saying whether it
- * is still along the line), and the organization's other drains along the line; null when there is
- * none.
+ * is still along the line), the organization's other drains along the line, and its status and
+ * running rounds at `now` as `viewer` may know them; null when there is none.
  */
-export async function getTransect(db: Db, transectId: string): Promise<TransectRecord | null> {
+export async function getTransect(
+  db: Db,
+  transectId: string,
+  input: { viewer: CheckViewer; now: Date },
+): Promise<TransectRecord | null> {
   const [row] = await db
     .select({
       id: transects.id,
@@ -450,9 +456,16 @@ export async function getTransect(db: Db, transectId: string): Promise<TransectR
     alongDrains = alongIds.flatMap((id) => byId.get(id) ?? []);
   }
 
+  const checks = await routeCheckInfo(db, {
+    organizationId: row.organizationId,
+    transectIds: [row.id],
+    ...input,
+  });
+
   const { workingGroupName, ...rest } = row;
   return {
     ...rest,
+    ...checks.get(row.id)!,
     kind: row.kind as TransectKind,
     line: asLineString(row.line),
     waypoints: asMultiPoint(row.waypoints),
@@ -463,6 +476,8 @@ export async function getTransect(db: Db, transectId: string): Promise<TransectR
 }
 
 type ListFilter = { organizationId: string; search?: string; workingGroupId?: string };
+/** Who looks and when: each transect's status and running rounds follow from them. */
+type Seen = { viewer: CheckViewer; now: Date };
 
 function matching(input: ListFilter): SQL {
   const conditions: SQL[] = [eq(transects.organizationId, input.organizationId)];
@@ -505,7 +520,7 @@ type SummaryRow = {
   lengthM: number;
 };
 
-function toSummary(row: SummaryRow): TransectSummary {
+function toSummary(row: SummaryRow, checks: Map<string, RouteCheckInfo>): TransectSummary {
   return {
     id: row.id,
     name: row.name,
@@ -515,13 +530,26 @@ function toSummary(row: SummaryRow): TransectSummary {
     workingGroup: { id: row.workingGroupId, name: row.workingGroupName },
     drainCount: Number(row.drainCount),
     lengthM: row.lengthM,
+    ...checks.get(row.id)!,
   };
 }
 
-/** One page of an organization's transects (inactive ones too), by name in Dutch order, then ID. */
+/** The status and running rounds of these transects of the filter's organization. */
+const checksOf = (db: Db, input: ListFilter & Seen, rows: { id: string }[]) =>
+  routeCheckInfo(db, {
+    organizationId: input.organizationId,
+    transectIds: rows.map((row) => row.id),
+    viewer: input.viewer,
+    now: input.now,
+  });
+
+/**
+ * One page of an organization's transects (inactive ones too), by name in Dutch order, then ID,
+ * each with its status and running rounds at `now` as `viewer` may know them.
+ */
 export async function listTransects(
   db: Db,
-  input: ListFilter & { cursor?: string; pageSize?: number },
+  input: ListFilter & Seen & { cursor?: string; pageSize?: number },
 ): Promise<{ transects: TransectSummary[]; nextCursor: string | null; matchingCount: number }> {
   const pageSize = input.pageSize ?? TRANSECTS_PAGE_SIZE;
   const after = requireOrderCursor(input.cursor);
@@ -549,17 +577,21 @@ export async function listTransects(
   ]);
   const shown = rows.slice(0, pageSize);
   const last = shown.at(-1);
+  const checks = await checksOf(db, input, shown);
   return {
-    transects: shown.map(toSummary),
+    transects: shown.map((row) => toSummary(row, checks)),
     nextCursor: rows.length > pageSize && last ? encodeOrderCursor(last.name, last.id) : null,
     matchingCount: counted[0]?.n ?? 0,
   };
 }
 
-/** Every matching transect with its line, in the order of the list; `active` leaves out the others. */
+/**
+ * Every matching transect with its line, status and running rounds, in the order of the list;
+ * `active` leaves out the others.
+ */
 export async function listTransectMap(
   db: Db,
-  input: ListFilter & { status: "all" | "active" },
+  input: ListFilter & Seen & { status: "all" | "active" },
 ): Promise<TransectMapItem[]> {
   const where = matching(input);
   const rows = await db
@@ -569,5 +601,6 @@ export async function listTransectMap(
     .crossJoinLateral(drainCountOf)
     .where(input.status === "active" ? and(where, eq(transects.active, true)) : where)
     .orderBy(dutchName, transects.id);
-  return rows.map((row) => ({ ...toSummary(row), line: asLineString(row.line) }));
+  const checks = await checksOf(db, input, rows);
+  return rows.map((row) => ({ ...toSummary(row, checks), line: asLineString(row.line) }));
 }

@@ -189,3 +189,27 @@ Nothing beyond the usual merge: no migration, no environment variable, no depend
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+3 December 2026:
+
+- `seasonCheckCount` counts every not-removed check of the season, failed attempts included, as plan 1's `drainCheckStats` does: a putcontrole includes "Niet gelukt".
+- `drainCheckStats` gained an optional `drainIds`, used by `getDrain`, so one drain's page does not aggregate the whole organization; the lists still read the organization's stats in one query.
+- The drain routes, like the transect and check routes, take `now` from `request.actor.now`.
+- `runningRoundOnRouteSchema` moved from `contracts/src/rounds.ts` to `contracts/src/transects.ts` (same schema and OpenAPI ID), because `rounds.ts` imports `transects.ts` and the other way round would be a cycle.
+- The route status and running rounds of `getAppMap` moved to `packages/db/src/route-check-status.ts` (`routeCheckInfo`), so the app's map and the transects endpoints share one implementation.
+- `GET /api/drains/{drainId}/checks` answers 404 for an unknown drain also to a platform admin, and 400 for a `season` outside 2000–2100.
+- The drain table's `Laatste controle` cell shows the age only (`lastCheckAgeText`: `gisteren`, `4 dagen geleden`, `Nog niet`), because the header already says "Laatste controle"; the popup and the transects keep `lastCheckText`.
+- `packages/ui/src/lib/drain-checks.ts` gained `failedAttemptText` (the `Laatste poging` cell; `lastAttemptText` builds on it), `runningRoundText` and `lastCheckAgeText`. In `Wordt nu gelopen door {naam}`, "een lid van …" and "een beheerder" start lowercase.
+- `{tijd}` and `Wanneer` use the portal's `formatDateTime`, with seconds, like the rest of the portal.
+- `retryCheckQuery` is exported from `packages/api-client/src/drain-checks.ts`, so `useDrainChecks` reuses it.
+- `DrainChecksPanel` picks its error text by code (`apiErrorMessage`) and offers `Probeer opnieuw` only for a network error or a 5xx; a failed refetch keeps the checks already shown.
+- The status cell of `TransectTable` is exported as `RouteStatusSummary` and reused under the title of `/transects/{id}`, for drain routes only; it has no story of its own (the `TransectTable` stories show it). (Changed on 4 December, below.)
+- The `?filter=` reader of Putten accepts the values of the page's own `filterItems`.
+- `e2e/portal-drain-checks.spec.ts` passes the safety test through `POST /api/safety-clearances`, because `grantSafetyClearance` belongs to plan 2 and is not merged; the admin still uses `confirmSession`, because `importDrains` and `createDrainRoute` need it.
+
+4 December 2026, after review by the maintainer:
+
+- `DrainPopup` shows the status chip and `Laatste controle …` last, after the drain's details: the maintainer's review.
+- `TransectTable` has a column `Laatste controle` right of `Status`, for drain routes only, with the age only (`lastCheckAgeText`), empty while the route is walked; `Status` holds only the chip: the maintainer's review.
+- In `TransectTable` the `Wordt nu gelopen door …` lines moved into a tooltip on the chip (new shadcn `ui/tooltip.tsx`), which is focusable and carries them as its description; `RouteStatusSummary` keeps them visible under the title of `/transects/{id}` and got its own stories: the maintainer's review.
+- The `gewijzigd` badge in `DrainChecksPanel` is smaller, white on grey, and last in the `Uitkomst` cell on a line of its own: the maintainer's review.

@@ -30,6 +30,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { apiError, errorResponses } from "../errors";
 import type { Actor } from "../permissions/actor";
+import { effectiveActor } from "../permissions/confirmation";
 import { authorize, decide } from "../permissions/rules";
 import { toTransect, transectErrorToApiError } from "../serializers/transects";
 
@@ -72,8 +73,14 @@ function mayEdit(actor: Actor, record: TransectRecord): boolean {
   return decision === "allowed" || decision === "confirm";
 }
 
-async function loadTransect(db: Db, transectId: string): Promise<TransectRecord> {
-  const record = await getTransect(db, transectId);
+/**
+ * Who looks and when, for the status and running rounds: names follow what the person may see
+ * without the admin power a passkey confirms.
+ */
+const seenBy = (actor: Actor) => ({ viewer: effectiveActor(actor), now: actor.now });
+
+async function loadTransect(db: Db, transectId: string, actor: Actor): Promise<TransectRecord> {
+  const record = await getTransect(db, transectId, seenBy(actor));
   if (!record) throw notFound();
   return record;
 }
@@ -102,6 +109,7 @@ export const transectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       try {
         return await listTransects(db, {
           organizationId,
+          ...seenBy(request.actor!),
           ...request.query,
           pageSize: TRANSECTS_PAGE_SIZE,
         });
@@ -132,7 +140,13 @@ export const transectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       const { organizationId } = request.params;
       authorize(request.actor!, { action: "transect.view", target: { organizationId } });
       if (!(await organizationExists(db, organizationId))) throw notFound();
-      return { transects: await listTransectMap(db, { organizationId, ...request.query }) };
+      return {
+        transects: await listTransectMap(db, {
+          organizationId,
+          ...request.query,
+          ...seenBy(request.actor!),
+        }),
+      };
     },
   );
 
@@ -164,7 +178,7 @@ export const transectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
           { kind: "user", userId: actor.userId },
         ),
       );
-      const record = await loadTransect(db, transectId);
+      const record = await loadTransect(db, transectId, actor);
       reply.code(201);
       return toTransect(record, mayEdit(actor, record));
     },
@@ -183,7 +197,7 @@ export const transectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     },
     async (request): Promise<Transect> => {
       const actor = request.actor!;
-      const record = await loadTransect(db, request.params.transectId);
+      const record = await loadTransect(db, request.params.transectId, actor);
       authorize(actor, {
         action: "transect.view",
         target: { organizationId: record.organizationId },
@@ -207,7 +221,7 @@ export const transectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     async (request): Promise<Transect> => {
       const actor = request.actor!;
       const { transectId } = request.params;
-      const stored = await loadTransect(db, transectId);
+      const stored = await loadTransect(db, transectId, actor);
       const { organizationId } = stored;
       authorize(actor, { action: "transect.view", target: { organizationId } });
       const { updatedAt, name, workingGroupId, active, route } = request.body;
@@ -232,7 +246,7 @@ export const transectRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
           { kind: "user", userId: actor.userId },
         ),
       );
-      const record = await loadTransect(db, transectId);
+      const record = await loadTransect(db, transectId, actor);
       return toTransect(record, mayEdit(actor, record));
     },
   );

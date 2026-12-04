@@ -215,6 +215,30 @@ export type AnimalSuggestionsInput = {
     }>;
 };
 
+export type DrainCheckListItemInput = {
+    id: string;
+    observedAt: string;
+    person: CheckPersonInput;
+    outcome: DrainCheckOutcomeInput;
+    failureReason: FailureReasonInput | null;
+    failureText: string | null;
+    note: string | null;
+    changed: boolean;
+    inRound: boolean;
+    animals: Array<{
+        kind: 'species' | 'unknown' | 'other';
+        speciesId: string | null;
+        name: string;
+        condition: 'alive' | 'dead';
+        count: number;
+    }>;
+};
+
+export type DrainCheckListResponseInput = {
+    season: number;
+    checks: Array<DrainCheckListItemInput>;
+};
+
 export type DrainImportStatusInput = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
 
 export type DrainImportStageInput = 'fetching_streets' | 'building_overview';
@@ -303,9 +327,11 @@ export type DrainInput = {
         name: string;
         color: string;
     }>;
+    checkStatus: DrainCheckStatusInput;
+    seasonCheckCount: number;
 };
 
-export type DrainListFilterInput = 'all' | 'notInTransect' | 'farFromStreet';
+export type DrainListFilterInput = 'all' | 'notInTransect' | 'farFromStreet' | 'due' | 'failedThreeTimes';
 
 export type DrainListResponseInput = {
     drains: Array<DrainInput>;
@@ -323,6 +349,7 @@ export type DrainMapPointInput = {
     latitude: number;
     farFromStreet: boolean;
     transectColor: string | null;
+    checkStatus: DrainCheckStatusInput;
 };
 
 export type DrainMapResponseInput = {
@@ -575,6 +602,13 @@ export type TransectRouteInput = {
     drainIds: Array<string>;
 };
 
+export type RunningRoundOnRouteInput = {
+    id: string;
+    startedAt: string;
+    isOwn: boolean;
+    person: CheckPersonInput;
+};
+
 export type TransectSummaryInput = {
     id: string;
     name: string;
@@ -587,6 +621,11 @@ export type TransectSummaryInput = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
 };
 
 export type TransectListResponseInput = {
@@ -607,6 +646,11 @@ export type TransectMapItemInput = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
     line: LineStringInput;
 };
 
@@ -643,6 +687,11 @@ export type TransectInput = {
     alongDrains: Array<TransectDrainInput>;
     updatedAt: string;
     mayEdit: boolean;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRouteInput>;
 };
 
 export type CreateTransectRequestInput = {
@@ -729,13 +778,6 @@ export type RunningRoundResponseInput = {
         lastActivityAt: string;
         transectName: string;
     } | null;
-};
-
-export type RunningRoundOnRouteInput = {
-    id: string;
-    startedAt: string;
-    isOwn: boolean;
-    person: CheckPersonInput;
 };
 
 export type PassSafetyTestRequestInput = {
@@ -1047,6 +1089,30 @@ export type AnimalSuggestions = {
     }>;
 };
 
+export type DrainCheckListItem = {
+    id: string;
+    observedAt: string;
+    person: CheckPerson;
+    outcome: DrainCheckOutcome;
+    failureReason: FailureReason | null;
+    failureText: string | null;
+    note: string | null;
+    changed: boolean;
+    inRound: boolean;
+    animals: Array<{
+        kind: 'species' | 'unknown' | 'other';
+        speciesId: string | null;
+        name: string;
+        condition: 'alive' | 'dead';
+        count: number;
+    }>;
+};
+
+export type DrainCheckListResponse = {
+    season: number;
+    checks: Array<DrainCheckListItem>;
+};
+
 export type DrainImportStatus = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
 
 export type DrainImportStage = 'fetching_streets' | 'building_overview';
@@ -1135,9 +1201,11 @@ export type Drain = {
         name: string;
         color: string;
     }>;
+    checkStatus: DrainCheckStatus;
+    seasonCheckCount: number;
 };
 
-export type DrainListFilter = 'all' | 'notInTransect' | 'farFromStreet';
+export type DrainListFilter = 'all' | 'notInTransect' | 'farFromStreet' | 'due' | 'failedThreeTimes';
 
 export type DrainListResponse = {
     drains: Array<Drain>;
@@ -1155,6 +1223,7 @@ export type DrainMapPoint = {
     latitude: number;
     farFromStreet: boolean;
     transectColor: string | null;
+    checkStatus: DrainCheckStatus;
 };
 
 export type DrainMapResponse = {
@@ -1407,6 +1476,13 @@ export type TransectRoute = {
     drainIds: Array<string>;
 };
 
+export type RunningRoundOnRoute = {
+    id: string;
+    startedAt: string;
+    isOwn: boolean;
+    person: CheckPerson;
+};
+
 export type TransectSummary = {
     id: string;
     name: string;
@@ -1419,6 +1495,11 @@ export type TransectSummary = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
 };
 
 export type TransectListResponse = {
@@ -1439,6 +1520,11 @@ export type TransectMapItem = {
     };
     drainCount: number;
     lengthM: number;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
     line: LineString;
 };
 
@@ -1475,6 +1561,11 @@ export type Transect = {
     alongDrains: Array<TransectDrain>;
     updatedAt: string;
     mayEdit: boolean;
+    checkStatus: {
+        status: 'due' | 'beingWalked' | 'canRecheck' | 'recentlyChecked';
+        decidingAttemptAt: string | null;
+    };
+    runningRounds: Array<RunningRoundOnRoute>;
 };
 
 export type CreateTransectRequest = {
@@ -1561,13 +1652,6 @@ export type RunningRoundResponse = {
         lastActivityAt: string;
         transectName: string;
     } | null;
-};
-
-export type RunningRoundOnRoute = {
-    id: string;
-    startedAt: string;
-    isOwn: boolean;
-    person: CheckPerson;
 };
 
 export type PassSafetyTestRequest = {
@@ -3941,6 +4025,47 @@ export type GetAnimalSuggestionsResponses = {
 };
 
 export type GetAnimalSuggestionsResponse = GetAnimalSuggestionsResponses[keyof GetAnimalSuggestionsResponses];
+
+export type ListDrainChecksData = {
+    body?: never;
+    path: {
+        drainId: string;
+    };
+    query?: {
+        season?: number;
+    };
+    url: '/api/drains/{drainId}/checks';
+};
+
+export type ListDrainChecksErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListDrainChecksError = ListDrainChecksErrors[keyof ListDrainChecksErrors];
+
+export type ListDrainChecksResponses = {
+    /**
+     * Default Response
+     */
+    200: DrainCheckListResponse;
+};
+
+export type ListDrainChecksResponse = ListDrainChecksResponses[keyof ListDrainChecksResponses];
 
 export type TriggerTestErrorData = {
     body?: never;

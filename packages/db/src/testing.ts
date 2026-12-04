@@ -250,4 +250,6 @@ export * from "./drains-testing";
 
 export * from "./transects-testing";
 
+export { nobodyViewer } from "./drain-checks-testing";
+
 export * from "./sql/testing";

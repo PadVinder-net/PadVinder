@@ -1,4 +1,4 @@
-import { createOrganization } from "@padvinder/db";
+import { createOrganization, drainChecks } from "@padvinder/db";
 import { importTestDrains } from "@padvinder/db/testing";
 import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -231,4 +231,75 @@ test("the download lists the transect names and still no person's name", async (
   ]);
   expect(res.body).not.toContain("Cast ");
   expect(res.body).not.toContain("@");
+});
+
+test("drains carry their check status and season count; the filters due and failedThreeTimes follow it", async () => {
+  const headers = cast.members.volunteer.headers;
+  const url = `/organizations/${cast.organization.id}/drains`;
+  const before = JSON.parse((await get(url, headers)).body) as {
+    drains: { id: string; municipalId: string }[];
+  };
+  const idOf = Object.fromEntries(before.drains.map((d) => [d.municipalId, d.id]));
+  const userId = cast.members.volunteer.userId;
+  const check = (municipalId: string, minutesAgo: number, outcome: "empty" | "failed") => {
+    const at = new Date(Date.now() - minutesAgo * 60_000);
+    return ctx.t.db.insert(drainChecks).values({
+      id: uuidv7(),
+      organizationId: cast.organization.id,
+      drainId: idOf[municipalId]!,
+      roundId: null,
+      userId,
+      observedAt: at,
+      receivedAt: at,
+      updatedAt: at,
+      outcome,
+      failureReason: outcome === "failed" ? "grate_stuck" : null,
+      failureText: null,
+      note: null,
+      location: null,
+      locationAccuracyM: null,
+    });
+  };
+  await check("T-1", 5, "empty");
+  for (const minutesAgo of [4, 3, 2]) await check("T-2", minutesAgo, "failed");
+
+  const res = await get(url, headers);
+  const list = JSON.parse(res.body);
+  expect(list.drains.map((d: { seasonCheckCount: number }) => d.seasonCheckCount)).toEqual([
+    1, 3, 0,
+  ]);
+  expect(list.drains[0].checkStatus).toMatchObject({
+    status: "recentlyChecked",
+    failedThreeTimes: false,
+  });
+  expect(list.drains[1].checkStatus).toMatchObject({
+    status: "due",
+    lastCheckedAt: null,
+    lastAttempt: { outcome: "failed", failureReason: "grate_stuck" },
+    failedThreeTimes: true,
+  });
+  expect(list.drains[2].checkStatus).toEqual({
+    status: "due",
+    lastCheckedAt: null,
+    lastAttempt: null,
+    failedThreeTimes: false,
+  });
+  expect(res.body).not.toContain(userId);
+  expect(res.body).not.toContain("@");
+
+  const due = JSON.parse((await get(`${url}?filter=due`, headers)).body);
+  expect(due.drains.map((d: { municipalId: string }) => d.municipalId)).toEqual(["T-2", "T-10"]);
+  expect(due.matchingCount).toBe(2);
+  expect(due.organizationCount).toBe(3);
+  const failed = JSON.parse((await get(`${url}?filter=failedThreeTimes`, headers)).body);
+  expect(failed.drains.map((d: { municipalId: string }) => d.municipalId)).toEqual(["T-2"]);
+  expect(failed.matchingCount).toBe(1);
+
+  const map = JSON.parse((await get(`${url}/map?filter=due`, headers)).body);
+  expect(map.drains.map((p: { municipalId: string }) => p.municipalId)).toEqual(["T-2", "T-10"]);
+  expect(map.drains[0].checkStatus).toEqual(list.drains[1].checkStatus);
+
+  const one = JSON.parse((await get(`/drains/${idOf["T-1"]}`, headers)).body);
+  expect(one.checkStatus).toEqual(list.drains[0].checkStatus);
+  expect(one.seasonCheckCount).toBe(1);
 });

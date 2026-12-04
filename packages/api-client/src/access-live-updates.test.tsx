@@ -12,6 +12,7 @@ import {
   getRoundQueryKey,
   getRunningRoundQueryKey,
   getOrganizationQueryKey,
+  listDrainChecksQueryKey,
   listDrainsQueryKey,
   getStreetNetworkQueryKey,
   listTransectsQueryKey,
@@ -266,4 +267,28 @@ test("a reopened stream refetches the rounds", () => {
   queryClient.setQueryData(running, { round: null });
   latestSource().onopen?.();
   expect(isInvalidated(queryClient, running)).toBe(true);
+});
+
+test("drain-checks-changed refetches the drain's checks", () => {
+  const { queryClient } = setup();
+  const drainId = "0192f3c0-0000-7000-8000-0000000000cc";
+  const mine = listDrainChecksQueryKey({ path: { drainId } });
+  const other = listDrainChecksQueryKey({
+    path: { drainId: "0192f3c0-0000-7000-8000-0000000000ee" },
+  });
+  queryClient.setQueryData(mine, { season: 2027, checks: [] });
+  queryClient.setQueryData(other, { season: 2027, checks: [] });
+  emit("drain-checks-changed", { type: "drain-checks-changed", organizationId, drainId });
+  expect(isInvalidated(queryClient, mine)).toBe(true);
+  expect(isInvalidated(queryClient, other)).toBe(false);
+});
+
+test("a reopened stream refetches every drain's checks", () => {
+  const { queryClient } = setup();
+  const key = listDrainChecksQueryKey({
+    path: { drainId: "0192f3c0-0000-7000-8000-0000000000cc" },
+  });
+  queryClient.setQueryData(key, { season: 2027, checks: [] });
+  latestSource().onopen?.();
+  expect(isInvalidated(queryClient, key)).toBe(true);
 });
