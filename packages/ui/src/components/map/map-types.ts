@@ -22,6 +22,8 @@ export type MapDrain = {
   number?: number;
   /** plain only: an orange ring. */
   farFromStreet?: boolean;
+  /** numbered only: the next drain to check, drawn larger with a thick ring. */
+  next?: boolean;
 };
 /** The leg the next click would add, drawn at half opacity while the pointer moves. */
 export type MapPreviewLine = { line: readonly Position[]; color: string };

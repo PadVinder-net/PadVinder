@@ -81,6 +81,32 @@ export const appMapDrainsFixture: AppMapDrain[] = [
   drain(6, { longitude: 5.1802, latitude: 52.0342 }),
 ];
 
+/** The person's own check of drain 1, still changeable at the fixture's "now" (2027-03-12 20:30). */
+export const appMapOwnCheck: AppMapDrain["ownChecks"][number] = {
+  id: "01a3f1c0-5a10-7f40-8a40-0a1b2c3d4e40",
+  drainId: appMapDrainsFixture[0]!.id,
+  roundId: null,
+  observedAt: "2027-03-12T20:05:00+01:00",
+  receivedAt: "2027-03-12T20:05:02+01:00",
+  updatedAt: "2027-03-12T20:05:02+01:00",
+  changed: false,
+  outcome: "empty",
+  failureReason: null,
+  failureText: null,
+  note: null,
+  animals: [],
+  location: null,
+  mayChangeUntil: "2027-03-13T20:05:00+01:00",
+};
+
+/** Somebody else walking Rondje Noord since 20:10. */
+export const appMapRunningRound: AppMapTransect["runningRounds"][number] = {
+  id: "01a3f1c0-5a10-7f30-8a30-0a1b2c3d4e30",
+  startedAt: "2027-03-12T20:10:00+01:00",
+  isOwn: false,
+  person: { kind: "named", name: "Sanne" },
+};
+
 function line(...coordinates: [number, number][]): AppMapTransect["line"] {
   return { type: "LineString", coordinates };
 }

@@ -1,0 +1,32 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { CheckTitleBar } from "./check-title-bar";
+
+test("left, title and right", async () => {
+  const left = vi.fn();
+  const right = vi.fn();
+  render(
+    <CheckTitleBar
+      left={{ label: "Terug", onClick: left }}
+      title="Dieren"
+      right={{ label: "Bewaar", onClick: right }}
+    />,
+  );
+  expect(screen.getByText("Dieren")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Terug" }));
+  await userEvent.click(screen.getByRole("button", { name: "Bewaar" }));
+  expect(left).toHaveBeenCalled();
+  expect(right).toHaveBeenCalled();
+});
+
+test("a disabled right button does not fire", () => {
+  render(
+    <CheckTitleBar
+      left={{ label: "Terug", onClick: vi.fn() }}
+      title="Dieren"
+      right={{ label: "Bewaar", onClick: vi.fn(), disabled: true }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Bewaar" })).toBeDisabled();
+});

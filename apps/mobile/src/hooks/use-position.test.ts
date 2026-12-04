@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { locationAllowed } from "./location-allowed";
 import { POSITION_TIMEOUT_MS, usePosition } from "./use-position";
 
 type Success = (position: GeolocationPosition) => void;
@@ -10,8 +11,8 @@ let onError: Failure;
 let watchPosition: ReturnType<typeof vi.fn>;
 let clearWatch: ReturnType<typeof vi.fn>;
 
-function fix(longitude: number, latitude: number, accuracy: number) {
-  return { coords: { longitude, latitude, accuracy } } as GeolocationPosition;
+function fix(longitude: number, latitude: number, accuracy: number, timestamp = 1000) {
+  return { coords: { longitude, latitude, accuracy }, timestamp } as GeolocationPosition;
 }
 
 function failure(code: number) {
@@ -23,6 +24,7 @@ function setVisibility(state: "hidden" | "visible") {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   vi.useFakeTimers();
   watchPosition = vi.fn((success: Success, error: Failure) => {
     onPosition = success;
@@ -55,7 +57,7 @@ test("start asks once with high accuracy and shows the position", () => {
   act(() => onPosition(fix(5.1, 52.2, 12)));
   expect(result.current.state).toEqual({
     status: "showing",
-    position: { longitude: 5.1, latitude: 52.2, accuracyM: 12 },
+    position: { longitude: 5.1, latitude: 52.2, accuracyM: 12, at: 1000 },
   });
 });
 
@@ -198,4 +200,65 @@ test("start while waiting or showing starts no second watch", () => {
   act(() => result.current.start());
   expect(watchPosition).toHaveBeenCalledTimes(1);
   expect(result.current.state.status).toBe("showing");
+});
+
+test("the first fix marks location as allowed; a refusal forgets it", () => {
+  const { result } = renderHook(() => usePosition());
+  act(() => result.current.start());
+  expect(locationAllowed()).toBe(false);
+  act(() => onPosition(fix(5, 52, 10)));
+  expect(locationAllowed()).toBe(true);
+  act(() => onError(failure(1)));
+  expect(locationAllowed()).toBe(false);
+});
+
+test("latest reads the newest state at once, also before a render", () => {
+  const { result } = renderHook(() => usePosition());
+  expect(result.current.latest()).toEqual({ status: "off" });
+  act(() => result.current.start());
+  expect(result.current.latest()).toEqual({ status: "waiting" });
+  act(() => onPosition(fix(5, 52, 10, 4321)));
+  expect(result.current.latest()).toEqual({
+    status: "showing",
+    position: { longitude: 5, latitude: 52, accuracyM: 10, at: 4321 },
+  });
+});
+
+test("waitForFix gives the next fix, or null after the time", async () => {
+  const { result } = renderHook(() => usePosition());
+  act(() => result.current.start());
+  let got: unknown = "pending";
+  void result.current.waitForFix(5000).then((position) => (got = position));
+  act(() => onPosition(fix(5, 52, 10, 77)));
+  await act(async () => {});
+  expect(got).toEqual({ longitude: 5, latitude: 52, accuracyM: 10, at: 77 });
+
+  got = "pending";
+  void result.current.waitForFix(5000).then((position) => (got = position));
+  await act(async () => vi.advanceTimersByTime(4999));
+  expect(got).toBe("pending");
+  await act(async () => vi.advanceTimersByTime(1));
+  expect(got).toBeNull();
+});
+
+test("pending waiters give null as soon as the watch ends", async () => {
+  const { result } = renderHook(() => usePosition());
+  act(() => result.current.start());
+  const results: unknown[] = [];
+  void result.current.waitForFix(5000).then((position) => results.push(position));
+  act(() => onError(failure(1)));
+  await act(async () => {});
+  expect(results).toEqual([null]);
+
+  act(() => result.current.start());
+  void result.current.waitForFix(5000).then((position) => results.push(position));
+  act(() => result.current.stop());
+  await act(async () => {});
+  expect(results).toEqual([null, null]);
+
+  act(() => result.current.start());
+  void result.current.waitForFix(5000).then((position) => results.push(position));
+  act(() => onError(failure(2)));
+  await act(async () => {});
+  expect(results).toEqual([null, null, null]);
 });

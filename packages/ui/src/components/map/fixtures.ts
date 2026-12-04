@@ -147,3 +147,12 @@ export const mapFixtureImportLegend: readonly MapLegendItem[] = [
     symbol: { kind: "dashedRing", color: MAP_COLORS.importMissing },
   },
 ];
+
+/** Walking transect-noord: the first drain done, the second is next. */
+export const mapFixtureRoundDrains: readonly MapDrain[] = noordDrains.map((drain, index) => ({
+  ...drain,
+  variant: "numbered" as const,
+  color: NOORD_COLOR,
+  number: index + 1,
+  ...(index === 1 ? { next: true } : {}),
+}));
