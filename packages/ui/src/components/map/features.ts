@@ -66,6 +66,7 @@ function drainProperties(drain: MapDrain): DrainFeatureProperties {
         stroke: color ? MAP_COLORS.drainRing : MAP_COLORS.noTransectRing,
         strokeWidth: color ? 1.5 : 2,
         radius: 9,
+        ...(drain.next ? { stroke: MAP_COLORS.accent, strokeWidth: 4, radius: 12 } : {}),
       };
     case "along":
       return {
