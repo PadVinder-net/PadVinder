@@ -19,6 +19,17 @@ export function formatDate(value: Date | string): string {
   return dateFormatter.format(typeof value === "string" ? new Date(value) : value);
 }
 
+const timeFormatter = new Intl.DateTimeFormat("nl-NL", {
+  timeZone: "Europe/Amsterdam",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Shows the Amsterdam clock time of a moment, like "21:05". */
+export function formatTime(value: Date | string): string {
+  return timeFormatter.format(typeof value === "string" ? new Date(value) : value);
+}
+
 const kilometerFormatter = new Intl.NumberFormat("nl-NL", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,

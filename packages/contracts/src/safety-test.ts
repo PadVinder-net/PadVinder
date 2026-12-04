@@ -11,7 +11,9 @@ export type SafetyTestQuestion = {
 
 /** The safety test for drain checks, one for all organizations. Provisional text. */
 export const SAFETY_TEST = {
-  version: 1,
+  // 2: clearer words for step 7 and the third statement (the maintainer, 4 December 2026). The
+  // rules did not change, so a clearance of version 1 stays valid.
+  version: 2,
   minimumVersion: 1,
   provisional: true,
   explanation: {
@@ -23,7 +25,7 @@ export const SAFETY_TEST = {
       "Kijk eerst naar de wand: welke dieren zie je, en hoeveel?",
       "Schep daarna de hoeken, de bodem en het midden leeg. Doe de dieren in de emmer. Duikt een kikker weg? Probeer het nog een keer.",
       'Tel de dieren in de emmer en vul de controle in de app in. Is de put leeg? Vul dan "Leeg" in.',
-      "Sluit de put weer goed af.",
+      "Als je met de put klaar bent, sluit je de put weer goed af.",
       "Laat de dieren vrij bij het dichtstbijzijnde water, zoals een sloot of vijver.",
     ],
     unsafe:
@@ -99,7 +101,7 @@ export const SAFETY_TEST = {
     statements: [
       "Ik doe mee als vrijwilliger, op eigen risico. De werkgroep, de coördinatoren en de betrokken organisaties zijn niet aansprakelijk voor schade, letsel of ongelukken.",
       "Ik ben zelf verantwoordelijk voor mijn veiligheid en houd me aan de verkeersregels.",
-      "Ik werk zoals hierboven staat.",
+      "Ik werk zoals in de uitleg en de toets staat.",
     ],
     insurance: {
       title: "Verzekering",

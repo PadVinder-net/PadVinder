@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatDate, formatDateTime, formatLength } from "./format";
+import { formatDate, formatDateTime, formatLength, formatTime } from "./format";
 
 test("shows Amsterdam time (CET in March)", () =>
   expect(formatDateTime("2027-03-01T19:30:00.000Z")).toContain("20:30"));
@@ -28,3 +28,8 @@ test.each([
   [1100, "1,1 km"],
   [12345, "12,3 km"],
 ])("formatLength(%d) is %s", (meters, text) => expect(formatLength(meters)).toBe(text));
+
+test("formatTime shows hours and minutes in Amsterdam time", () => {
+  expect(formatTime("2027-03-01T19:05:00.000Z")).toBe("20:05");
+  expect(formatTime("2027-04-01T07:30:00.000Z")).toBe("09:30");
+});

@@ -10,6 +10,7 @@ import {
   noAccountMessage,
   connectionMessage,
   drainFileIssueMessage,
+  fieldWriteRefusalMessage,
   loginErrorMessage,
   organizationNameTakenMessage,
   passkeyErrorMessage,
@@ -259,4 +260,17 @@ describe("transect texts", () => {
       "Een traject kan niet meer dan 200 putten hebben. Haal er putten af of maak het traject korter.",
     );
   });
+});
+
+test("a refused field write has a Dutch reason per code, and a general one for the rest", () => {
+  expect(fieldWriteRefusalMessage("safety_test_required")).toBe(
+    "Je veiligheidstoets is niet meer geldig.",
+  );
+  expect(fieldWriteRefusalMessage("check_locked")).toBe(
+    "Deze controle kan niet meer worden gewijzigd.",
+  );
+  expect(fieldWriteRefusalMessage("not_found")).toBe("Deze put of ronde bestaat niet meer.");
+  expect(fieldWriteRefusalMessage("invalid_request")).toBe("PadVinder kon dit niet bewaren.");
+  expect(fieldWriteRefusalMessage(null)).toBe("PadVinder kon dit niet bewaren.");
+  expect(fieldWriteRefusalMessage("toString")).toBe("PadVinder kon dit niet bewaren.");
 });

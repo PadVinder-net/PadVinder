@@ -27,15 +27,21 @@ export function installFetchProxy() {
   });
 }
 
-/** Answers `fetch` by URL path, or by "METHOD /path". A `Response` is returned as is; anything else becomes a 200 JSON body. */
+/**
+ * Answers `fetch` by URL path, or by "METHOD /path". A `Response` is returned as is; a function is
+ * called with the request and its result used in the same way (throwing a `TypeError` is a network
+ * failure); anything else becomes a 200 JSON body.
+ */
 export function mockFetch(routes: Record<string, unknown>) {
   const calls: string[] = [];
   handler = async (request) => {
     const path = new URL(request.url).pathname;
     calls.push(path);
     // A key like "PATCH /api/me" answers only that method and wins over the plain path.
-    const answer = routes[`${request.method} ${path}`] ?? routes[path];
-    if (answer === undefined) throw new TypeError(`No mock for ${request.url}`);
+    const route = routes[`${request.method} ${path}`] ?? routes[path];
+    if (route === undefined) throw new TypeError(`No mock for ${request.url}`);
+    const answer: unknown =
+      typeof route === "function" ? await (route as (request: Request) => unknown)(request) : route;
     return answer instanceof Response ? answer.clone() : Response.json(answer);
   };
   return { calls };

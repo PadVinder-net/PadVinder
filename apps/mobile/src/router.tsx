@@ -1,6 +1,7 @@
 import type { RouteObject } from "react-router";
 import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
+import { RootLayout } from "./components/root-layout";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
 import { MoreScreen } from "./screens/more-screen";
 import { MapSpinner } from "./screens/map/map-spinner";
@@ -12,6 +13,7 @@ import { MembershipRequestsScreen } from "./screens/more/membership-requests-scr
 import { PasskeysScreen } from "./screens/more/passkeys-screen";
 import { ProfileScreen } from "./screens/more/profile-screen";
 import { ReportProblemScreen } from "./screens/more/report-problem-screen";
+import { SafetyTestScreen } from "./screens/more/safety-test-screen";
 import { SystemScreen } from "./screens/more/system-screen";
 import { ResultsScreen } from "./screens/results-screen";
 import { TonightScreen } from "./screens/tonight-screen";
@@ -45,9 +47,14 @@ export function isDevCrashOutsideRouter(pathname: string, dev: boolean = import.
 export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
   return [
     {
-      element: <AppLayout />,
+      element: <RootLayout />,
       errorElement: <RouteCrash />,
-      children: [...(dev ? [{ path: "dev/crash", element: <DevCrash /> }] : []), ...screens],
+      children: [
+        {
+          element: <AppLayout />,
+          children: [...(dev ? [{ path: "dev/crash", element: <DevCrash /> }] : []), ...screens],
+        },
+      ],
     },
   ];
 }
@@ -70,6 +77,7 @@ const screens: RouteObject[] = [
       { path: "profile", element: <ProfileScreen /> },
       { path: "profile/passkeys", element: <PasskeysScreen /> },
       { path: "profile/join", element: <JoinAnotherScreen /> },
+      { path: "safety-test", element: <SafetyTestScreen /> },
       // The link in the coordinator's mail points to one request.
       { path: "membership-requests", element: <MembershipRequestsScreen /> },
       { path: "membership-requests/:requestId", element: <MembershipRequestScreen /> },

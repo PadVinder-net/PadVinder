@@ -4,6 +4,7 @@ import {
   ageText,
   checkPersonText,
   checkResultText,
+  drainCheckOutcomeLabel,
   drainStatusLabel,
   failureReasonLabel,
   lastAttemptText,
@@ -146,4 +147,10 @@ test("checkPersonText", () => {
   expect(checkPersonText({ kind: "organizationAdmin" })).toBe("Een beheerder");
   expect(checkPersonText({ kind: "formerMember" })).toBe("Voormalig lid");
   expect(checkPersonText({ kind: "deletedAccount" })).toBe("Verwijderd account");
+});
+
+test("drainCheckOutcomeLabel names the three outcomes as on the buttons", () => {
+  expect(drainCheckOutcomeLabel("animals")).toBe("Dieren");
+  expect(drainCheckOutcomeLabel("empty")).toBe("Leeg");
+  expect(drainCheckOutcomeLabel("failed")).toBe("Niet gelukt");
 });

@@ -15,6 +15,7 @@ import {
   refetchRounds,
   useAnimalSuggestions,
   useDrainCheck,
+  PASS_SAFETY_TEST_TIMEOUT_MS,
   usePassSafetyTest,
   useRound,
   useRunningRound,
@@ -210,4 +211,28 @@ test("usePassSafetyTest throws the API's error", async () => {
     ),
   ).rejects.toMatchObject({ code: "invalid_request" });
   expect(onPassed).not.toHaveBeenCalled();
+});
+
+test("usePassSafetyTest gives up after 20 seconds", async () => {
+  const timeout = new AbortController();
+  const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+  client.setConfig({
+    fetch: (input: Request | string | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      return new Promise<Response>((_, reject) =>
+        request.signal.addEventListener("abort", () => reject(request.signal.reason)),
+      );
+    },
+  });
+  const { result } = setup(() => usePassSafetyTest());
+  const sent = result.current.mutateAsync({
+    id: "0192f3c0-0000-7000-8000-000000000007",
+    testVersion: 1,
+    passedAt: clearance.passedAt,
+    answers: [],
+  });
+  await waitFor(() => expect(timeoutSpy).toHaveBeenCalledWith(PASS_SAFETY_TEST_TIMEOUT_MS));
+  timeout.abort(new DOMException("Timed out", "TimeoutError"));
+  await expect(sent).rejects.toMatchObject({ name: "TimeoutError" });
+  expect(PASS_SAFETY_TEST_TIMEOUT_MS).toBe(20_000);
 });
