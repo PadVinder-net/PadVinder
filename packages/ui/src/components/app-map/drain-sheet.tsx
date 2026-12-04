@@ -3,6 +3,7 @@ import { ageText, lastAttemptText } from "../../lib/drain-checks";
 import { streetText } from "../../lib/drains";
 import { formatTime } from "../../lib/format";
 import type { KnownCheck } from "../../lib/known-check";
+import { EditCheckButton, mayChangeCheck } from "../drain-check/edit-check-button";
 import { StatusChip } from "../drain-check/status-chip";
 import { ColorDot, MapSheet } from "./map-sheet";
 
@@ -86,18 +87,14 @@ export function DrainSheet({
         </p>
         {attempt !== null && <p>{attempt}</p>}
         {ownChecks
-          .filter((check) => new Date(check.mayChangeUntil) > now)
+          .filter((check) => mayChangeCheck(check, now))
           .map((check) => (
             <p key={check.id} className="flex items-center gap-1">
               {`Jouw controle van ${formatTime(check.observedAt)}`}
-              <button
-                type="button"
-                aria-label={`Wijzig je controle van put ${drain.municipalId}`}
+              <EditCheckButton
+                municipalId={drain.municipalId}
                 onClick={() => onEditCheck?.(check.id)}
-                className="min-h-11 min-w-11 cursor-pointer rounded-md text-xl"
-              >
-                <span aria-hidden="true">✎</span>
-              </button>
+              />
             </p>
           ))}
         {organizationName !== undefined && <p className="text-gray-600">{organizationName}</p>}

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { appMapTransectsFixture } from "@padvinder/contracts/fixtures";
+import { appMapRunningRound, appMapTransectsFixture } from "@padvinder/contracts/fixtures";
 import { NoticeBar } from "./notice-bar";
 import { RoundDrainList } from "./round-drain-list";
 import { RoundHeader } from "./round-header";
@@ -96,14 +96,7 @@ export const TonightCardsPerStatus: Story = {
         transect={{
           ...rondjeNoord!,
           checkStatus: { status: "beingWalked", decidingAttemptAt: null },
-          runningRounds: [
-            {
-              id: "01a3f1c0-5a10-7f30-8a30-0a1b2c3d4e30",
-              startedAt: "2027-03-12T20:10:00+01:00",
-              isOwn: false,
-              person: { kind: "named", name: "Sanne" },
-            },
-          ],
+          runningRounds: [appMapRunningRound],
         }}
         now={roundNow}
         onOpen={noop}
