@@ -1,8 +1,19 @@
 import { DRAINS_PAGE_SIZE, type DrainListFilter } from "@padvinder/contracts";
-import { and, count, eq, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, exists, ilike, not, or, type SQL } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Db } from "./client";
 import { encodeOrderCursor, escapeLike, requireOrderCursor } from "./order-cursor";
-import { drains } from "./schema";
+import { drains, organizations, transectDrains, transects } from "./schema";
+import {
+  cast,
+  coalesce,
+  dutchOrder,
+  emptyJsonbArray,
+  jsonbAgg,
+  jsonbObject,
+  naturalOrder,
+  rowAfter,
+} from "./sql";
 
 export type DrainRecord = {
   id: string;
@@ -18,18 +29,23 @@ export type DrainRecord = {
   transects: { id: string; name: string; color: string }[];
 };
 
-/** The active transects a drain is on, by name then ID, as JSON. */
-const activeTransectsOfDrain = sql<{ id: string; name: string; color: string }[]>`(
-  select coalesce(
-    jsonb_agg(
-      jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color)
-      order by t.name collate "nl-NL-x-icu", t.id
-    ),
-    '[]'::jsonb
-  )
-  from transect_drains td join transects t on t.id = td.transect_id
-  where td.drain_id = drains.id and t.active
-)`;
+const qb = new QueryBuilder();
+
+/** The active transects a drain is on, by name then ID, as JSON; for a `crossJoinLateral`. */
+const activeTransectsOfDrain = qb
+  .select({
+    transects: coalesce<{ id: string; name: string; color: string }[]>(
+      jsonbAgg(jsonbObject({ id: transects.id, name: transects.name, color: transects.color }), [
+        dutchOrder(transects.name),
+        transects.id,
+      ]),
+      emptyJsonbArray(),
+    ).as("transects"),
+  })
+  .from(transectDrains)
+  .innerJoin(transects, eq(transects.id, transectDrains.transectId))
+  .where(and(eq(transectDrains.drainId, drains.id), transects.active))
+  .as("active_transects");
 
 const columns = {
   id: drains.id,
@@ -42,7 +58,7 @@ const columns = {
   distanceToStreetM: drains.distanceToStreetM,
   farFromStreet: drains.farFromStreet,
   createdAt: drains.createdAt,
-  transects: activeTransectsOfDrain.as("transects"),
+  transects: activeTransectsOfDrain.transects,
 };
 
 function toRecord(
@@ -61,15 +77,20 @@ function matching(input: {
   const q = input.search?.trim();
   if (q) {
     const pattern = `%${escapeLike(q)}%`;
-    conditions.push(
-      sql`(${drains.municipalId} ilike ${pattern} or ${drains.street} ilike ${pattern})`,
-    );
+    conditions.push(or(ilike(drains.municipalId, pattern), ilike(drains.street, pattern)));
   }
   if (input.filter === "notInTransect") {
-    conditions.push(sql`not exists (
-      select 1 from transect_drains td join transects t on t.id = td.transect_id
-      where td.drain_id = drains.id and t.active
-    )`);
+    conditions.push(
+      not(
+        exists(
+          qb
+            .select({ drainId: transectDrains.drainId })
+            .from(transectDrains)
+            .innerJoin(transects, eq(transects.id, transectDrains.transectId))
+            .where(and(eq(transectDrains.drainId, drains.id), transects.active)),
+        ),
+      ),
+    );
   }
   if (input.filter === "farFromStreet") conditions.push(eq(drains.farFromStreet, true));
   return and(...conditions) as SQL;
@@ -97,15 +118,19 @@ export async function listDrains(
   const page = after
     ? and(
         where,
-        sql`row(${drains.municipalId} collate natural_order, ${drains.id}) > row(${after.municipalId} collate natural_order, ${after.id}::uuid)`,
+        rowAfter(
+          [naturalOrder(drains.municipalId), drains.id],
+          [naturalOrder(cast(after.municipalId, "text")), cast(after.id, "uuid")],
+        ),
       )
     : where;
   const [rows, [matchingRow], [organizationRow]] = await Promise.all([
     db
       .select(columns)
       .from(drains)
+      .crossJoinLateral(activeTransectsOfDrain)
       .where(page)
-      .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id)
+      .orderBy(naturalOrder(drains.municipalId), drains.id)
       .limit(pageSize + 1),
     db.select({ n: count() }).from(drains).where(where),
     db.select({ n: count() }).from(drains).where(eq(drains.organizationId, input.organizationId)),
@@ -145,13 +170,12 @@ export async function listDrainMapPoints(
       houseNumber: drains.houseNumber,
       location: drains.location,
       farFromStreet: drains.farFromStreet,
-      transectColor: sql<string | null>`(${activeTransectsOfDrain}) -> 0 ->> 'color'`.as(
-        "transect_color",
-      ),
+      transects: activeTransectsOfDrain.transects,
     })
     .from(drains)
+    .crossJoinLateral(activeTransectsOfDrain)
     .where(matching(input))
-    .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
+    .orderBy(naturalOrder(drains.municipalId), drains.id);
   return rows.map((r) => ({
     id: r.id,
     municipalId: r.municipalId,
@@ -160,12 +184,16 @@ export async function listDrainMapPoints(
     longitude: r.location.x,
     latitude: r.location.y,
     farFromStreet: r.farFromStreet,
-    transectColor: r.transectColor,
+    transectColor: r.transects[0]?.color ?? null,
   }));
 }
 
 export async function getDrain(db: Db, drainId: string): Promise<DrainRecord | null> {
-  const [row] = await db.select(columns).from(drains).where(eq(drains.id, drainId));
+  const [row] = await db
+    .select(columns)
+    .from(drains)
+    .crossJoinLateral(activeTransectsOfDrain)
+    .where(eq(drains.id, drainId));
   return row ? toRecord(row) : null;
 }
 
@@ -197,11 +225,12 @@ export async function listDrainsForDownload(
       originalX: drains.originalX,
       originalY: drains.originalY,
       originalSrid: drains.originalSrid,
-      transects: activeTransectsOfDrain.as("transects"),
+      transects: activeTransectsOfDrain.transects,
     })
     .from(drains)
+    .crossJoinLateral(activeTransectsOfDrain)
     .where(eq(drains.organizationId, organizationId))
-    .orderBy(sql`${drains.municipalId} collate natural_order`, drains.id);
+    .orderBy(naturalOrder(drains.municipalId), drains.id);
   return rows.map(({ location, transects, ...rest }) => ({
     ...rest,
     longitude: location.x,
@@ -212,8 +241,9 @@ export async function listDrainsForDownload(
 
 /** The organization's name, or null when there is no such organization. */
 export async function getOrganizationName(db: Db, organizationId: string): Promise<string | null> {
-  const result = await db.execute<{ name: string }>(
-    sql`select name from organizations where id = ${organizationId}`,
-  );
-  return result.rows[0]?.name ?? null;
+  const [row] = await db
+    .select({ name: organizations.name })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  return row?.name ?? null;
 }

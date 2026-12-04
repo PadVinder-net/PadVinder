@@ -11,7 +11,8 @@ import {
   type TransectRoute,
   type TransectSummary,
 } from "@padvinder/contracts";
-import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, type SQL } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import { normalizeName } from "./admin";
 import { isUniqueViolation } from "./unique-violation";
 import { recordAudit, type AuditActor, type AuditDetails } from "./audit-log";
@@ -19,7 +20,18 @@ import type { Db, DbTransaction } from "./client";
 import { lockOrganizationDrains } from "./drains-lock";
 import { notifyTransectsChanged } from "./notifications";
 import { encodeOrderCursor, escapeLike, requireOrderCursor } from "./order-cursor";
-import { transectDrains, transects, workingGroups } from "./schema";
+import { drains, transectDrains, transects, workingGroups } from "./schema";
+import {
+  advisoryXactLock,
+  cast,
+  dutchOrder,
+  latitudeOf,
+  longitudeOf,
+  now,
+  rowAfter,
+  utcMicrosText,
+  withinM,
+} from "./sql";
 import {
   checkRouteDrains,
   computeStreetRuns,
@@ -40,9 +52,7 @@ export async function lockOrganizationTransects(
   tx: DbTransaction,
   organizationId: string,
 ): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(${TRANSECTS_LOCK_NAMESPACE}, hashtext(${organizationId}))`,
-  );
+  await advisoryXactLock(tx, TRANSECTS_LOCK_NAMESPACE, organizationId);
 }
 
 export type TransectErrorCode =
@@ -91,7 +101,7 @@ function asMultiPoint(points: { coordinates: number[][] }): MultiPoint {
 }
 
 /** `updated_at` as text with six decimals in UTC, made by PostgreSQL, never by a JavaScript Date. */
-const updatedAtText = sql<string>`to_char(${transects.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const updatedAtText = utcMicrosText(transects.updatedAt);
 
 async function requireWorkingGroupOf(
   tx: DbTransaction,
@@ -158,11 +168,12 @@ async function insertTransectDrains(
 
 /** The first colour no transect of the organization uses, else the least used, earliest first. */
 async function nextColor(tx: DbTransaction, organizationId: string): Promise<string> {
-  const used = await tx.execute<{ color: string; n: number }>(sql`
-    select color, count(*)::int as n from transects
-    where organization_id = ${organizationId} group by color
-  `);
-  const counts = new Map(used.rows.map((row) => [row.color, Number(row.n)]));
+  const used = await tx
+    .select({ color: transects.color, n: count() })
+    .from(transects)
+    .where(eq(transects.organizationId, organizationId))
+    .groupBy(transects.color);
+  const counts = new Map(used.map((row) => [row.color, row.n]));
   let best: string = TRANSECT_COLORS[0];
   for (const color of TRANSECT_COLORS) {
     if ((counts.get(color) ?? 0) < (counts.get(best) ?? 0)) best = color;
@@ -297,11 +308,11 @@ export async function updateTransect(
       const activeChanged = active !== stored.active;
       if (Object.keys(details).length === 0 && !activeChanged) return { changed: false };
 
-      const fresh = await tx.execute<{ fresh: boolean }>(sql`
-        select updated_at = ${input.updatedAt}::timestamptz as fresh
-        from transects where id = ${transectId}
-      `);
-      if (!fresh.rows[0]!.fresh) throw new TransectError("transect_changed");
+      const [fresh] = await tx
+        .select({ fresh: eq(transects.updatedAt, cast(input.updatedAt, "timestamptz")) })
+        .from(transects)
+        .where(eq(transects.id, transectId));
+      if (!fresh!.fresh) throw new TransectError("transect_changed");
 
       await tx
         .update(transects)
@@ -309,7 +320,7 @@ export async function updateTransect(
           name,
           workingGroupId,
           active,
-          updatedAt: sql`now()`,
+          updatedAt: now(),
           ...(route
             ? {
                 line: route.line,
@@ -355,9 +366,9 @@ export async function updateTransect(
 
 type DrainRow = {
   id: string;
-  municipal_id: string;
+  municipalId: string;
   street: string | null;
-  house_number: string | null;
+  houseNumber: string | null;
   longitude: number;
   latitude: number;
   position: number | null;
@@ -367,15 +378,24 @@ type DrainRow = {
 function toDrainRecord(row: DrainRow): TransectDrainRecord {
   return {
     id: row.id,
-    municipalId: row.municipal_id,
+    municipalId: row.municipalId,
     street: row.street,
-    houseNumber: row.house_number,
+    houseNumber: row.houseNumber,
     longitude: Number(row.longitude),
     latitude: Number(row.latitude),
     position: row.position === null ? null : Number(row.position),
     alongLine: row.along,
   };
 }
+
+const drainColumns = {
+  id: drains.id,
+  municipalId: drains.municipalId,
+  street: drains.street,
+  houseNumber: drains.houseNumber,
+  longitude: longitudeOf(drains.location),
+  latitude: latitudeOf(drains.location),
+};
 
 /**
  * The transect with its working group's name, its drains in walking order (each saying whether it
@@ -403,33 +423,30 @@ export async function getTransect(db: Db, transectId: string): Promise<TransectR
     .where(eq(transects.id, transectId));
   if (!row) return null;
 
-  const own = await db.execute<DrainRow>(sql`
-    select d.id, d.municipal_id, d.street, d.house_number,
-      st_x(d.location) as longitude, st_y(d.location) as latitude, td.position,
-      st_dwithin(d.location::geography, t.line::geography, ${ALONG_TRANSECT_M}::float8) as along
-    from transect_drains td
-    join drains d on d.id = td.drain_id
-    join transects t on t.id = td.transect_id
-    where td.transect_id = ${transectId}
-    order by td.position
-  `);
-  const drains = own.rows.map(toDrainRecord);
+  const own = await db
+    .select({
+      ...drainColumns,
+      position: transectDrains.position,
+      along: withinM(drains.location, transects.line, ALONG_TRANSECT_M),
+    })
+    .from(transectDrains)
+    .innerJoin(drains, eq(drains.id, transectDrains.drainId))
+    .innerJoin(transects, eq(transects.id, transectDrains.transectId))
+    .where(eq(transectDrains.transectId, transectId))
+    .orderBy(transectDrains.position);
+  const ownDrains = own.map(toDrainRecord);
 
   const alongIds = await drainsAlongLine(db, {
     organizationId: row.organizationId,
     line: asLineString(row.line),
-    exceptIds: drains.map((d) => d.id),
+    exceptIds: ownDrains.map((d) => d.id),
   });
   let alongDrains: TransectDrainRecord[] = [];
   if (alongIds.length > 0) {
-    const along = await db.execute<DrainRow>(sql`
-      select d.id, d.municipal_id, d.street, d.house_number,
-        st_x(d.location) as longitude, st_y(d.location) as latitude,
-        null::int as position, true as along
-      from drains d
-      where d.id = any(${`{${alongIds.join(",")}}`}::uuid[])
-    `);
-    const byId = new Map(along.rows.map((r) => [r.id, toDrainRecord(r)]));
+    const along = await db.select(drainColumns).from(drains).where(inArray(drains.id, alongIds));
+    const byId = new Map(
+      along.map((r) => [r.id, toDrainRecord({ ...r, position: null, along: true })]),
+    );
     alongDrains = alongIds.flatMap((id) => byId.get(id) ?? []);
   }
 
@@ -440,7 +457,7 @@ export async function getTransect(db: Db, transectId: string): Promise<TransectR
     line: asLineString(row.line),
     waypoints: asMultiPoint(row.waypoints),
     workingGroup: { id: row.workingGroupId, name: workingGroupName },
-    drains,
+    drains: ownDrains,
     alongDrains,
   };
 }
@@ -450,12 +467,19 @@ type ListFilter = { organizationId: string; search?: string; workingGroupId?: st
 function matching(input: ListFilter): SQL {
   const conditions: SQL[] = [eq(transects.organizationId, input.organizationId)];
   const q = input.search?.trim();
-  if (q) conditions.push(sql`${transects.name} ilike ${`%${escapeLike(q)}%`}`);
+  if (q) conditions.push(ilike(transects.name, `%${escapeLike(q)}%`));
   if (input.workingGroupId) conditions.push(eq(transects.workingGroupId, input.workingGroupId));
   return and(...conditions) as SQL;
 }
 
-const dutchName = sql`${transects.name} collate "nl-NL-x-icu"`;
+const dutchName = dutchOrder(transects.name);
+
+/** The number of drains on each transect, for a `crossJoinLateral` after `transects`. */
+const drainCountOf = new QueryBuilder()
+  .select({ drainCount: count().as("drain_count") })
+  .from(transectDrains)
+  .where(eq(transectDrains.transectId, transects.id))
+  .as("drain_count_of");
 
 const summaryColumns = {
   id: transects.id,
@@ -465,7 +489,7 @@ const summaryColumns = {
   active: transects.active,
   workingGroupId: transects.workingGroupId,
   workingGroupName: workingGroups.name,
-  drainCount: sql<number>`(select count(*)::int from transect_drains td where td.transect_id = ${transects.id})`,
+  drainCount: drainCountOf.drainCount,
   lengthM: transects.lengthM,
 };
 
@@ -506,7 +530,10 @@ export async function listTransects(
   const page = after
     ? and(
         where,
-        sql`row(${dutchName}, ${transects.id}) > row(${after.municipalId} collate "nl-NL-x-icu", ${after.id}::uuid)`,
+        rowAfter(
+          [dutchName, transects.id],
+          [dutchOrder(cast(after.municipalId, "text")), cast(after.id, "uuid")],
+        ),
       )
     : where;
   const [rows, counted] = await Promise.all([
@@ -514,17 +541,18 @@ export async function listTransects(
       .select(summaryColumns)
       .from(transects)
       .innerJoin(workingGroups, eq(workingGroups.id, transects.workingGroupId))
+      .crossJoinLateral(drainCountOf)
       .where(page)
       .orderBy(dutchName, transects.id)
       .limit(pageSize + 1),
-    db.execute<{ n: number }>(sql`select count(*)::int as n from transects where ${where}`),
+    db.select({ n: count() }).from(transects).where(where),
   ]);
   const shown = rows.slice(0, pageSize);
   const last = shown.at(-1);
   return {
     transects: shown.map(toSummary),
     nextCursor: rows.length > pageSize && last ? encodeOrderCursor(last.name, last.id) : null,
-    matchingCount: Number(counted.rows[0]?.n ?? 0),
+    matchingCount: counted[0]?.n ?? 0,
   };
 }
 
@@ -538,6 +566,7 @@ export async function listTransectMap(
     .select({ ...summaryColumns, line: transects.line })
     .from(transects)
     .innerJoin(workingGroups, eq(workingGroups.id, transects.workingGroupId))
+    .crossJoinLateral(drainCountOf)
     .where(input.status === "active" ? and(where, eq(transects.active, true)) : where)
     .orderBy(dutchName, transects.id);
   return rows.map((row) => ({ ...toSummary(row), line: asLineString(row.line) }));

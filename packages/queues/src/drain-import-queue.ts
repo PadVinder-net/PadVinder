@@ -1,6 +1,6 @@
 import { drainImportJobSchema, type DrainImportJob, type QueueDrainImport } from "@padvinder/db";
-import { sql } from "drizzle-orm";
-import { fromDrizzle, type PgBoss, type Queue } from "pg-boss";
+import { type PgBoss, type Queue } from "pg-boss";
+import { transactionDb } from "./transaction-db";
 
 type QueueOptions = Omit<Queue, "name">;
 
@@ -56,7 +56,7 @@ export async function ensureDrainImportQueue(
 export function createQueueDrainImport(boss: PgBoss): QueueDrainImport {
   return async (tx, job) => {
     const data = drainImportJobSchema.parse(job);
-    await boss.send(DRAIN_IMPORT_QUEUE, data, { db: fromDrizzle(tx, sql) });
+    await boss.send(DRAIN_IMPORT_QUEUE, data, { db: transactionDb(tx) });
   };
 }
 

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import {
   bigint,
   check,
@@ -12,16 +12,14 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { uuidv7 } from "../sql";
 import { geoJsonLineString } from "./geometry";
 
 // The street network: walkable ways and addresses from OpenStreetMap, fetched per cell of 0.01
 // degrees. Like `species`, these tables are platform-wide, not scoped by organization, and hold
 // OpenStreetMap data only, never a drain. Only bounding boxes ever leave our server to get them.
 
-const id = () =>
-  uuid("id")
-    .default(sql`uuidv7()`)
-    .primaryKey();
+const id = () => uuid("id").default(uuidv7()).primaryKey();
 const fetchedAt = () =>
   timestamp("fetched_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 
@@ -61,7 +59,7 @@ export const streetAddresses = pgTable(
     fetchedAt: fetchedAt(),
   },
   (table) => [
-    check("street_addresses_osm_type_check", sql`${table.osmType} in ('node', 'way', 'relation')`),
+    check("street_addresses_osm_type_check", inArray(table.osmType, ["node", "way", "relation"])),
     uniqueIndex("street_addresses_osm_key").on(table.osmType, table.osmId),
     index("street_addresses_location_idx").using("gist", table.location),
     index("street_addresses_street_idx").on(table.street),

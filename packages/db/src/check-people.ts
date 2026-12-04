@@ -1,7 +1,8 @@
 import type { CheckPerson } from "@padvinder/contracts";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Db, DbTransaction } from "./client";
 import { organizationAdmins, users, workingGroupMemberships, workingGroups } from "./schema";
+import { dutchOrder } from "./sql";
 
 /**
  * Who looks at a check or a running round. The route passes `effectiveActor(actor)`, so an admin
@@ -52,7 +53,7 @@ export async function loadCheckPeople(
         eq(workingGroups.active, true),
       ),
     )
-    .orderBy(sql`${workingGroups.name} collate "nl-NL-x-icu"`, workingGroups.id);
+    .orderBy(dutchOrder(workingGroups.name), workingGroups.id);
   const admins = await db
     .select({ userId: organizationAdmins.userId })
     .from(organizationAdmins)

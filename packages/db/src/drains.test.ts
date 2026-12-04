@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestDatabase, type TestDatabase } from "./testing";
 import { createOrganization, createWorkingGroup } from "./admin";
@@ -97,12 +97,11 @@ test("a search with % matches a literal percent sign only", async () => {
 });
 
 test("the far filter keeps drains far from a street; the map gets every match", async () => {
-  await t!.db.execute(
-    sql`update drains set distance_to_street_m = 3 where organization_id = ${org.id}`,
-  );
-  await t!.db.execute(
-    sql`update drains set distance_to_street_m = 40 where municipal_id in ('P-1', 'P-2')`,
-  );
+  await t!.db.update(drains).set({ distanceToStreetM: 3 }).where(eq(drains.organizationId, org.id));
+  await t!.db
+    .update(drains)
+    .set({ distanceToStreetM: 40 })
+    .where(inArray(drains.municipalId, ["P-1", "P-2"]));
   const far = await listDrains(t!.db, { organizationId: org.id, filter: "farFromStreet" });
   expect(far.drains.map((d) => d.municipalId)).toEqual(["P-1", "P-2"]);
   expect(far.matchingCount).toBe(2);
@@ -151,16 +150,20 @@ test("an import's rows filter by change and by far from a street; the map holds 
   );
   if (created.outcome !== "created") throw new Error("not created");
   const drainImportId = created.drainImport.id;
-  await t!.db.execute(
-    sql`update drain_import_rows set change = 'new', distance_to_street_m = 3 where municipal_id = 'A-1'`,
-  );
-  await t!.db.execute(sql`
-    update drain_import_rows set change = 'changed',
-      previous_location = st_setsrid(st_makepoint(6.5, 52.0), 4326)
-    where municipal_id = 'A-2' and drain_import_id = ${drainImportId}`);
-  await t!.db.execute(
-    sql`update drain_import_rows set change = 'new', distance_to_street_m = 3 where municipal_id = 'A-10'`,
-  );
+  await t!.db
+    .update(drainImportRows)
+    .set({ change: "new", distanceToStreetM: 3 })
+    .where(eq(drainImportRows.municipalId, "A-1"));
+  await t!.db
+    .update(drainImportRows)
+    .set({ change: "changed", previousLocation: { x: 6.5, y: 52.0 } })
+    .where(
+      and(eq(drainImportRows.municipalId, "A-2"), eq(drainImportRows.drainImportId, drainImportId)),
+    );
+  await t!.db
+    .update(drainImportRows)
+    .set({ change: "new", distanceToStreetM: 3 })
+    .where(eq(drainImportRows.municipalId, "A-10"));
 
   const all = await listDrainImportRows(t!.db, { drainImportId, filter: "all" });
   expect(all.rows.map((r) => r.municipalId)).toEqual(["A-1", "A-2", "A-10"]);

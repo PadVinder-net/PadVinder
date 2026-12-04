@@ -9,7 +9,7 @@ import {
   sessions,
 } from "@padvinder/db";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createCast, expectStatuses } from "../testing/cast";
@@ -670,7 +670,7 @@ test("when deleting the replaced session fails in the database, its token is not
   // `paramsInErrors` on (it is off in `createDb`) puts it in the message, PostgreSQL in its own.
   const loud = drizzle({ client: ctx.t.pool, paramsInErrors: true });
   const spy = vi.spyOn(internalAdapter, "deleteSession").mockImplementation(async (value) => {
-    await loud.execute(sql`select ${value}::uuid`);
+    await loud.select({ id: sessions.id }).from(sessions).where(eq(sessions.id, value));
   });
   const res = await postAuth(
     ctx,

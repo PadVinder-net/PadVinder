@@ -15,7 +15,7 @@ import { listDrains } from "./drains";
 import { listTransects } from "./transects";
 import { seedDrainPositions } from "./seed-drains";
 import { cellsAround, missingStreetCells, STREET_MARGIN_M } from "./street-network/cells";
-import { sql } from "drizzle-orm";
+import { relationExists } from "./sql";
 import { assertLocalSeed, seed, SEED_MEMBERSHIP_REQUEST_ID } from "./seed";
 import { createTestDatabase, type TestDatabase } from "./testing";
 
@@ -273,8 +273,5 @@ test("seed street runs name streets", async () => {
 test("the seed queues no mail and no job", async () => {
   await seed(t!.db);
   // The seed has no queue: the pg-boss tables are not even there.
-  const result = await t!.db.execute<{ found: string | null }>(
-    sql`select to_regclass('pgboss.job')::text as found`,
-  );
-  expect(result.rows[0]?.found).toBeNull();
+  expect(await relationExists(t!.db, "pgboss.job")).toBe(false);
 });

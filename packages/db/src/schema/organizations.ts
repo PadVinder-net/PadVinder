@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   boolean,
   pgTable,
@@ -9,6 +8,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { lower, uuidv7 } from "../sql";
 import { users } from "./auth";
 
 // The tenant structure: PadVinder -> organization -> working group, and who belongs where.
@@ -16,10 +16,7 @@ import { users } from "./auth";
 
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
-const id = () =>
-  uuid("id")
-    .default(sql`uuidv7()`)
-    .primaryKey();
+const id = () => uuid("id").default(uuidv7()).primaryKey();
 
 // Names are stored normalized (`normalizeName`) and are unique regardless of capitals. Every
 // organization has at least one admin (`organization_admins`); `createOrganization` makes the
@@ -33,7 +30,7 @@ export const organizations = pgTable(
     contactEmail: text("contact_email"),
     createdAt: createdAt(),
   },
-  (table) => [uniqueIndex("organizations_name_key").on(sql`lower(${table.name})`)],
+  (table) => [uniqueIndex("organizations_name_key").on(lower(table.name))],
 );
 
 // Names are stored normalized (`normalizeName`) and are unique within the organization regardless of
@@ -51,9 +48,7 @@ export const workingGroups = pgTable(
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
-  (table) => [
-    uniqueIndex("working_groups_name_key").on(table.organizationId, sql`lower(${table.name})`),
-  ],
+  (table) => [uniqueIndex("working_groups_name_key").on(table.organizationId, lower(table.name))],
 );
 
 export const workingGroupMemberships = pgTable(

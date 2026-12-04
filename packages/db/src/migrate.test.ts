@@ -3,9 +3,31 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { runMigrations } from "./migrate";
-import { createTestDatabase, newTestDatabaseName, type TestDatabase } from "./testing";
+import {
+  auditLogEntries,
+  drainImportRows,
+  drainImports,
+  drains,
+  membershipRequests,
+  organizations,
+  passkeys,
+  sessions,
+  species,
+  transects,
+  users,
+  workerHeartbeats,
+  workingGroupMemberships,
+  workingGroups,
+} from "./schema";
+import { geomFromGeoJson } from "./sql";
+import {
+  createTestDatabase,
+  newTestDatabaseName,
+  resetSchemas,
+  type TestDatabase,
+} from "./testing";
 
 let t: TestDatabase | undefined;
 beforeAll(async () => {
@@ -74,18 +96,14 @@ test("migrates a database that already holds data in the old shape", async () =>
       .sort();
     for (const name of names.slice(0, 2))
       await cp(join(all, name), join(firstTwo, name), { recursive: true });
-    await old.db.execute(sql`drop schema if exists drizzle cascade`);
-    await old.db.execute(sql`drop schema public cascade`);
-    await old.db.execute(sql`create schema public`);
+    await resetSchemas(old.db);
     await runMigrations(old.url, firstTwo);
-    await old.db.execute(
-      sql`insert into worker_heartbeats (beat_at) values ('2027-01-10T19:00:00Z')`,
-    );
+    // worker_heartbeats has not changed since, so its old shape is the current one.
+    await old.db.insert(workerHeartbeats).values({ beatAt: new Date("2027-01-10T19:00:00Z") });
 
     await runMigrations(old.url);
 
-    const heartbeats = await old.pool.query("select count(*)::int as n from worker_heartbeats");
-    expect(heartbeats.rows[0]).toEqual({ n: 1 });
+    expect(await old.db.$count(workerHeartbeats)).toBe(1);
     const tables = await old.pool.query(
       "select table_name from information_schema.tables where table_schema = 'public' and table_name in ('users', 'login_code_requests')",
     );
@@ -111,9 +129,7 @@ test("the migration applies to a database that already holds users and sessions"
       names.findIndex((n) => n.endsWith("_access_tables_and_audit_log")),
     ))
       await cp(join(all, name), join(folder, name), { recursive: true });
-    await old.db.execute(sql`drop schema if exists drizzle cascade`);
-    await old.db.execute(sql`drop schema public cascade`);
-    await old.db.execute(sql`create schema public`);
+    await resetSchemas(old.db);
     await runMigrations(old.url, folder);
     const user = await old.pool.query(
       "insert into users (name, email, email_verified) values ('', 'old@example.test', true) returning id",
@@ -125,10 +141,10 @@ test("the migration applies to a database that already holds users and sessions"
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query(
-      "select u.is_platform_admin, (select count(*)::int from sessions) as sessions from users u",
-    );
-    expect(rows.rows).toEqual([{ is_platform_admin: false, sessions: 1 }]);
+    expect(await old.db.select({ isPlatformAdmin: users.isPlatformAdmin }).from(users)).toEqual([
+      { isPlatformAdmin: false },
+    ]);
+    expect(await old.db.$count(sessions)).toBe(1);
     const tables = await old.pool.query(
       "select table_name from information_schema.tables where table_schema = 'public' and table_name in ('organizations', 'working_groups', 'working_group_memberships', 'organization_admins')",
     );
@@ -152,9 +168,7 @@ test("the membership request migration applies to a database that already holds 
     expect(first).toBeGreaterThan(0);
     for (const name of names.slice(0, first))
       await cp(join(all, name), join(folder, name), { recursive: true });
-    await old.db.execute(sql`drop schema if exists drizzle cascade`);
-    await old.db.execute(sql`drop schema public cascade`);
-    await old.db.execute(sql`create schema public`);
+    await resetSchemas(old.db);
     await runMigrations(old.url, folder);
     const user = await old.pool.query(
       "insert into users (name, email, email_verified) values ('Oud', 'member@example.test', true) returning id",
@@ -173,10 +187,11 @@ test("the membership request migration applies to a database that already holds 
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query(
-      "select u.deleted_at, (select count(*)::int from working_group_memberships) as memberships, (select count(*)::int from membership_requests) as requests from users u",
-    );
-    expect(rows.rows).toEqual([{ deleted_at: null, memberships: 1, requests: 0 }]);
+    expect(await old.db.select({ deletedAt: users.deletedAt }).from(users)).toEqual([
+      { deletedAt: null },
+    ]);
+    expect(await old.db.$count(workingGroupMemberships)).toBe(1);
+    expect(await old.db.$count(membershipRequests)).toBe(0);
   } finally {
     await rm(folder, { recursive: true });
     await old.drop();
@@ -198,9 +213,7 @@ test("the species migrations apply to a database that already holds users, organ
     expect(names[first + 1]).toMatch(/_official_species$/);
     for (const name of names.slice(0, first))
       await cp(join(all, name), join(folder, name), { recursive: true });
-    await old.db.execute(sql`drop schema if exists drizzle cascade`);
-    await old.db.execute(sql`drop schema public cascade`);
-    await old.db.execute(sql`create schema public`);
+    await resetSchemas(old.db);
     await runMigrations(old.url, folder);
     const user = await old.pool.query(
       "insert into users (name, email, email_verified) values ('Oud', 'species@example.test', true) returning id",
@@ -215,10 +228,12 @@ test("the species migrations apply to a database that already holds users, organ
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query(
-      "select (select count(*)::int from users) as users, (select count(*)::int from organizations) as organizations, (select count(*)::int from audit_log_entries) as entries, (select count(*)::int from species) as species",
-    );
-    expect(rows.rows).toEqual([{ users: 1, organizations: 1, entries: 1, species: 5 }]);
+    expect({
+      users: await old.db.$count(users),
+      organizations: await old.db.$count(organizations),
+      entries: await old.db.$count(auditLogEntries),
+      species: await old.db.$count(species),
+    }).toEqual({ users: 1, organizations: 1, entries: 1, species: 5 });
   } finally {
     await rm(folder, { recursive: true });
     await old.drop();
@@ -239,9 +254,7 @@ test("the last_login_at migration gives each user who logged in the newest sessi
     expect(names[column + 1]).toMatch(/_backfill_last_login_at$/);
     for (const name of names.slice(0, column))
       await cp(join(all, name), join(folder, name), { recursive: true });
-    await old.db.execute(sql`drop schema if exists drizzle cascade`);
-    await old.db.execute(sql`drop schema public cascade`);
-    await old.db.execute(sql`create schema public`);
+    await resetSchemas(old.db);
     await runMigrations(old.url, folder);
     const user = async (
       email: string,
@@ -274,10 +287,11 @@ test("the last_login_at migration gives each user who logged in the newest sessi
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query("select id, last_login_at from users where id = any($1)", [
-      [withSessions, loggedOut, neverUsed, deleted],
-    ]);
-    const byId = new Map(rows.rows.map((r) => [r.id, r.last_login_at as Date | null]));
+    const rows = await old.db
+      .select({ id: users.id, lastLoginAt: users.lastLoginAt })
+      .from(users)
+      .where(inArray(users.id, [withSessions, loggedOut, neverUsed, deleted]));
+    const byId = new Map(rows.map((r) => [r.id, r.lastLoginAt]));
     expect(byId.get(withSessions)?.toISOString()).toBe("2026-11-01T10:00:00.000Z");
     expect(byId.get(loggedOut)?.toISOString()).toBe("2026-09-15T08:00:00.000Z");
     expect(byId.get(neverUsed)).toBeNull();
@@ -304,9 +318,7 @@ async function migratedBefore(suffix: string) {
   expect(index).toBeGreaterThan(0);
   for (const name of names.slice(0, index))
     await cp(join(all, name), join(folder, name), { recursive: true });
-  await old.db.execute(sql`drop schema if exists drizzle cascade`);
-  await old.db.execute(sql`drop schema public cascade`);
-  await old.db.execute(sql`create schema public`);
+  await resetSchemas(old.db);
   await runMigrations(old.url, folder);
   return {
     old,
@@ -326,16 +338,17 @@ test("the organization contact migration applies to a database that holds organi
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query(
-      "select name, contact_email from organizations order by name",
-    );
-    expect(rows.rows).toEqual([
-      { name: "Paddentrek Voorbeeldstad", contact_email: null },
-      { name: "Paddenwerkgroep Fictiefdorp", contact_email: null },
+    const rows = await old.db
+      .select({ name: organizations.name, contactEmail: organizations.contactEmail })
+      .from(organizations)
+      .orderBy(asc(organizations.name));
+    expect(rows).toEqual([
+      { name: "Paddentrek Voorbeeldstad", contactEmail: null },
+      { name: "Paddenwerkgroep Fictiefdorp", contactEmail: null },
     ]);
     await expect(
-      old.pool.query("insert into organizations (name) values ('PADDENTREK voorbeeldstad')"),
-    ).rejects.toMatchObject({ code: "23505", constraint: "organizations_name_key" });
+      old.db.insert(organizations).values({ name: "PADDENTREK voorbeeldstad" }),
+    ).rejects.toMatchObject({ cause: { code: "23505", constraint: "organizations_name_key" } });
   } finally {
     await cleanUp();
   }
@@ -389,14 +402,18 @@ test("the working group name migration applies to a database that holds working 
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query("select name from working_groups order by name");
-    expect(rows.rows).toEqual([{ name: "Noord" }, { name: "Noord" }, { name: "Zuid" }]);
+    const rows = await old.db
+      .select({ name: workingGroups.name })
+      .from(workingGroups)
+      .orderBy(asc(workingGroups.name));
+    expect(rows).toEqual([{ name: "Noord" }, { name: "Noord" }, { name: "Zuid" }]);
     await expect(
-      old.pool.query(
-        "insert into working_groups (organization_id, name, city) values ($1, 'NOORD', 'X')",
-        [ids["Paddentrek Voorbeeldstad"]],
-      ),
-    ).rejects.toMatchObject({ code: "23505", constraint: "working_groups_name_key" });
+      old.db.insert(workingGroups).values({
+        organizationId: ids["Paddentrek Voorbeeldstad"]!,
+        name: "NOORD",
+        city: "X",
+      }),
+    ).rejects.toMatchObject({ cause: { code: "23505", constraint: "working_groups_name_key" } });
   } finally {
     await cleanUp();
   }
@@ -435,8 +452,7 @@ test("the audit log index migration applies to a database that holds audit entri
 
     await runMigrations(old.url);
 
-    const entries = await old.pool.query("select count(*)::int as n from audit_log_entries");
-    expect(entries.rows).toEqual([{ n: 2 }]);
+    expect(await old.db.$count(auditLogEntries)).toBe(2);
     const index = await old.pool.query(
       "select indexdef from pg_indexes where indexname = 'audit_log_entries_occurred_at_id_idx'",
     );
@@ -503,9 +519,7 @@ test("the passkeys migration applies to a database that holds users and sessions
       names.findIndex((n) => n.endsWith("_passkeys")),
     ))
       await cp(join(all, name), join(folder, name), { recursive: true });
-    await old.db.execute(sql`drop schema if exists drizzle cascade`);
-    await old.db.execute(sql`drop schema public cascade`);
-    await old.db.execute(sql`create schema public`);
+    await resetSchemas(old.db);
     await runMigrations(old.url, folder);
     const user = await old.pool.query(
       "insert into users (name, email, email_verified) values ('', 'old-passkey@example.test', true) returning id",
@@ -517,10 +531,10 @@ test("the passkeys migration applies to a database that holds users and sessions
 
     await runMigrations(old.url);
 
-    const rows = await old.pool.query(
-      "select passkey_verified_at, (select count(*)::int from passkeys) as passkeys from sessions",
-    );
-    expect(rows.rows).toEqual([{ passkey_verified_at: null, passkeys: 0 }]);
+    expect(
+      await old.db.select({ passkeyVerifiedAt: sessions.passkeyVerifiedAt }).from(sessions),
+    ).toEqual([{ passkeyVerifiedAt: null }]);
+    expect(await old.db.$count(passkeys)).toBe(0);
   } finally {
     await rm(folder, { recursive: true });
     await old.drop();
@@ -528,16 +542,21 @@ test("the passkeys migration applies to a database that holds users and sessions
 });
 
 test("a second passkey with the same credential_id is refused", async () => {
-  const user = await t!.pool.query(
-    "insert into users (name, email) values ('', 'passkey-unique@example.test') returning id",
-  );
+  const [user] = await t!.db
+    .insert(users)
+    .values({ name: "", email: "passkey-unique@example.test" })
+    .returning({ id: users.id });
   const insert = () =>
-    t!.pool.query(
-      "insert into passkeys (public_key, user_id, credential_id, counter, device_type, backed_up) values ('pk', $1, 'cred-1', 4294967295, 'singleDevice', false)",
-      [user.rows[0].id],
-    );
+    t!.db.insert(passkeys).values({
+      publicKey: "pk",
+      userId: user!.id,
+      credentialID: "cred-1",
+      counter: 4294967295,
+      deviceType: "singleDevice",
+      backedUp: false,
+    });
   await insert();
-  await expect(insert()).rejects.toMatchObject({ code: "23505" });
+  await expect(insert()).rejects.toMatchObject({ cause: { code: "23505" } });
 });
 
 test("the drains migration applies to a database that holds organizations, users and audit entries", async () => {
@@ -558,38 +577,58 @@ test("the drains migration applies to a database that holds organizations, users
 
     await runMigrations(old.url);
 
-    const orgs = await old.pool.query("select name from organizations");
-    expect(orgs.rows).toEqual([{ name: "Paddentrek Voorbeeldstad" }]);
-    const imp = await old.pool.query(
-      "insert into drain_imports (organization_id, created_by, file_name, file_size_bytes, srid, srid_source, row_count) values ($1, $2, 'putten.geojson', 10, 4326, 'file', 3) returning id, status",
-      [organizationId, userId],
-    );
-    expect(imp.rows[0].status).toBe("preparing");
+    expect(await old.db.select({ name: organizations.name }).from(organizations)).toEqual([
+      { name: "Paddentrek Voorbeeldstad" },
+    ]);
+    const [imp] = await old.db
+      .insert(drainImports)
+      .values({
+        organizationId,
+        createdBy: userId,
+        fileName: "putten.geojson",
+        fileSizeBytes: 10,
+        srid: 4326,
+        sridSource: "file",
+        rowCount: 3,
+      })
+      .returning({ id: drainImports.id, status: drainImports.status });
+    expect(imp!.status).toBe("preparing");
     for (const [municipalId, distance] of [
       ["P-1", 10],
       ["P-2", 20],
       ["P-3", null],
     ] as const) {
-      await old.pool.query(
-        "insert into drains (organization_id, municipal_id, location, original_x, original_y, original_srid, distance_to_street_m, created_by_import_id) values ($1, $2, ST_SetSRID(ST_MakePoint(5.1, 52.0), 4326), 5.1, 52.0, 4326, $3, $4)",
-        [organizationId, municipalId, distance, imp.rows[0].id],
-      );
+      await old.db.insert(drains).values({
+        organizationId,
+        municipalId,
+        location: geomFromGeoJson({ type: "Point", coordinates: [5.1, 52.0] }),
+        originalX: 5.1,
+        originalY: 52.0,
+        originalSrid: 4326,
+        distanceToStreetM: distance,
+        createdByImportId: imp!.id,
+      });
     }
-    await old.pool.query("update drain_imports set status = 'expired' where id = $1", [
-      imp.rows[0].id,
-    ]);
+    await old.db
+      .update(drainImports)
+      .set({ status: "expired" })
+      .where(eq(drainImports.id, imp!.id));
     await expect(
-      old.pool.query("update drain_imports set status = 'streets_ready' where id = $1", [
-        imp.rows[0].id,
-      ]),
-    ).rejects.toMatchObject({ code: "23514", constraint: "drain_imports_status_check" });
-    const far = await old.pool.query(
-      "select municipal_id, far_from_street from drains order by municipal_id",
-    );
-    expect(far.rows).toEqual([
-      { municipal_id: "P-1", far_from_street: false },
-      { municipal_id: "P-2", far_from_street: true },
-      { municipal_id: "P-3", far_from_street: true },
+      old.db
+        .update(drainImports)
+        .set({ status: "streets_ready" })
+        .where(eq(drainImports.id, imp!.id)),
+    ).rejects.toMatchObject({
+      cause: { code: "23514", constraint: "drain_imports_status_check" },
+    });
+    const far = await old.db
+      .select({ municipalId: drains.municipalId, farFromStreet: drains.farFromStreet })
+      .from(drains)
+      .orderBy(asc(drains.municipalId));
+    expect(far).toEqual([
+      { municipalId: "P-1", farFromStreet: false },
+      { municipalId: "P-2", farFromStreet: true },
+      { municipalId: "P-3", farFromStreet: true },
     ]);
   } finally {
     await cleanUp();
@@ -629,28 +668,40 @@ test("the transects migration applies to a database that holds drains and an app
 
     await runMigrations(old.url);
 
-    const drains = await old.pool.query("select municipal_id from drains");
-    expect(drains.rows).toEqual([{ municipal_id: "P-1" }]);
-    const rows = await old.pool.query("select no_longer_along from drain_import_rows");
-    expect(rows.rows).toEqual([{ no_longer_along: [] }]);
+    expect(await old.db.select({ municipalId: drains.municipalId }).from(drains)).toEqual([
+      { municipalId: "P-1" },
+    ]);
+    expect(
+      await old.db.select({ noLongerAlong: drainImportRows.noLongerAlong }).from(drainImportRows),
+    ).toEqual([{ noLongerAlong: [] }]);
     const tables = await old.pool.query(
       "select tablename from pg_tables where tablename in ('transects', 'transect_drains') order by tablename",
     );
     expect(tables.rows).toEqual([{ tablename: "transect_drains" }, { tablename: "transects" }]);
 
     const insert = (name: string) =>
-      old.pool.query(
-        "insert into transects (organization_id, working_group_id, kind, name, line, waypoints, length_m, color) values ($1, $2, 'drain', $3, ST_SetSRID(ST_GeomFromText('LINESTRING(5.1 52.0, 5.2 52.1)'), 4326), ST_SetSRID(ST_GeomFromText('MULTIPOINT((5.1 52.0))'), 4326), 10, '#c8102e')",
-        [organizationId, group.rows[0].id, name],
-      );
+      old.db.insert(transects).values({
+        organizationId: organizationId!,
+        workingGroupId: group.rows[0].id,
+        kind: "drain",
+        name,
+        line: {
+          type: "LineString",
+          coordinates: [
+            [5.1, 52.0],
+            [5.2, 52.1],
+          ],
+        },
+        waypoints: { type: "MultiPoint", coordinates: [[5.1, 52.0]] },
+        lengthM: 10,
+        color: "#c8102e",
+      });
     await insert("Rondje");
     await expect(insert("RONDJE")).rejects.toMatchObject({
-      code: "23505",
-      constraint: "transects_name_key",
+      cause: { code: "23505", constraint: "transects_name_key" },
     });
-    await expect(old.pool.query("update transects set kind = 'other'")).rejects.toMatchObject({
-      code: "23514",
-      constraint: "transects_kind_check",
+    await expect(old.db.update(transects).set({ kind: "other" })).rejects.toMatchObject({
+      cause: { code: "23514", constraint: "transects_kind_check" },
     });
   } finally {
     await cleanUp();

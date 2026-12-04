@@ -1,5 +1,5 @@
 import { emailAddressSchema } from "@padvinder/contracts";
-import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull } from "drizzle-orm";
 import {
   AdminError,
   findOrCreateUser,
@@ -16,6 +16,7 @@ import {
 } from "./membership-requests";
 import { notifyAccessChanged } from "./notifications";
 import { auditLogEntries, membershipRequests, users, workingGroupMemberships } from "./schema";
+import { jsonText } from "./sql";
 
 /** What adding one address to a working group did (the design, "Adding by email address"). */
 export type AddMemberOutcome = "added" | "approved" | "invited" | "already_member" | "invalid";
@@ -252,7 +253,7 @@ async function wasInvitedInLastDay(
         eq(auditLogEntries.subjectType, "user"),
         eq(auditLogEntries.subjectId, userId),
         eq(auditLogEntries.action, "membership.invited"),
-        sql`${auditLogEntries.details}->>'workingGroupId' = ${workingGroupId}`,
+        eq(jsonText(auditLogEntries.details, "workingGroupId"), workingGroupId),
         ...inLastDay(now),
       ),
     )

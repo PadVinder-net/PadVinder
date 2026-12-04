@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { MailJob } from "@padvinder/db";
+import { schemaExists, type MailJob } from "@padvinder/db";
 import { createTestDatabase, startStallingProxy, type TestDatabase } from "@padvinder/db/testing";
 import { DRAIN_IMPORT_QUEUE, MAIL_QUEUE } from "@padvinder/queues";
-import { sql } from "drizzle-orm";
 import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -32,12 +31,7 @@ function queueFor(url: string) {
 }
 
 async function hasBossSchema(): Promise<boolean> {
-  const {
-    rows: [row],
-  } = await t!.db.execute<{ exists: boolean }>(
-    sql`select exists (select 1 from pg_namespace where nspname = 'pgboss') as "exists"`,
-  );
-  return row!.exists;
+  return schemaExists(t!.db, "pgboss");
 }
 
 /** A started instance like the worker's, to read what was queued. */

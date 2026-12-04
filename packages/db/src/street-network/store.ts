@@ -1,6 +1,7 @@
-import { arrayOverlaps, inArray, sql } from "drizzle-orm";
+import { arrayOverlaps, inArray } from "drizzle-orm";
 import type { Db } from "../client";
 import { streetAddresses, streetNetworkCells, streetSegments } from "../schema";
+import { advisoryXactLock, excluded, now } from "../sql";
 import { type StreetCell, cellOf } from "./cells";
 import { cutWays, reassembleWays, type SegmentDraft } from "./cut-ways";
 import type { OsmAddress, OsmWay } from "./overpass";
@@ -30,7 +31,7 @@ export async function storeStreetNetwork(
 ): Promise<{ segments: number; addresses: number }> {
   const { response, cells, source } = input;
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(${STREET_NETWORK_LOCK})`);
+    await advisoryXactLock(tx, STREET_NETWORK_LOCK);
 
     const fetchedIds = new Set(response.ways.map((way) => way.id));
     const fetchedNodeIds = [...new Set(response.ways.flatMap((way) => way.nodes.map((n) => n.id)))];
@@ -111,12 +112,12 @@ export async function storeStreetNetwork(
         .onConflictDoUpdate({
           target: [streetAddresses.osmType, streetAddresses.osmId],
           set: {
-            street: sql`excluded.street`,
-            houseNumber: sql`excluded.house_number`,
-            location: sql`excluded.location`,
-            cellX: sql`excluded.cell_x`,
-            cellY: sql`excluded.cell_y`,
-            fetchedAt: sql`now()`,
+            street: excluded(streetAddresses.street),
+            houseNumber: excluded(streetAddresses.houseNumber),
+            location: excluded(streetAddresses.location),
+            cellX: excluded(streetAddresses.cellX),
+            cellY: excluded(streetAddresses.cellY),
+            fetchedAt: now(),
           },
         });
     }

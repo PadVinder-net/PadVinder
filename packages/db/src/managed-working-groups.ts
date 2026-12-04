@@ -1,5 +1,5 @@
 import type { ManagedWorkingGroup } from "@padvinder/contracts";
-import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { Access } from "./access";
 import type { Db } from "./client";
 import {
@@ -9,6 +9,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { dutchOrder } from "./sql";
 
 export type { ManagedWorkingGroup };
 
@@ -20,8 +21,25 @@ function selectManagedWorkingGroups(db: Db) {
       city: workingGroups.city,
       active: workingGroups.active,
       organization: { id: organizations.id, name: organizations.name },
-      memberCount: sql<number>`(select count(*)::int from ${workingGroupMemberships} inner join ${users} on ${users.id} = ${workingGroupMemberships.userId} where ${workingGroupMemberships.workingGroupId} = ${workingGroups.id} and ${users.deletedAt} is null)`,
-      pendingRequestCount: sql<number>`(select count(*)::int from ${membershipRequests} where ${membershipRequests.workingGroupId} = ${workingGroups.id} and ${membershipRequests.status} = 'pending')`,
+      memberCount: db.$count(
+        workingGroupMemberships,
+        and(
+          eq(workingGroupMemberships.workingGroupId, workingGroups.id),
+          exists(
+            db
+              .select({ id: users.id })
+              .from(users)
+              .where(and(eq(users.id, workingGroupMemberships.userId), isNull(users.deletedAt))),
+          ),
+        ),
+      ),
+      pendingRequestCount: db.$count(
+        membershipRequests,
+        and(
+          eq(membershipRequests.workingGroupId, workingGroups.id),
+          eq(membershipRequests.status, "pending"),
+        ),
+      ),
     })
     .from(workingGroups)
     .innerJoin(organizations, eq(organizations.id, workingGroups.organizationId))
@@ -56,9 +74,9 @@ export async function listManagedWorkingGroups(
   return selectManagedWorkingGroups(db)
     .where(where)
     .orderBy(
-      sql`${organizations.name} COLLATE "nl-NL-x-icu"`,
+      dutchOrder(organizations.name),
       asc(organizations.id),
-      sql`${workingGroups.name} COLLATE "nl-NL-x-icu"`,
+      dutchOrder(workingGroups.name),
       asc(workingGroups.id),
     );
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { MailJob } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
-import { sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { jsonb, pgSchema, text } from "drizzle-orm/pg-core";
 import { PgBoss, type QueueResult } from "pg-boss";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
@@ -11,6 +12,12 @@ import {
   MAIL_QUEUE,
   MAIL_QUEUE_OPTIONS,
 } from "./mail-queue";
+
+// pg-boss's own job table, which the Drizzle schema does not describe: the columns this test reads.
+const bossJobs = pgSchema("pgboss").table("job", {
+  name: text("name").notNull(),
+  data: jsonb("data"),
+});
 
 let t: TestDatabase | undefined;
 let boss: PgBoss;
@@ -60,12 +67,9 @@ test("a job queued in a transaction that rolls back is not", async () => {
     t!.db.transaction(async (tx) => {
       await queueMail(tx, job);
       // Inside the transaction the job is there, so pg-boss really used this transaction.
-      const [row] = (
-        await tx.execute<{ count: number }>(
-          sql`select count(*)::int as count from pgboss.job where name = ${MAIL_QUEUE} and data = ${JSON.stringify(job)}::jsonb`,
-        )
-      ).rows;
-      expect(row!.count).toBe(1);
+      expect(
+        await tx.$count(bossJobs, and(eq(bossJobs.name, MAIL_QUEUE), eq(bossJobs.data, job))),
+      ).toBe(1);
       throw rollback;
     }),
   ).rejects.toBe(rollback);

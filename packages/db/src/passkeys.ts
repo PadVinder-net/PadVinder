@@ -1,4 +1,5 @@
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, isNull } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { Db } from "./client";
 import { recordAudit } from "./audit-log";
 import type { QueueMail } from "./mail-jobs";
@@ -9,7 +10,12 @@ import { organizationAdmins, passkeys, sessions, users } from "./schema";
 export const MAX_PASSKEYS_PER_ACCOUNT = 10;
 
 /** Whether the user has at least one passkey, for lists of people. */
-export const userHasPasskey = sql<boolean>`exists (select 1 from ${passkeys} where ${passkeys.userId} = ${users.id})`;
+export const userHasPasskey = exists(
+  new QueryBuilder()
+    .select({ id: passkeys.id })
+    .from(passkeys)
+    .where(eq(passkeys.userId, users.id)),
+).mapWith(Boolean);
 
 type MailOptions = { queueMail?: QueueMail };
 

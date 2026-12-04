@@ -8,7 +8,7 @@ import {
   type AuditLogPage,
   type AuditLogPerson,
 } from "@padvinder/contracts";
-import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or, type SQL } from "drizzle-orm";
 import type { Access } from "./access";
 import type { Db } from "./client";
 import {
@@ -22,6 +22,7 @@ import {
   workingGroupMemberships,
   workingGroups,
 } from "./schema";
+import { cast, emptyTextArray, rowBefore, startsWith, textArray, utcMicrosText } from "./sql";
 import { userHasLoggedIn } from "./users";
 
 export type ListAuditLogEntriesInput = {
@@ -73,8 +74,8 @@ export async function listAuditLogEntries(
   if (input.actionGroup !== undefined) {
     conditions.push(
       or(
-        ...auditActionPrefixes[input.actionGroup].map(
-          (prefix) => sql`starts_with(${auditLogEntries.action}, ${prefix})`,
+        ...auditActionPrefixes[input.actionGroup].map((prefix) =>
+          startsWith(auditLogEntries.action, prefix),
         ),
       ),
     );
@@ -82,7 +83,10 @@ export async function listAuditLogEntries(
   if (input.cursor !== undefined) {
     const cursor = splitAuditLogCursor(auditLogCursorSchema.parse(input.cursor));
     conditions.push(
-      sql`(${auditLogEntries.occurredAt}, ${auditLogEntries.id}) < (${cursor.occurredAt}::timestamptz, ${cursor.id}::uuid)`,
+      rowBefore(
+        [auditLogEntries.occurredAt, auditLogEntries.id],
+        [cast(cursor.occurredAt, "timestamptz"), cast(cursor.id, "uuid")],
+      ),
     );
   }
 
@@ -90,7 +94,7 @@ export async function listAuditLogEntries(
     .select({
       id: auditLogEntries.id,
       occurredAt: auditLogEntries.occurredAt,
-      cursorMoment: sql<string>`to_char(${auditLogEntries.occurredAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      cursorMoment: utcMicrosText(auditLogEntries.occurredAt),
       actorKind: auditLogEntries.actorKind,
       actorUserId: auditLogEntries.actorUserId,
       organizationId: auditLogEntries.organizationId,
@@ -250,28 +254,48 @@ async function loadPeople(
   if (ids.length === 0) return [];
   const connected =
     organizationIds === null
-      ? sql<string[]>`'{}'::text[]`
-      : sql<string[]>`array(
-          select ${workingGroups.organizationId} from ${workingGroupMemberships}
-          inner join ${workingGroups} on ${workingGroups.id} = ${workingGroupMemberships.workingGroupId}
-          where ${workingGroupMemberships.userId} = ${users.id}
-            and ${inArray(workingGroups.organizationId, organizationIds)}
-          union
-          select ${workingGroups.organizationId} from ${membershipRequests}
-          inner join ${workingGroups} on ${workingGroups.id} = ${membershipRequests.workingGroupId}
-          where ${membershipRequests.userId} = ${users.id}
-            and ${membershipRequests.status} = 'pending'
-            and ${inArray(workingGroups.organizationId, organizationIds)}
-          union
-          select ${organizationAdmins.organizationId} from ${organizationAdmins}
-          where ${organizationAdmins.userId} = ${users.id}
-            and ${inArray(organizationAdmins.organizationId, organizationIds)}
-        )::text[]`;
+      ? emptyTextArray()
+      : textArray(
+          db
+            .select({ organizationId: workingGroups.organizationId })
+            .from(workingGroupMemberships)
+            .innerJoin(workingGroups, eq(workingGroups.id, workingGroupMemberships.workingGroupId))
+            .where(
+              and(
+                eq(workingGroupMemberships.userId, users.id),
+                inArray(workingGroups.organizationId, organizationIds),
+              ),
+            )
+            .union(
+              db
+                .select({ organizationId: workingGroups.organizationId })
+                .from(membershipRequests)
+                .innerJoin(workingGroups, eq(workingGroups.id, membershipRequests.workingGroupId))
+                .where(
+                  and(
+                    eq(membershipRequests.userId, users.id),
+                    eq(membershipRequests.status, "pending"),
+                    inArray(workingGroups.organizationId, organizationIds),
+                  ),
+                ),
+            )
+            .union(
+              db
+                .select({ organizationId: organizationAdmins.organizationId })
+                .from(organizationAdmins)
+                .where(
+                  and(
+                    eq(organizationAdmins.userId, users.id),
+                    inArray(organizationAdmins.organizationId, organizationIds),
+                  ),
+                ),
+            ),
+        );
   return db
     .select({
       id: users.id,
       name: users.name,
-      deleted: sql<boolean>`${users.deletedAt} is not null`,
+      deleted: isNotNull(users.deletedAt).mapWith(Boolean),
       isPlatformAdmin: users.isPlatformAdmin,
       hasLoggedIn: userHasLoggedIn,
       organizationIds: connected,

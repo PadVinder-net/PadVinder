@@ -1,6 +1,22 @@
-import { sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, notInArray } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import { ALONG_TRANSECT_M, MAX_TRANSECT_LENGTH_M, type LineString } from "@padvinder/contracts";
 import type { Db, DbTransaction } from "./client";
+import { drains, streetSegments } from "./schema";
+import {
+  always,
+  boxNear,
+  distanceM,
+  endsDistanceM,
+  geomFromGeoJson,
+  lengthM as lengthMOf,
+  lineEdges,
+  lineInterpolatePoint,
+  lineLocatePoint,
+  nearestOrder,
+  selectValue,
+  withinM,
+} from "./sql";
 
 // The rules of a transect's route, in PostGIS: which drains lie along its line, their walking
 // order, its length and the streets it follows. Distances and lengths are meters on `geography`.
@@ -16,15 +32,6 @@ const ALONG_PREFILTER_DEGREES = 0.0003;
 /** An edge of the line follows a street when the street lies within this distance of its midpoint. */
 const STREET_MATCH_M = 1;
 
-function lineGeometry(line: LineString): SQL {
-  return sql`st_setsrid(st_geomfromgeojson(${JSON.stringify(line)}), 4326)`;
-}
-
-/** A PostgreSQL array literal of IDs; the contract already made them UUIDs. */
-function idArray(ids: readonly string[]): string {
-  return `{${ids.join(",")}}`;
-}
-
 /**
  * Checks the drains a route names: the indexes into `drainIds` of IDs that are no drain of the
  * organization (`unknown`: another organization's and a missing one alike), and of the
@@ -35,21 +42,23 @@ export async function checkRouteDrains(
   input: { organizationId: string; line: LineString; drainIds: readonly string[] },
 ): Promise<{ unknown: number[]; notAlong: number[] }> {
   if (input.drainIds.length === 0) return { unknown: [], notAlong: [] };
-  const result = await tx.execute<{ n: string; known: boolean; along: boolean | null }>(sql`
-    with l as (select ${lineGeometry(input.line)} as g)
-    select i.n, d.id is not null as known,
-      st_dwithin(d.location::geography, l.g::geography, ${ALONG_TRANSECT_M}::float8) as along
-    from l, unnest(${idArray(input.drainIds)}::uuid[]) with ordinality as i(id, n)
-    left join drains d on d.id = i.id and d.organization_id = ${input.organizationId}
-    order by i.n
-  `);
+  const rows = await tx
+    .select({
+      id: drains.id,
+      along: withinM(drains.location, geomFromGeoJson(input.line), ALONG_TRANSECT_M),
+    })
+    .from(drains)
+    .where(
+      and(inArray(drains.id, [...input.drainIds]), eq(drains.organizationId, input.organizationId)),
+    );
+  const alongById = new Map(rows.map((row) => [row.id, row.along]));
   const unknown: number[] = [];
   const notAlong: number[] = [];
-  for (const row of result.rows) {
-    const index = Number(row.n) - 1;
-    if (!row.known) unknown.push(index);
-    else if (!row.along) notAlong.push(index);
-  }
+  input.drainIds.forEach((id, index) => {
+    const along = alongById.get(id);
+    if (along === undefined) unknown.push(index);
+    else if (!along) notAlong.push(index);
+  });
   return { unknown, notAlong };
 }
 
@@ -63,13 +72,12 @@ export async function orderDrainsAlongLine(
   input: { line: LineString; drainIds: readonly string[] },
 ): Promise<string[]> {
   if (input.drainIds.length === 0) return [];
-  const result = await tx.execute<{ id: string }>(sql`
-    with l as (select ${lineGeometry(input.line)} as g)
-    select d.id from l, drains d
-    where d.id = any(${idArray(input.drainIds)}::uuid[])
-    order by st_linelocatepoint(l.g, d.location), d.id
-  `);
-  return result.rows.map((row) => row.id);
+  const rows = await tx
+    .select({ id: drains.id })
+    .from(drains)
+    .where(inArray(drains.id, [...input.drainIds]))
+    .orderBy(lineLocatePoint(geomFromGeoJson(input.line), drains.location), drains.id);
+  return rows.map((row) => row.id);
 }
 
 /**
@@ -80,16 +88,20 @@ export async function drainsAlongLine(
   db: Db | DbTransaction,
   input: { organizationId: string; line: LineString; exceptIds: readonly string[] },
 ): Promise<string[]> {
-  const result = await db.execute<{ id: string }>(sql`
-    with l as (select ${lineGeometry(input.line)} as g)
-    select d.id from l, drains d
-    where d.organization_id = ${input.organizationId}
-      and d.location && st_expand(l.g, ${ALONG_PREFILTER_DEGREES}::float8)
-      and st_dwithin(d.location::geography, l.g::geography, ${ALONG_TRANSECT_M}::float8)
-      and d.id <> all(${idArray(input.exceptIds)}::uuid[])
-    order by st_linelocatepoint(l.g, d.location), d.id
-  `);
-  return result.rows.map((row) => row.id);
+  const line = geomFromGeoJson(input.line);
+  const rows = await db
+    .select({ id: drains.id })
+    .from(drains)
+    .where(
+      and(
+        eq(drains.organizationId, input.organizationId),
+        boxNear(drains.location, line, ALONG_PREFILTER_DEGREES),
+        withinM(drains.location, line, ALONG_TRANSECT_M),
+        notInArray(drains.id, [...input.exceptIds]),
+      ),
+    )
+    .orderBy(lineLocatePoint(line, drains.location), drains.id);
+  return rows.map((row) => row.id);
 }
 
 /** The line's length in meters on `geography`, or why it cannot be a transect. */
@@ -97,10 +109,7 @@ export async function lineCheck(
   tx: DbTransaction,
   line: LineString,
 ): Promise<{ lengthM: number } | { problem: "empty" | "too_long" }> {
-  const result = await tx.execute<{ length_m: number }>(sql`
-    select st_length(${lineGeometry(line)}::geography) as length_m
-  `);
-  const lengthM = Number(result.rows[0]!.length_m);
+  const lengthM = Number(await selectValue(tx, lengthMOf(geomFromGeoJson(line))));
   if (lengthM === 0) return { problem: "empty" };
   if (lengthM > MAX_TRANSECT_LENGTH_M) return { problem: "too_long" };
   return { lengthM };
@@ -114,44 +123,52 @@ export async function lineCheck(
  * the same street form one run.
  */
 export async function computeStreetRuns(tx: DbTransaction, line: LineString): Promise<StreetRun[]> {
-  const result = await tx.execute<{
-    length_m: number;
-    name: string | null;
-    highway: string | null;
-  }>(sql`
-    with edges as (
-      select (dumped).path[1] as n, (dumped).geom as edge
-      from (select st_dumpsegments(${lineGeometry(line)}) as dumped) s
-    ),
-    measured as (
-      select n, edge, st_length(edge::geography) as length_m,
-        st_lineinterpolatepoint(edge, 0.5) as midpoint
-      from edges
+  const qb = new QueryBuilder();
+  const edges = lineEdges(geomFromGeoJson(line));
+  const measured = qb
+    .select({
+      n: edges.n,
+      edge: edges.edge,
+      lengthM: lengthMOf(edges.edge).as("length_m"),
+      midpoint: lineInterpolatePoint(edges.edge, 0.5).as("midpoint"),
+    })
+    .from(edges)
+    .as("measured");
+  const candidate = qb
+    .select({
+      name: streetSegments.name,
+      highway: streetSegments.highway,
+      geom: streetSegments.geom,
+      osmWayId: streetSegments.osmWayId,
+      segmentIndex: streetSegments.segmentIndex,
+    })
+    .from(streetSegments)
+    .orderBy(nearestOrder(streetSegments.geom, measured.midpoint))
+    .limit(8)
+    .as("candidate");
+  const street = qb
+    .select({ name: candidate.name, highway: candidate.highway })
+    .from(candidate)
+    .where(withinM(candidate.geom, measured.midpoint, STREET_MATCH_M))
+    .orderBy(
+      endsDistanceM(candidate.geom, measured.edge),
+      distanceM(candidate.geom, measured.midpoint),
+      candidate.osmWayId,
+      candidate.segmentIndex,
     )
-    select m.length_m, street.name, street.highway
-    from measured m
-    left join lateral (
-      select candidate.name, candidate.highway
-      from (
-        select name, highway, geom, osm_way_id, segment_index from street_segments
-        order by geom <-> m.midpoint limit 8
-      ) candidate
-      where st_dwithin(candidate.geom::geography, m.midpoint::geography, ${STREET_MATCH_M}::float8)
-      order by
-        st_distance(candidate.geom::geography, st_startpoint(m.edge)::geography)
-          + st_distance(candidate.geom::geography, st_endpoint(m.edge)::geography),
-        st_distance(candidate.geom::geography, m.midpoint::geography),
-        candidate.osm_way_id, candidate.segment_index
-      limit 1
-    ) street on true
-    where m.length_m > 0
-    order by m.n
-  `);
+    .limit(1)
+    .as("street");
+  const rows = await tx
+    .select({ lengthM: measured.lengthM, name: street.name, highway: street.highway })
+    .from(measured)
+    .leftJoinLateral(street, always())
+    .where(gt(measured.lengthM, 0))
+    .orderBy(measured.n);
   const runs: StreetRun[] = [];
   let atM = 0;
-  for (const row of result.rows) {
+  for (const row of rows) {
     const fromM = atM;
-    atM += Number(row.length_m);
+    atM += Number(row.lengthM);
     const last = runs.at(-1);
     if (last && last.name === row.name && last.highway === row.highway) {
       last.toM = atM;
