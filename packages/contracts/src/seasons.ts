@@ -27,6 +27,12 @@ export function amsterdamDaysBetween(earlier: Date, later: Date): number {
 }
 
 /**
+ * The first season PadVinder records: drain checks start in the 2027 season, the baseline of the
+ * drain project, so no season before it holds checks and none is offered for choosing.
+ */
+export const FIRST_SEASON = 2027;
+
+/**
  * The season a moment belongs to. A season runs from 1 November 00:00 to the next
  * 1 November 00:00 in Amsterdam and is named after the year it ends in.
  */

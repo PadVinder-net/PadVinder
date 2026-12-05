@@ -12,7 +12,7 @@ import {
   getRoundQueryKey,
   getRunningRoundQueryKey,
   getOrganizationQueryKey,
-  listDrainChecksQueryKey,
+  listDrainChecksInfiniteQueryKey,
   listDrainsQueryKey,
   getStreetNetworkQueryKey,
   listTransectsQueryKey,
@@ -272,12 +272,14 @@ test("a reopened stream refetches the rounds", () => {
 test("drain-checks-changed refetches the drain's checks", () => {
   const { queryClient } = setup();
   const drainId = "0192f3c0-0000-7000-8000-0000000000cc";
-  const mine = listDrainChecksQueryKey({ path: { drainId } });
-  const other = listDrainChecksQueryKey({
+  const mine = listDrainChecksInfiniteQueryKey({ path: { drainId }, query: { season: 2027 } });
+  const other = listDrainChecksInfiniteQueryKey({
     path: { drainId: "0192f3c0-0000-7000-8000-0000000000ee" },
+    query: { season: 2027 },
   });
-  queryClient.setQueryData(mine, { season: 2027, checks: [] });
-  queryClient.setQueryData(other, { season: 2027, checks: [] });
+  const page = { pages: [{ season: 2027, checks: [], nextCursor: null }], pageParams: [] };
+  queryClient.setQueryData(mine, page);
+  queryClient.setQueryData(other, page);
   emit("drain-checks-changed", { type: "drain-checks-changed", organizationId, drainId });
   expect(isInvalidated(queryClient, mine)).toBe(true);
   expect(isInvalidated(queryClient, other)).toBe(false);
@@ -285,10 +287,14 @@ test("drain-checks-changed refetches the drain's checks", () => {
 
 test("a reopened stream refetches every drain's checks", () => {
   const { queryClient } = setup();
-  const key = listDrainChecksQueryKey({
+  const key = listDrainChecksInfiniteQueryKey({
     path: { drainId: "0192f3c0-0000-7000-8000-0000000000cc" },
+    query: { season: 2026 },
   });
-  queryClient.setQueryData(key, { season: 2027, checks: [] });
+  queryClient.setQueryData(key, {
+    pages: [{ season: 2026, checks: [], nextCursor: null }],
+    pageParams: [],
+  });
   latestSource().onopen?.();
   expect(isInvalidated(queryClient, key)).toBe(true);
 });

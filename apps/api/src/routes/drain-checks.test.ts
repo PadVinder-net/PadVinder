@@ -703,3 +703,64 @@ test("the raw JSON names only people the viewer may see", async () => {
     name: "Cast volunteerOtherGroup",
   });
 });
+
+test("pages of 50 by a cursor: the second page continues exactly; a bad cursor is 400", async () => {
+  const t2 = await drainIdOf("T-2");
+  // 51 checks of an old season, written past the API; the 50th and 51st share their moment.
+  const moments = Array.from({ length: 51 }, (_, i) =>
+    new Date(Date.UTC(2025, 2, 1, 19, 0) - i * 60_000).toISOString(),
+  );
+  moments[50] = moments[49]!;
+  const ids: string[] = [];
+  for (const observedAt of moments) {
+    const id = uuidv7();
+    ids.push(id);
+    await recordDrainCheck(ctx.t.db, {
+      id,
+      drainId: t2,
+      roundId: null,
+      observedAt,
+      location: null,
+      outcome: "empty",
+      failureReason: null,
+      failureText: null,
+      note: null,
+      animals: [],
+      userId: cast.members.volunteer.userId,
+      now: new Date(observedAt),
+    });
+  }
+
+  const first = await inject("GET", `/drains/${t2}/checks?season=2025`, headersOf("coordinator"));
+  expect(first.statusCode).toBe(200);
+  const firstBody = first.json();
+  expect(firstBody.checks).toHaveLength(50);
+  expect(firstBody.nextCursor).toBe(`2025-03-01T18:11:00.000000Z_${firstBody.checks[49].id}`);
+  const second = await inject(
+    "GET",
+    `/drains/${t2}/checks?season=2025&cursor=${encodeURIComponent(firstBody.nextCursor)}`,
+    headersOf("coordinator"),
+  );
+  expect(second.statusCode).toBe(200);
+  const secondBody = second.json();
+  expect(secondBody).toMatchObject({ season: 2025, nextCursor: null });
+  // Equal moments go by ID, newest first: the later UUIDv7 of the pair comes first.
+  const expected = ids.slice(0, 49).concat([ids[50]!, ids[49]!]);
+  expect(
+    [...firstBody.checks, ...secondBody.checks].map((check: { id: string }) => check.id),
+  ).toEqual(expected);
+
+  for (const cursor of [
+    "x",
+    "2025-03-01T18:11:00.000Z_" + ids[0],
+    "2025-03-01T18:11:00.000000Z_1",
+  ]) {
+    const res = await inject(
+      "GET",
+      `/drains/${t2}/checks?cursor=${encodeURIComponent(cursor)}`,
+      headersOf("coordinator"),
+    );
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe("invalid_request");
+  }
+});

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { momentCursorSchema } from "./moment-cursor";
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -68,33 +69,8 @@ export const auditActionPrefixes: Record<AuditActionGroup, readonly string[]> = 
 
 export const AUDIT_LOG_PAGE_SIZE = 50;
 
-const CURSOR_PATTERN = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\.\d{6}Z_(.+)$/;
-
-/** Whether the date and time exist (no 30 February, no hour 24): they survive a round trip. */
-function isRealMoment(toTheSecond: string): boolean {
-  const date = new Date(`${toTheSecond}Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 19) === toTheSecond;
-}
-
-/**
- * Where the next page starts: `{occurredAt}_{id}` of the last entry of a page, with the moment in
- * UTC with six decimals (`2026-11-25T19:04:05.123456Z`). Plain text, so it can be read and sent
- * with `curl`. The server makes it and reads it back as a `timestamptz`, never as a JavaScript
- * date, which would cut the microseconds.
- */
-export const auditLogCursorSchema = z.string().refine(
-  (cursor) => {
-    const match = CURSOR_PATTERN.exec(cursor);
-    return match !== null && isRealMoment(match[1]!) && z.uuid().safeParse(match[2]).success;
-  },
-  { message: "Not a cursor of the audit log" },
-);
-
-/** The moment and the ID of a cursor that `auditLogCursorSchema` accepted. */
-export function splitAuditLogCursor(cursor: string): { occurredAt: string; id: string } {
-  const at = cursor.indexOf("_");
-  return { occurredAt: cursor.slice(0, at), id: cursor.slice(at + 1) };
-}
+/** Where the next page of the audit log starts: a `momentCursorSchema` of `occurredAt` and ID. */
+export const auditLogCursorSchema = momentCursorSchema;
 
 /**
  * Who acted, or whom an entry is about, as the reader may see them. `named` carries the current

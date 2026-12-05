@@ -129,6 +129,7 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
                 },
               ]
             : [],
+        nextCursor: null,
       };
       return Response.json(body);
     },

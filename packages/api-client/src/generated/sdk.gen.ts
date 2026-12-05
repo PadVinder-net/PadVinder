@@ -459,7 +459,7 @@ export const changeDrainCheck = <ThrowOnError extends boolean = false>(options: 
 export const getAnimalSuggestions = <ThrowOnError extends boolean = false>(options: Options<GetAnimalSuggestionsData, ThrowOnError>): RequestResult<GetAnimalSuggestionsResponses, GetAnimalSuggestionsErrors, ThrowOnError> => (options.client ?? client).get<GetAnimalSuggestionsResponses, GetAnimalSuggestionsErrors, ThrowOnError>({ url: '/api/organizations/{organizationId}/animal-suggestions', ...options });
 
 /**
- * A drain's checks of one season, newest first, for coordinators and admins
+ * A drain's checks of one season, newest first, a page at a time, for coordinators and admins
  */
 export const listDrainChecks = <ThrowOnError extends boolean = false>(options: Options<ListDrainChecksData, ThrowOnError>): RequestResult<ListDrainChecksResponses, ListDrainChecksErrors, ThrowOnError> => (options.client ?? client).get<ListDrainChecksResponses, ListDrainChecksErrors, ThrowOnError>({ url: '/api/drains/{drainId}/checks', ...options });
 

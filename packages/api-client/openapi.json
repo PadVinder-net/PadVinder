@@ -1124,11 +1124,16 @@
             "items": {
               "$ref": "#/components/schemas/DrainCheckListItemInput"
             }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
           "season",
-          "checks"
+          "checks",
+          "nextCursor"
         ]
       },
       "DrainImportStatusInput": {
@@ -4922,11 +4927,16 @@
             "items": {
               "$ref": "#/components/schemas/DrainCheckListItem"
             }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
           "season",
-          "checks"
+          "checks",
+          "nextCursor"
         ],
         "additionalProperties": false
       },
@@ -11881,7 +11891,7 @@
     "/api/drains/{drainId}/checks": {
       "get": {
         "operationId": "listDrainChecks",
-        "summary": "A drain's checks of one season, newest first, for coordinators and admins",
+        "summary": "A drain's checks of one season, newest first, a page at a time, for coordinators and admins",
         "parameters": [
           {
             "schema": {
@@ -11891,6 +11901,14 @@
             },
             "in": "query",
             "name": "season",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "cursor",
             "required": false
           },
           {

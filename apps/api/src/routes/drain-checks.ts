@@ -229,7 +229,8 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       preHandler: app.requireActor,
       schema: {
         operationId: "listDrainChecks",
-        summary: "A drain's checks of one season, newest first, for coordinators and admins",
+        summary:
+          "A drain's checks of one season, newest first, a page at a time, for coordinators and admins",
         params: drainParamsSchema,
         querystring: drainCheckListQuerySchema,
         response: { 200: drainCheckListResponseSchema, ...errorResponses(400, 401, 403, 404) },
@@ -243,8 +244,13 @@ export const drainCheckRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       authorize(actor, { action: "drainCheck.list", target });
       const season = request.query.season ?? seasonOf(actor.now);
       // Names follow what the person may see without the admin power a passkey confirms.
-      const checks = await listDrainChecks(db, { drainId, season, viewer: effectiveActor(actor) });
-      return { season, checks };
+      const page = await listDrainChecks(db, {
+        drainId,
+        season,
+        viewer: effectiveActor(actor),
+        cursor: request.query.cursor,
+      });
+      return { season, ...page };
     },
   );
 };

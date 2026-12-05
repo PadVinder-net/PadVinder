@@ -237,6 +237,7 @@ export type DrainCheckListItemInput = {
 export type DrainCheckListResponseInput = {
     season: number;
     checks: Array<DrainCheckListItemInput>;
+    nextCursor: string | null;
 };
 
 export type DrainImportStatusInput = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
@@ -1111,6 +1112,7 @@ export type DrainCheckListItem = {
 export type DrainCheckListResponse = {
     season: number;
     checks: Array<DrainCheckListItem>;
+    nextCursor: string | null;
 };
 
 export type DrainImportStatus = 'preparing' | 'ready' | 'failed' | 'applied' | 'discarded' | 'expired';
@@ -4033,6 +4035,7 @@ export type ListDrainChecksData = {
     };
     query?: {
         season?: number;
+        cursor?: string;
     };
     url: '/api/drains/{drainId}/checks';
 };

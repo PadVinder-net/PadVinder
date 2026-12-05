@@ -1259,7 +1259,7 @@ export const getAnimalSuggestionsOptions = (options: Options<GetAnimalSuggestion
 export const listDrainChecksQueryKey = (options: Options<ListDrainChecksData>) => createQueryKey('listDrainChecks', options);
 
 /**
- * A drain's checks of one season, newest first, for coordinators and admins
+ * A drain's checks of one season, newest first, a page at a time, for coordinators and admins
  */
 export const listDrainChecksOptions = (options: Options<ListDrainChecksData>) => queryOptions<ListDrainChecksResponse, ListDrainChecksError, ListDrainChecksResponse, ReturnType<typeof listDrainChecksQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1273,6 +1273,36 @@ export const listDrainChecksOptions = (options: Options<ListDrainChecksData>) =>
     },
     queryKey: listDrainChecksQueryKey(options)
 });
+
+export const listDrainChecksInfiniteQueryKey = (options: Options<ListDrainChecksData>): QueryKey<Options<ListDrainChecksData>> => createQueryKey('listDrainChecks', options, true);
+
+/**
+ * A drain's checks of one season, newest first, a page at a time, for coordinators and admins
+ */
+export const listDrainChecksInfiniteOptions = (options: Options<ListDrainChecksData>) => {
+    const opts = infiniteQueryOptions<ListDrainChecksResponse, ListDrainChecksError, InfiniteData<ListDrainChecksResponse>, QueryKey<Options<ListDrainChecksData>>, string | Pick<QueryKey<Options<ListDrainChecksData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListDrainChecksData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listDrainChecks({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listDrainChecksInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 /**
  * Throw a test error, to check error reporting (platform admins)

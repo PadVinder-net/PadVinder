@@ -115,12 +115,13 @@ test("listDrainChecks: the season's checks of the drain, newest first, without r
   await recorded({ observedAt: "2026-10-31T22:59:00.000Z" });
   await recorded({ drainId: otherDrainId });
 
-  const checks = await listDrainChecks(t!.db, {
+  const { checks, nextCursor } = await listDrainChecks(t!.db, {
     drainId,
     season: 2027,
     viewer: viewer({ isPlatformAdmin: true }),
   });
 
+  expect(nextCursor).toBeNull();
   expect(checks).toEqual([
     {
       id: late,
@@ -153,13 +154,13 @@ test("listDrainChecks: the season's checks of the drain, newest first, without r
     season: 2026,
     viewer: viewer({ isPlatformAdmin: true }),
   });
-  expect(lastSeason.map((check) => check.observedAt)).toEqual(["2026-10-31T22:59:00.000Z"]);
+  expect(lastSeason.checks.map((check) => check.observedAt)).toEqual(["2026-10-31T22:59:00.000Z"]);
 });
 
 test("listDrainChecks: equal moments are ordered by ID, newest ID first", async () => {
   const observedAt = "2027-04-01T19:00:00.000Z";
   const ids = [await recorded({ observedAt }), await recorded({ observedAt })].sort();
-  const checks = await listDrainChecks(t!.db, {
+  const { checks } = await listDrainChecks(t!.db, {
     drainId,
     season: 2027,
     viewer: viewer({ isPlatformAdmin: true }),
@@ -178,7 +179,9 @@ test("listDrainChecks: animals carry the species' Dutch name, the other name or 
       { kind: "other", otherName: "muis", condition: "dead", count: 1 },
     ],
   });
-  const [check] = await listDrainChecks(t!.db, {
+  const {
+    checks: [check],
+  } = await listDrainChecks(t!.db, {
     drainId,
     season: 2027,
     viewer: viewer({ isPlatformAdmin: true }),
@@ -193,7 +196,7 @@ test("listDrainChecks: animals carry the species' Dutch name, the other name or 
 });
 
 test("listDrainChecks: a viewer outside the maker's groups sees the group, not the name", async () => {
-  const checks = await listDrainChecks(t!.db, { drainId, season: 2027, viewer: viewer() });
+  const { checks } = await listDrainChecks(t!.db, { drainId, season: 2027, viewer: viewer() });
   expect(checks.length).toBeGreaterThan(0);
   for (const check of checks) {
     expect(check.person).toEqual({ kind: "memberOf", workingGroupName: "Noord" });
@@ -202,5 +205,49 @@ test("listDrainChecks: a viewer outside the maker's groups sees the group, not t
 });
 
 test("listDrainChecks: a season without checks gives an empty list", async () => {
-  expect(await listDrainChecks(t!.db, { drainId, season: 2030, viewer: viewer() })).toEqual([]);
+  expect(await listDrainChecks(t!.db, { drainId, season: 2030, viewer: viewer() })).toEqual({
+    checks: [],
+    nextCursor: null,
+  });
+});
+
+test("listDrainChecks: pages of 50 continue exactly, also between two checks at one moment", async () => {
+  const { drainIds } = await importTestDrains(t!.db, {
+    organizationId,
+    createdBy: lies,
+    drains: [{ municipalId: "L-PAGES", longitude: 5.1745, latitude: 52.0465 }],
+  });
+  const pagedDrainId = drainIds[0]!;
+  // 52 checks a minute apart, newest first; the 50th and 51st share their moment, so the page
+  // boundary falls between two checks that only their IDs tell apart.
+  const moments = Array.from({ length: 52 }, (_, i) =>
+    new Date(Date.UTC(2027, 2, 10, 19, 0) - i * 60_000).toISOString(),
+  );
+  moments[50] = moments[49]!;
+  for (const observedAt of moments) await recorded({ drainId: pagedDrainId, observedAt });
+  const everything = (
+    await listDrainChecks(t!.db, {
+      drainId: pagedDrainId,
+      season: 2027,
+      viewer: viewer({ isPlatformAdmin: true }),
+      limit: 100,
+    })
+  ).checks.map((check) => check.id);
+  expect(everything).toHaveLength(52);
+
+  const first = await listDrainChecks(t!.db, {
+    drainId: pagedDrainId,
+    season: 2027,
+    viewer: viewer({ isPlatformAdmin: true }),
+  });
+  expect(first.checks).toHaveLength(50);
+  expect(first.nextCursor).toMatch(/^2027-03-10T18:11:00\.000000Z_/);
+  const second = await listDrainChecks(t!.db, {
+    drainId: pagedDrainId,
+    season: 2027,
+    viewer: viewer({ isPlatformAdmin: true }),
+    cursor: first.nextCursor!,
+  });
+  expect(second.nextCursor).toBeNull();
+  expect([...first.checks, ...second.checks].map((check) => check.id)).toEqual(everything);
 });

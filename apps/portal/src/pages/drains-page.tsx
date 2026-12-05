@@ -10,7 +10,7 @@ import {
   useOrganizations,
   useTransectMap,
 } from "@padvinder/api-client";
-import type { DrainListFilter, MeResponse } from "@padvinder/contracts";
+import { seasonOf, type DrainListFilter, type MeResponse } from "@padvinder/contracts";
 import {
   apiErrorMessage,
   Button,
@@ -176,7 +176,6 @@ function Drains({
   const filter: DrainListFilter =
     filterItems.find((item) => item.value === filterParam)?.value ?? "all";
   const list = useDrains(organizationId, { search, filter });
-  const checks = useDrainChecks(drainId);
   const map = useDrainMap(organizationId, { search, filter });
   const transectMap = useTransectMap(organizationId, { status: "active" });
   const download = useDownloadDrains({
@@ -330,11 +329,9 @@ function Drains({
             table={
               <div className="flex flex-col items-start gap-4">
                 {drain && drain.id === drainId ? (
-                  <DrainChecksPanel
+                  <SelectedDrainChecks
+                    drainId={drain.id}
                     municipalId={drain.municipalId}
-                    checks={checks.data?.checks}
-                    error={checks.error}
-                    onRetry={() => void checks.refetch()}
                     onClose={closeDrain}
                   />
                 ) : null}
@@ -407,5 +404,26 @@ function Drains({
         </>
       )}
     </>
+  );
+}
+
+function SelectedDrainChecks({
+  drainId,
+  municipalId,
+  onClose,
+}: {
+  drainId: string;
+  municipalId: string;
+  onClose: () => void;
+}) {
+  const checks = useDrainChecks(drainId, seasonOf(new Date()));
+  return (
+    <DrainChecksPanel
+      municipalId={municipalId}
+      checks={checks.isPending ? undefined : checks.checks}
+      error={checks.error}
+      onRetry={checks.refetch}
+      onClose={onClose}
+    />
   );
 }
