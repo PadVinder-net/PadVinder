@@ -135,7 +135,9 @@ test("a running round asks first; Annuleer starts nothing", async () => {
   ).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Annuleer" }));
   expect(fakeEnqueue).not.toHaveBeenCalled();
-  expect(sheet).toBeDefined();
+  expect(screen.queryByText("Je loopt nog Rondje Noord. Wil je die ronde stoppen?")).toBeNull();
+  const again = await screen.findByRole("region", { name: "Rondje Noord" });
+  expect(startButton(again)).toBeVisible();
 });
 
 test("Stop die ronde queues the stop, then starts the new round", async () => {
@@ -196,6 +198,19 @@ test("the intro shows once: accepting asks for the position once, then the round
   expect(localStorage.getItem(introKey)).toBe("1");
   await waitFor(() => expect(fakeEnqueue).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/round\//));
+});
+
+test("the location intro comes before the offline refusal", async () => {
+  localStorage.removeItem(introKey);
+  const { router, sheet } = await openRouteSheet();
+  onLine = false;
+  window.dispatchEvent(new Event("offline"));
+  await userEvent.click(startButton(sheet));
+  expect(showToast).not.toHaveBeenCalled();
+  await userEvent.click(await screen.findByRole("button", { name: "Niet nu" }));
+  expect(showToast).toHaveBeenCalledWith(offlineText);
+  expect(fakeEnqueue).not.toHaveBeenCalled();
+  expect(router.state.location.pathname).toBe("/map");
 });
 
 test("Niet nu in the intro asks nothing and still starts the round", async () => {
