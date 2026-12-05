@@ -1,4 +1,10 @@
-import { apiErrorCode, forgetRunningRound, useAppMap, useRound } from "@padvinder/api-client";
+import {
+  apiErrorCode,
+  forgetRunningRound,
+  useAppMap,
+  useRound,
+  useSpecies,
+} from "@padvinder/api-client";
 import type { AppMapDrain, RoundDetail, StartRoundRequest } from "@padvinder/contracts";
 import { Button, showToast } from "@padvinder/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -134,6 +140,9 @@ export function RoundLayout() {
   const navigate = useNavigate();
   const query = useRound(roundId);
   const appMap = useAppMap().data;
+  // Loaded with the round, so a check opened after the connection dropped has its species: the
+  // round keeps working offline once open (design, "The round").
+  useSpecies();
   const { items } = useFieldQueue();
   const sent = useSentChecks(roundId, items, query);
   const queryClient = useQueryClient();

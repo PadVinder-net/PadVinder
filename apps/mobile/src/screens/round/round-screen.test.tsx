@@ -98,6 +98,13 @@ test("shows n van m and the next drain; Controleer opens the check of this round
   expect(await screen.findByText("Zo open je deze put")).toBeVisible();
 });
 
+test("the round loads the species when it opens, so a check without a connection has them", async () => {
+  const { calls } = answerRound(roundDetail());
+  renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+  await waitFor(() => expect(calls).toContain("/api/species"));
+});
+
 test("the back gesture does nothing on the round screen", async () => {
   answerRound(roundDetail());
   const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
