@@ -15,7 +15,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:generated && pnpm test",
     "check:generated": "node scripts/check-generated.ts",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
-    "dev:https": "DEV_HTTPS=1 pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:https": "node scripts/dev-https.ts",
     "build": "pnpm -r --filter \"./apps/*\" build",
     "release:build": "./scripts/build-release.sh",
     "release:image": "./scripts/release-image.sh",
