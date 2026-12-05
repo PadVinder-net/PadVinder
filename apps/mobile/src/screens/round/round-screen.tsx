@@ -1,7 +1,6 @@
 import { DrainSheet, RoundDrainList, RoundHeader } from "@padvinder/ui";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { useFieldQueue } from "../../lib/field-queue/field-queue-provider";
 import { knownChecks } from "../../lib/known-checks";
 import { useSafetyGate } from "../../safety/safety-gate";
 import { useRoundContext } from "./round-layout";
@@ -13,10 +12,9 @@ import { RoundMap } from "./round-map";
  * on the route; its check belongs to this round.
  */
 export function RoundScreen() {
-  const { roundId, detail, view, position, appDrain } = useRoundContext();
+  const { roundId, detail, view, position, appDrain, items } = useRoundContext();
   const navigate = useNavigate();
   const { requireClearance } = useSafetyGate();
-  const { items } = useFieldQueue();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = new Date();
 
@@ -65,9 +63,8 @@ export function RoundScreen() {
           )}
           onCheck={() => check(selected.id)}
           onEditCheck={edit}
-          // The round shows only its own route; a route's sheet is for the Kaart tab.
-          onOpenTransect={() => setSelectedId(null)}
           onClose={() => setSelectedId(null)}
+          placement="bottom"
         />
       ) : null}
     </div>

@@ -1,4 +1,5 @@
-import { useRunningRound } from "@padvinder/api-client";
+import { getRunningRoundQueryKey, useRunningRound } from "@padvinder/api-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { stopRoundPath } from "../../lib/field-queue/field-writes";
@@ -19,25 +20,52 @@ function readStopped(): string[] {
   }
 }
 
-export function markRoundStopped(roundId: string): void {
+function writeStopped(roundIds: string[]): void {
   try {
-    sessionStorage.setItem(STOPPED_KEY, JSON.stringify([...readStopped(), roundId].slice(-20)));
+    sessionStorage.setItem(STOPPED_KEY, JSON.stringify(roundIds.slice(-20)));
   } catch {
     // Without storage the queued stop still keeps the round closed until it is sent.
   }
+}
+
+export function markRoundStopped(roundId: string): void {
+  writeStopped([...readStopped(), roundId]);
 }
 
 export function wasStoppedHere(roundId: string): boolean {
   return readStopped().includes(roundId);
 }
 
-export function stopIsWaiting(items: readonly FieldQueueItem[], roundId: string): boolean {
+function stopIn(
+  items: readonly FieldQueueItem[],
+  roundId: string,
+  state: FieldQueueItem["state"],
+): boolean {
   return items.some(
     (item) =>
       item.kind === "round.stop" &&
-      item.state === "waiting" &&
+      item.state === state &&
       item.request.path === stopRoundPath(roundId),
   );
+}
+
+export function stopIsWaiting(items: readonly FieldQueueItem[], roundId: string): boolean {
+  return stopIn(items, roundId, "waiting");
+}
+
+/**
+ * Stopped with Bevestig here, and the server did not refuse that stop: a refused stop (a check
+ * newer than the stop, say) leaves the round running.
+ */
+export function roundStoppedHere(items: readonly FieldQueueItem[], roundId: string): boolean {
+  return wasStoppedHere(roundId) && !stopIn(items, roundId, "refused");
+}
+
+/** Forgets the rounds whose stop was refused, also once that refused item is removed. */
+function forgetRefusedStops(items: readonly FieldQueueItem[]): void {
+  const stopped = readStopped();
+  const kept = stopped.filter((roundId) => !stopIn(items, roundId, "refused"));
+  if (kept.length !== stopped.length) writeStopped(kept);
 }
 
 /** True while Vanavond should say that the round goes on once the connection is back. */
@@ -50,12 +78,13 @@ export function useRunningRoundOffline(): boolean {
 /**
  * Opens the round screen by itself when the person has a running round: on mount, when the app
  * comes to the front, and when the connection is back (design, "Back in the app"). Not for a
- * round whose stop waits in the queue or was confirmed here. Returns whether the question failed
- * on the network while a running round may exist, for Vanavond's offline line.
+ * round whose stop waits in the queue or was confirmed here. Returns whether the question could
+ * not reach the server while a running round may exist, for Vanavond's offline line.
  */
 export function useReopenRunningRound(): { offline: boolean } {
   const query = useRunningRound();
-  const { items } = useFieldQueue();
+  const queryClient = useQueryClient();
+  const { items, loaded } = useFieldQueue();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { refetch } = query;
@@ -64,30 +93,37 @@ export function useReopenRunningRound(): { offline: boolean } {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refetch({ cancelRefetch: false });
     };
-    const onOnline = () => void refetch();
+    // A failed first question may be waiting out its retry delay (up to seconds): ask at once.
+    const onOnline = () =>
+      void queryClient.cancelQueries({ queryKey: getRunningRoundQueryKey() }).then(() => refetch());
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
     };
-  }, [refetch]);
+  }, [refetch, queryClient]);
+
+  useEffect(() => forgetRefusedStops(items), [items]);
 
   const round = query.data?.round ?? null;
-  const reopenable =
+  const running =
     round !== null &&
     round.endedAt === null &&
     !stopIsWaiting(items, round.id) &&
-    !wasStoppedHere(round.id);
-  // Only on an answer that is not on its way again, so a cached one does not open the round.
-  const open = reopenable && !query.isFetching && !pathname.startsWith("/round/");
+    !roundStoppedHere(items, round.id);
+  // Only on an answer that is not on its way again or waiting for a connection (paused), so a
+  // cached one does not open the round, and only once the queue was read: before that a waiting
+  // stop is not known.
+  const open = running && loaded && query.fetchStatus === "idle" && !pathname.startsWith("/round/");
   const roundId = round?.id;
   useEffect(() => {
     if (open && roundId !== undefined) void navigate(`/round/${roundId}`);
   }, [open, roundId, navigate]);
 
   const failure = query.error ?? query.failureReason;
-  const offline =
-    failure !== null && isNetworkFailure(failure) && (query.data === undefined || reopenable);
+  const noConnection =
+    query.fetchStatus === "paused" || (failure !== null && isNetworkFailure(failure));
+  const offline = noConnection && (query.data === undefined || running);
   return { offline };
 }

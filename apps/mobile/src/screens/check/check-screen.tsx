@@ -42,6 +42,7 @@ import {
   unknownTile,
 } from "./check-draft";
 import { nextStepState, stepDepthOf, useLeave, useSaveCheck } from "./use-save-check";
+import { Spinner } from "../../components/spinner";
 
 type Drain = RoundDrain | AppMapDrain;
 type Step = "instruction" | "choose" | "animals" | "failed";
@@ -61,15 +62,8 @@ function Notice({ children, onBack }: { children: string; onBack?: () => void })
   );
 }
 
-function Spinner() {
-  return (
-    <div role="status" aria-label="Laden" className={`${frame} items-center justify-center`}>
-      <span
-        aria-hidden="true"
-        className="size-8 animate-spin rounded-full border-4 border-gray-300 border-t-primary"
-      />
-    </div>
-  );
+function Loading() {
+  return <Spinner label="Laden" className={`${frame} items-center`} />;
 }
 
 /**
@@ -94,7 +88,7 @@ export function CheckScreen() {
         (known) => known.id === checkId,
       ) ?? null;
     // A queued create is not on the server yet: wait for the answer only when nothing is queued.
-    if (check === null && serverCheck.isPending) return <Spinner />;
+    if (check === null && serverCheck.isPending) return <Loading />;
     if (check === null) {
       return serverCheck.isError && apiErrorCode(serverCheck.error) !== "not_found" ? (
         <Notice onBack={back}>De controle kan nu niet laden. Probeer het later opnieuw.</Notice>
@@ -110,7 +104,7 @@ export function CheckScreen() {
       <Notice onBack={back}>De dieren kunnen nu niet laden. Probeer het later opnieuw.</Notice>
     );
   }
-  if (!species.data) return <Spinner />;
+  if (!species.data) return <Loading />;
   if (check !== null && !mayChangeCheck(check, now)) {
     return <Notice onBack={back}>Je kunt deze controle niet meer wijzigen.</Notice>;
   }

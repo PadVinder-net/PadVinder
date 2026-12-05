@@ -6,6 +6,7 @@ import { Outlet, useParams } from "react-router";
 import { locationAllowed } from "../../hooks/location-allowed";
 import { usePosition } from "../../hooks/use-position";
 import type { CheckContext } from "../round/round-context";
+import { Spinner } from "../../components/spinner";
 
 const frame = "flex min-h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col";
 
@@ -71,12 +72,7 @@ export function StandaloneCheckLayout() {
         </Button>
       </div>
     ) : (
-      <div role="status" aria-label="Laden" className={`${frame} items-center justify-center`}>
-        <span
-          aria-hidden="true"
-          className="size-8 animate-spin rounded-full border-4 border-gray-300 border-t-primary"
-        />
-      </div>
+      <Spinner label="Laden" className={`${frame} items-center`} />
     );
   }
   return (

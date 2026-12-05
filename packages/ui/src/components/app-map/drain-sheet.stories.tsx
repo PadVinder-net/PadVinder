@@ -62,3 +62,7 @@ export const FailedAttemptAfterCheck: Story = {
     onCheck: () => {},
   },
 };
+/** On the round screen: no tab bar under it, and the routes are not links. */
+export const OnTheRoundScreen: Story = {
+  args: { placement: "bottom", onOpenTransect: undefined, onCheck: () => {} },
+};

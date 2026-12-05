@@ -1,6 +1,7 @@
-import { apiErrorCode, useAppMap, useRound } from "@padvinder/api-client";
+import { apiErrorCode, forgetRunningRound, useAppMap, useRound } from "@padvinder/api-client";
 import type { AppMapDrain, RoundDetail, StartRoundRequest } from "@padvinder/contracts";
 import { Button, showToast } from "@padvinder/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useBlocker, useNavigate, useOutletContext, useParams } from "react-router";
 import { usePosition, type PositionState } from "../../hooks/use-position";
@@ -10,7 +11,8 @@ import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
 import { findDrain } from "../map/map-data";
 import type { CheckContext } from "./round-context";
 import { roundView, type RoundView } from "./round-view";
-import { stopIsWaiting, wasStoppedHere } from "./use-reopen-running-round";
+import { roundStoppedHere, stopIsWaiting } from "./use-reopen-running-round";
+import { Spinner } from "../../components/spinner";
 
 const frame = "flex h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col bg-background";
 
@@ -25,6 +27,8 @@ export type RoundContext = CheckContext & {
   position: CheckContext["position"] & { state: PositionState; start(): void };
   /** The drain as the app's map knows it, for its sheet. */
   appDrain(id: string): AppMapDrain | null;
+  /** The queue as the round shows it: with the sent checks its answer does not show yet. */
+  items: FieldQueueItem[];
   /** Leaves the round screen for Vanavond, past the block on leaving. */
   leaveRound(state?: unknown): void;
 };
@@ -56,50 +60,68 @@ function belongsToRound(item: FieldQueueItem, roundId: string): boolean {
   return item.kind.startsWith("drainCheck.") && item.subject.roundId === roundId;
 }
 
+type SentCheck = { item: FieldQueueItem; dataUpdatedAt: number };
+
+/** Whether the round's answer shows a check that left the queue. */
+function answered(sent: SentCheck, detail: RoundDetail | undefined, dataUpdatedAt: number) {
+  if (sent.item.kind === "drainCheck.create") {
+    const checkId = sent.item.subject.checkId;
+    return detail?.checks.some((check) => check.id === checkId) ?? false;
+  }
+  // A change or a removal: the first answer that came in after it left.
+  return dataUpdatedAt !== sent.dataUpdatedAt;
+}
+
 /**
- * The round's waiting checks that just left the queue, kept until the round's next answer is in:
- * the queue drops a sent check before the server's answer with it arrives, and the list must not
- * lose it in between.
+ * The round's waiting checks that left the queue as sent, kept until the round's answer shows
+ * them: the queue drops a sent check before that answer arrives, and a check that vanished from
+ * the list would be checked twice. A failed refetch keeps them until a later answer.
  */
 function useSentChecks(
   roundId: string,
   items: FieldQueueItem[],
-  refetch: () => Promise<unknown>,
+  query: { data: RoundDetail | undefined; dataUpdatedAt: number; refetch(): Promise<unknown> },
 ): FieldQueueItem[] {
-  const [tracked, setTracked] = useState({ items, held: [] as FieldQueueItem[] });
-  let held = tracked.held;
+  const { data, dataUpdatedAt, refetch } = query;
+  const [tracked, setTracked] = useState({ items, sent: [] as SentCheck[] });
+  let sent = tracked.sent;
   if (tracked.items !== items) {
     const present = new Set(items.map((item) => item.id));
     const gone = tracked.items.filter(
       (item) => item.state === "waiting" && belongsToRound(item, roundId) && !present.has(item.id),
     );
-    held = [...tracked.held.filter((item) => !present.has(item.id)), ...gone];
-    setTracked({ items, held });
+    sent = [
+      ...tracked.sent.filter((kept) => !present.has(kept.item.id)),
+      ...gone.map((item) => ({ item, dataUpdatedAt })),
+    ];
+    setTracked({ items, sent });
   }
+  const kept = useMemo(
+    () => sent.filter((check) => !answered(check, data, dataUpdatedAt)),
+    [sent, data, dataUpdatedAt],
+  );
+
   const asked = useRef(new Set<string>());
   useEffect(() => {
-    const fresh = held.filter((item) => !asked.current.has(item.id));
+    const fresh = kept.filter((check) => !asked.current.has(check.item.id));
     if (fresh.length === 0) return;
-    for (const item of fresh) asked.current.add(item.id);
-    void refetch().finally(() =>
-      setTracked((current) => ({
-        ...current,
-        held: current.held.filter((item) => !fresh.includes(item)),
-      })),
-    );
-  }, [held, refetch]);
-  return held;
+    for (const check of fresh) asked.current.add(check.item.id);
+    void refetch();
+  }, [kept, refetch]);
+  const released = kept.length !== sent.length;
+  useEffect(() => {
+    if (!released) return;
+    setTracked((current) => ({
+      ...current,
+      sent: current.sent.filter((check) => !answered(check, data, dataUpdatedAt)),
+    }));
+  }, [released, data, dataUpdatedAt]);
+
+  return useMemo(() => kept.map((check) => check.item), [kept]);
 }
 
-function Spinner() {
-  return (
-    <div role="status" aria-label="Laden" className={`${frame} items-center justify-center`}>
-      <span
-        aria-hidden="true"
-        className="size-8 animate-spin rounded-full border-4 border-gray-300 border-t-primary"
-      />
-    </div>
-  );
+function Loading() {
+  return <Spinner label="Laden" className={`${frame} items-center`} />;
 }
 
 /**
@@ -113,7 +135,8 @@ export function RoundLayout() {
   const query = useRound(roundId);
   const appMap = useAppMap().data;
   const { items } = useFieldQueue();
-  const sent = useSentChecks(roundId, items, query.refetch);
+  const sent = useSentChecks(roundId, items, query);
+  const queryClient = useQueryClient();
   const { state: positionState, start, latest, waitForFix } = usePosition();
   useWakeLock(true);
 
@@ -156,8 +179,9 @@ export function RoundLayout() {
 
   let exit: { reason: string; toast?: string } | null = null;
   if (startItem?.state === "refused") exit = { reason: "refused" };
-  else if (stopIsWaiting(items, roundId) || wasStoppedHere(roundId)) exit = { reason: "stopped" };
-  else if (detail?.round.endedAt) {
+  else if (stopIsWaiting(items, roundId) || roundStoppedHere(items, roundId)) {
+    exit = { reason: "stopped" };
+  } else if (detail?.round.endedAt) {
     exit = {
       reason: "ended",
       toast:
@@ -170,9 +194,11 @@ export function RoundLayout() {
   const exitToast = exit?.toast;
   useEffect(() => {
     if (exitReason === null || leaving.current) return;
+    // Offline, a cached running round must not open this one again.
+    forgetRunningRound(queryClient, roundId);
     if (exitToast !== undefined) showToast(exitToast);
     leaveRound();
-  }, [exitReason, exitToast, leaveRound]);
+  }, [exitReason, exitToast, leaveRound, queryClient, roundId]);
 
   // The round is not on the server before its start is: ask again until it is.
   const waitForStart = startWaiting && detail === undefined;
@@ -195,6 +221,7 @@ export function RoundLayout() {
       home: `/round/${roundId}`,
       detail,
       view: roundView(detail, shownItems, new Date()),
+      items: shownItems,
       position: { state: positionState, start, latest, waitForFix },
       appDrain,
       drain: (id) => appDrain(id) ?? roundDrains.find((drain) => drain.id === id) ?? null,
@@ -218,7 +245,7 @@ export function RoundLayout() {
     leaveRound,
   ]);
 
-  if (exit !== null) return <Spinner />;
+  if (exit !== null) return <Loading />;
   if (context === null) {
     if (startWaiting) {
       return (
@@ -230,7 +257,7 @@ export function RoundLayout() {
     if (query.isError) {
       return (
         <div className={`${frame} items-start gap-4 p-4 text-lg`}>
-          <p role="alert">De ronde kan nu niet laden. Probeer het later opnieuw.</p>
+          <p role="alert">Je ronde kan nu niet laden.</p>
           <Button size="lg" className="h-14 text-lg" onClick={() => void query.refetch()}>
             Probeer opnieuw
           </Button>
@@ -240,7 +267,7 @@ export function RoundLayout() {
         </div>
       );
     }
-    return <Spinner />;
+    return <Loading />;
   }
   return (
     <div className="bg-background">

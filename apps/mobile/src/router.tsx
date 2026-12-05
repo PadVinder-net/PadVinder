@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
 import { RootLayout } from "./components/root-layout";
+import { Spinner } from "./components/spinner";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
 import { MoreScreen } from "./screens/more-screen";
 import { MapSpinner } from "./screens/map/map-spinner";
@@ -68,7 +69,7 @@ export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
         // Lazy, so MapLibre loads only when a round opens.
         {
           path: "round/:roundId",
-          hydrateFallbackElement: <MapSpinner />,
+          hydrateFallbackElement: <Spinner label="Laden" className="p-8" />,
           lazy: () =>
             import("./screens/round/round-layout").then((m) => ({ Component: m.RoundLayout })),
           children: [

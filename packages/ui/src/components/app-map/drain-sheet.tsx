@@ -5,7 +5,7 @@ import { formatTime } from "../../lib/format";
 import type { KnownCheck } from "../../lib/known-check";
 import { EditCheckButton, mayChangeCheck } from "../drain-check/edit-check-button";
 import { StatusChip } from "../drain-check/status-chip";
-import { ColorDot, MapSheet } from "./map-sheet";
+import { ColorDot, MapSheet, type MapSheetProps } from "./map-sheet";
 
 export type DrainSheetProps = {
   drain: AppMapDrain;
@@ -18,9 +18,11 @@ export type DrainSheetProps = {
   /** Without it the sheet has no Controleer button. */
   onCheck?(): void;
   onEditCheck?(checkId: string): void;
-  onOpenTransect(id: string): void;
+  /** Without it the drain's routes are plain text, as on the round screen. */
+  onOpenTransect?(id: string): void;
   onClose(): void;
   onHeight?(px: number): void;
+  placement?: MapSheetProps["placement"];
 };
 
 export function DrainSheet({
@@ -33,6 +35,7 @@ export function DrainSheet({
   onOpenTransect,
   onClose,
   onHeight,
+  placement,
 }: DrainSheetProps) {
   const title = `Put ${drain.municipalId}`;
   const attempt = lastAttemptText(drain.checkStatus, now);
@@ -47,6 +50,7 @@ export function DrainSheet({
       label={title}
       onClose={onClose}
       onHeight={onHeight}
+      placement={placement}
       footer={
         onCheck && (
           <button
@@ -63,7 +67,7 @@ export function DrainSheet({
         {drain.street !== null && <p>{streetText(drain.street, drain.houseNumber)}</p>}
         {drain.type !== null && <p>{`Type: ${drain.type}`}</p>}
         {drain.transects.map((transect) =>
-          transect.shown ? (
+          transect.shown && onOpenTransect ? (
             <button
               key={transect.id}
               type="button"
@@ -75,7 +79,7 @@ export function DrainSheet({
             </button>
           ) : (
             <p key={transect.id} className="flex min-h-8 items-center gap-2">
-              <ColorDot color={null} />
+              <ColorDot color={transect.shown ? transect.color : null} />
               {`${transect.name} · ${transect.workingGroupName}`}
             </p>
           ),

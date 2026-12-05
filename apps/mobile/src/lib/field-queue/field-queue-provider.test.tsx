@@ -2,7 +2,7 @@ import type { CreateDrainCheckRequest } from "@padvinder/contracts";
 import { useMe } from "@padvinder/api-client";
 import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
@@ -261,4 +261,16 @@ test("coming to the front shows what another tab changed in the queue", async ()
   act(() => document.dispatchEvent(new Event("visibilitychange")));
 
   await screen.findByRole("button", { name: "1 controle is niet bewaard" });
+});
+
+test("loaded turns true once the store's items were listed, also when the store failed", async () => {
+  renderQueue("account-loaded");
+  expect(queue.loaded).toBe(false);
+  await waitFor(() => expect(queue.loaded).toBe(true));
+  cleanup();
+
+  storeFault.open = new Error("open failed");
+  renderQueue("account-loaded-no-store");
+  expect(queue.loaded).toBe(false);
+  await waitFor(() => expect(queue.loaded).toBe(true));
 });

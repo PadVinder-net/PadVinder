@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { passSafetyTest, type PassSafetyTestRequestInput, type SafetyClearance } from "./generated";
+import {
+  passSafetyTest,
+  type GetRunningRoundResponse,
+  type PassSafetyTestRequestInput,
+  type SafetyClearance,
+} from "./generated";
 import {
   getAnimalSuggestionsOptions,
   getDrainCheckOptions,
   getRoundOptions,
   getRunningRoundOptions,
+  getRunningRoundQueryKey,
 } from "./generated/@tanstack/react-query.gen";
 import { apiErrorCode } from "./error-messages";
 import { refetchMe } from "./me-query";
@@ -34,6 +40,16 @@ export function useRound(roundId: string | undefined) {
 /** The person's running round, or `{ round: null }`: for reopening the round screen. */
 export function useRunningRound() {
   return useQuery({ ...getRunningRoundOptions(), retry: retryCheckQuery });
+}
+
+/**
+ * Marks the cached running round as none when it is `roundId`, which the app found ended or
+ * unknown: offline, the cached answer must not open that round again.
+ */
+export function forgetRunningRound(queryClient: QueryClient, roundId: string): void {
+  queryClient.setQueryData<GetRunningRoundResponse>(getRunningRoundQueryKey(), (current) =>
+    current?.round?.id === roundId ? { round: null } : current,
+  );
 }
 
 /** One of the person's own drain checks, for the edit screen; off without an ID. */

@@ -156,3 +156,13 @@ test("the failed attempt shows only when newer than the last check", () => {
   );
   expect(screen.queryByText(/Laatste poging/)).toBeNull();
 });
+
+test("without onOpenTransect the routes are plain text, and the sheet can sit at the bottom", () => {
+  render(<DrainSheet drain={drainOnTwoRoutes!} onClose={() => {}} placement="bottom" />);
+  expect(screen.getByText("Rondje Noord · Noord")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /·/ })).toBeNull();
+  expect(screen.getByRole("region", { name: "Put VBS-002" })).toHaveAttribute(
+    "data-placement",
+    "bottom",
+  );
+});

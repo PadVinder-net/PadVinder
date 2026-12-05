@@ -7,7 +7,13 @@ import { stopRoundPath } from "../../lib/field-queue/field-writes";
 import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
 import { fakeEnqueue, resetFakeQueue, setFakeQueue } from "../../testing/fake-field-queue";
 import { renderRoutes } from "../../testing/render-app";
-import { queuedCheck, ROUND_ID, roundDetail, routeDrains } from "../../testing/round-fixtures";
+import {
+  queuedCheck,
+  ROUND_ID,
+  roundDetail,
+  routeDrains,
+  waitForRunningRoundAnswer,
+} from "../../testing/round-fixtures";
 
 const { showToast, captureHandledError } = vi.hoisted(() => ({
   showToast: vi.fn(),
@@ -59,8 +65,14 @@ const stopOf = () =>
 
 test("Bevestig queues the stop and leaves; with checks waiting Vanavond says so", async () => {
   setFakeQueue({ items: [queuedCheck(drain1), queuedCheck(drain2)], online: false });
-  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`, `/round/${ROUND_ID}/summary`]);
+  const { router, client } = renderRoutes([
+    "/",
+    `/round/${ROUND_ID}`,
+    `/round/${ROUND_ID}/summary`,
+  ]);
   expect(await screen.findByText("Nog niet gecontroleerd: 1")).toBeVisible();
+  const visited: string[] = [];
+  router.subscribe((state) => visited.push(state.location.pathname));
 
   const before = Date.now();
   await user().click(screen.getByRole("button", { name: "Bevestig" }));
@@ -79,9 +91,9 @@ test("Bevestig queues the stop and leaves; with checks waiting Vanavond says so"
     ),
   ).toBeVisible();
   expect(showToast).not.toHaveBeenCalled();
-  // The stop waits in the queue: the running round does not open again.
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(router.state.location.pathname).toBe("/");
+  // The stop waits in the queue: the running round, which the server still reports, stays shut.
+  await waitForRunningRoundAnswer(client);
+  expect(visited.filter((path) => path.startsWith("/round/"))).toEqual([]);
 });
 
 test("Bevestig with nothing waiting says the round stopped", async () => {
@@ -110,8 +122,13 @@ test("when the queue cannot store the stop, the summary stays with a message and
   expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}/summary`);
   const first = (fakeEnqueue.mock.calls[0]![0] as FieldQueueItem).request.body;
 
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  await u.click(screen.getByRole("button", { name: "Bevestig" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  // A minute later: the retry still sends the moment of the first tap.
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
+  try {
+    await u.click(screen.getByRole("button", { name: "Bevestig" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  } finally {
+    vi.useRealTimers();
+  }
   expect((fakeEnqueue.mock.calls[1]![0] as FieldQueueItem).request.body).toEqual(first);
 });

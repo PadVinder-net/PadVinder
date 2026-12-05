@@ -5,6 +5,7 @@ import {
   speciesFixture,
 } from "@padvinder/contracts/fixtures";
 import type { RoundDetail } from "@padvinder/contracts";
+import { getRoundQueryKey } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import { formatTime } from "@padvinder/ui";
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -12,8 +13,15 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
 import { fakeEnqueue, resetFakeQueue, setFakeQueue } from "../../testing/fake-field-queue";
-import { renderRoutes } from "../../testing/render-app";
-import { queuedCheck, ROUND_ID, roundDetail, routeDrains } from "../../testing/round-fixtures";
+import { errorResponse, renderRoutes } from "../../testing/render-app";
+import {
+  ACCOUNT_ID,
+  queuedCheck,
+  ROUND_ID,
+  roundDetail,
+  routeDrains,
+} from "../../testing/round-fixtures";
+import { startRoundItem } from "../../lib/field-queue/field-writes";
 import { serverCheck } from "../../lib/check-fixtures";
 
 const { showToast, captureHandledError } = vi.hoisted(() => ({
@@ -44,7 +52,7 @@ const [drain1, drain2] = routeDrains as [(typeof routeDrains)[0], (typeof routeD
 const drain5 = appMapDrainsFixture[4]!;
 const organizationId = appMapFixture.organizations[0]!.id;
 
-function answerRound(detail: RoundDetail | (() => unknown)) {
+function answerRound(detail: RoundDetail | Response | (() => unknown)) {
   return mockFetch({
     "/api/me": meFixture,
     "/api/me/running-round": { round: null },
@@ -180,4 +188,90 @@ test("a check that leaves the queue stays on the list until the round's new answ
   await act(async () => release());
   expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
   expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
+});
+
+test("a sent check stays on the list when the round's refetch fails, until an answer shows it", async () => {
+  const item = queuedCheck(drain1);
+  const body = item.request.body as { id: string; observedAt: string };
+  setFakeQueue({ items: [item] });
+  let answer: () => unknown = () => roundDetail();
+  answerRound(() => answer());
+  const { client } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  expect(await screen.findByText(/· 1 van 3$/)).toBeVisible();
+  const roundState = () => client.getQueryState(getRoundQueryKey({ path: { roundId: ROUND_ID } }));
+
+  // An answer the round query does not retry, so the refetch fails at once.
+  answer = () => errorResponse(403, "not_allowed");
+  act(() => setFakeQueue({ items: [] }));
+  await waitFor(() => expect(roundState()?.status).toBe("error"));
+  expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
+  expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
+
+  answer = () => ({
+    ...roundDetail(),
+    checks: [
+      serverCheck({
+        id: body.id,
+        drainId: drain1.id,
+        roundId: ROUND_ID,
+        observedAt: body.observedAt,
+        outcome: "empty",
+        animals: [],
+        mayChangeUntil: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      }),
+    ],
+  });
+  await act(() =>
+    client.refetchQueries({ queryKey: getRoundQueryKey({ path: { roundId: ROUND_ID } }) }),
+  );
+  await waitFor(() => expect(roundState()?.status).toBe("success"));
+  expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
+  expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
+});
+
+test("while the start waits in the queue it says Ronde wordt gestart… and asks until the round is there", async () => {
+  setFakeQueue({
+    items: [
+      startRoundItem(
+        ACCOUNT_ID,
+        {
+          id: ROUND_ID,
+          transectId: roundDetail().transect.id,
+          startedAt: new Date().toISOString(),
+        },
+        { roundId: ROUND_ID, transectName: "Rondje Noord" },
+      ),
+    ],
+  });
+  let known = false;
+  answerRound(() => (known ? roundDetail() : errorResponse(404, "not_found")));
+  renderRoutes(["/", `/round/${ROUND_ID}`]);
+  expect(await screen.findByText("Ronde wordt gestart…")).toBeVisible();
+
+  known = true;
+  expect(
+    await screen.findByRole("button", { name: "Stop ronde" }, { timeout: 3000 }),
+  ).toBeVisible();
+});
+
+test("a refused start leaves the round screen", async () => {
+  const start = startRoundItem(
+    ACCOUNT_ID,
+    { id: ROUND_ID, transectId: roundDetail().transect.id, startedAt: new Date().toISOString() },
+    { roundId: ROUND_ID, transectName: "Rondje Noord" },
+  );
+  setFakeQueue({
+    items: [{ ...start, state: "refused", refusal: { status: 403, code: "not_allowed" } }],
+  });
+  answerRound(errorResponse(404, "not_found"));
+  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(showToast).not.toHaveBeenCalled();
+});
+
+test("a round stopped elsewhere closes the screen with Je ronde is gestopt.", async () => {
+  answerRound(roundDetail({ endedAt: new Date().toISOString(), endedBy: "person" }));
+  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(showToast).toHaveBeenCalledWith("Je ronde is gestopt.");
 });

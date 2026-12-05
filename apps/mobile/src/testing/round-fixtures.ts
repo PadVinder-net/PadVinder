@@ -4,7 +4,11 @@ import type {
   RoundDetail,
   RoundDrain,
 } from "@padvinder/contracts";
+import { getRunningRoundQueryKey } from "@padvinder/api-client";
 import { appMapDrainsFixture, appMapFixture, meFixture } from "@padvinder/contracts/fixtures";
+import type { QueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import { createCheckItem } from "../lib/field-queue/field-writes";
 import type { FieldQueueItem } from "../lib/field-queue/queue-item";
 
@@ -80,5 +84,15 @@ export function queuedCheck(
     municipalId: drain.municipalId,
     roundId: body.roundId ?? undefined,
     outcome: body.outcome,
+  });
+}
+
+/** Waits until the running round's question has an answer newer than `after` and nothing is on
+ *  its way, so whatever that answer opens has opened. */
+export async function waitForRunningRoundAnswer(client: QueryClient, after = 0) {
+  await waitFor(() => {
+    const state = client.getQueryState(getRunningRoundQueryKey());
+    expect(state?.fetchStatus).toBe("idle");
+    expect(state?.dataUpdatedAt ?? 0).toBeGreaterThan(after);
   });
 }

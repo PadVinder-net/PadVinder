@@ -5,6 +5,7 @@ import type { FieldQueueItem } from "../lib/field-queue/queue-item";
 
 let items: FieldQueueItem[] = [];
 let online = true;
+let loaded = true;
 const listeners = new Set<() => void>();
 let snapshot: FieldQueueValue | null = null;
 
@@ -20,6 +21,7 @@ function value(): FieldQueueValue {
     waiting: items.filter((item) => item.state === "waiting"),
     refused: items.filter((item) => item.state === "refused"),
     online,
+    loaded,
     enqueue: fakeEnqueue,
     remove: fakeRemove,
   };
@@ -27,9 +29,14 @@ function value(): FieldQueueValue {
 }
 
 /** Changes what the fake queue holds, as the store's `onChange` would; screens render again. */
-export function setFakeQueue(next: { items?: FieldQueueItem[]; online?: boolean }) {
+export function setFakeQueue(next: {
+  items?: FieldQueueItem[];
+  online?: boolean;
+  loaded?: boolean;
+}) {
   items = next.items ?? items;
   online = next.online ?? online;
+  loaded = next.loaded ?? loaded;
   snapshot = null;
   for (const listener of listeners) listener();
 }
@@ -41,7 +48,7 @@ export function resetFakeQueue() {
   fakeEnqueue.mockImplementation(async (item: FieldQueueItem) => {
     setFakeQueue({ items: [...items, item] });
   });
-  setFakeQueue({ items: [], online: true });
+  setFakeQueue({ items: [], online: true, loaded: true });
 }
 
 function subscribe(listener: () => void) {
