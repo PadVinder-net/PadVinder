@@ -8,6 +8,7 @@ import type {
 } from "@padvinder/contracts";
 import { coordinatorMeFixture } from "@padvinder/contracts/fixtures";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { renderPortal } from "../testing/render-portal";
 
@@ -125,6 +126,17 @@ test("shows the name, the subtitle and the drains in walking order", async () =>
     expect.stringMatching(/^2\.VBS-001/),
     expect.stringMatching(/^3\.VBS-007/),
   ]);
+});
+
+test("the breadcrumb leads back to Trajecten, with the transect as the current page", async () => {
+  api(transectFixture());
+  const user = userEvent.setup();
+  const { router } = renderPortal("/transects/t1");
+  const breadcrumb = await screen.findByRole("navigation", { name: "Kruimelpad" });
+  expect(within(breadcrumb).getByText("Rondje Noord")).toHaveAttribute("aria-current", "page");
+  expect(within(breadcrumb).getAllByRole("link")).toHaveLength(1);
+  await user.click(within(breadcrumb).getByRole("link", { name: "Trajecten" }));
+  expect(router.state.location.pathname).toBe("/transects");
 });
 
 test("Wijzig is a link to the editor with mayEdit", async () => {

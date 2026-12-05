@@ -165,9 +165,10 @@ export { FilterBadges, type FilterBadgesProps } from "./components/drains/filter
 export { MapSplitLayout, type MapSplitLayoutProps } from "./components/drains/map-split-layout";
 export { DrainTable, type DrainTableProps } from "./components/drains/drain-table";
 export {
-  DrainChecksPanel,
-  type DrainChecksPanelProps,
-} from "./components/drains/drain-checks-panel";
+  DrainChecksTable,
+  type DrainChecksTableProps,
+} from "./components/drains/drain-checks-table";
+export { DrainDetails, type DrainDetailsProps } from "./components/drains/drain-details";
 export {
   DrainImportUploadForm,
   type DrainImportUploadFormProps,
@@ -189,6 +190,14 @@ export {
   streetText,
   transectsText,
 } from "./lib/drains";
+export {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "./components/ui/breadcrumb";
 export { Input } from "./components/ui/input";
 export { Label } from "./components/ui/label";
 export {

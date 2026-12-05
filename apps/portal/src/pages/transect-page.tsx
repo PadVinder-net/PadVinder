@@ -28,6 +28,7 @@ import {
 import { Link, useParams } from "react-router";
 import { LoadError } from "./load-error";
 import { NotFoundPage } from "./not-found-page";
+import { PageBreadcrumb } from "./page-breadcrumb";
 import {
   drainOrganizationsFor,
   useChosenOrganization,
@@ -186,6 +187,9 @@ function TransectView({ transect }: { transect: Transect }) {
 
   return (
     <main className="mx-auto max-w-7xl p-4">
+      <PageBreadcrumb
+        items={[{ label: "Trajecten", to: "/transects" }, { label: transect.name }]}
+      />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{transect.name}</h1>

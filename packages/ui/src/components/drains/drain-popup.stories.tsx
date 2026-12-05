@@ -37,6 +37,12 @@ export const OnTheMap: Story = {
       checkStatus: drainTableFixture[0]!.checkStatus,
     },
     now: checkFixtureNow,
+    // Putten passes React Router's Link; the story has no router.
+    link: (
+      <a href="#drain" className="font-medium underline">
+        Bekijk put
+      </a>
+    ),
     onClose: () => {},
   },
   render: (args) => (

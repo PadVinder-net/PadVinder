@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { confirmSession } from "./helpers/database.ts";
+import { drainPoints } from "./helpers/drains.ts";
+import { clickMapAt } from "./helpers/map.ts";
 import { newAddress, readMail } from "./helpers/mailpit.ts";
 import { createSession } from "./helpers/session.ts";
 import { createWorkingGroup, makeCoordinator } from "./helpers/working-groups.ts";
@@ -42,9 +44,19 @@ test("an admin imports drains through the four steps and finds them on the drain
 
   await page.getByRole("link", { name: "Bekijk de putten" }).click();
   await expect(page.getByText("5 putten")).toBeVisible();
-  await page.getByRole("row", { name: /E2E-1/ }).click();
-  await expect(page).toHaveURL(/\/drains\/[0-9a-f-]{36}\?organization=/);
-  await expect(page.locator(".maplibregl-popup")).toContainText("E2E-1");
+  // A drain clicked on the map is selected in ?drain= with its popup; Bekijk put opens its page.
+  const e2e1 = (await drainPoints(context, group.organizationId)).find(
+    (drain) => drain.municipalId === "E2E-1",
+  )!;
+  await clickMapAt(page, "Kaart van de putten", e2e1);
+  await expect(page).toHaveURL(new RegExp(`[?&]drain=${e2e1.id}`));
+  const popup = page.locator(".maplibregl-popup");
+  await expect(popup).toContainText("E2E-1");
+  await popup.getByRole("link", { name: "Bekijk put" }).click();
+  await expect(page).toHaveURL(new RegExp(`/drains/${e2e1.id}$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Put E2E-1" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("row", { name: /E2E-1/ })).toBeVisible();
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download putten" }).click();

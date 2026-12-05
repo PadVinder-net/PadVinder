@@ -8,6 +8,7 @@ import { AuditLogPage } from "./pages/audit-log-page";
 import { DeleteAccountPage } from "./pages/delete-account-page";
 import { DrainImportOverviewPage } from "./pages/drain-import-overview-page";
 import { DrainImportPage } from "./pages/drain-import-page";
+import { DrainPage } from "./pages/drain-page";
 import { DrainsPage } from "./pages/drains-page";
 import { HomePage } from "./pages/home-page";
 import { MembershipRequestsPage } from "./pages/membership-requests-page";
@@ -79,7 +80,7 @@ const pages: RouteObject[] = [
     path: "drains/:drainId",
     element: (
       <RequireManagesSomething>
-        <DrainsPage />
+        <DrainPage />
       </RequireManagesSomething>
     ),
   },

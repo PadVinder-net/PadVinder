@@ -220,3 +220,14 @@ Recorded while building. One line each: what, and why.
 - `DrainPopup` shows the address beside the number, then a grid (`<dl>`) of name and value: Type, Trajecten, Status, Laatste controle (the age only, `lastCheckAgeText`) and, when present, Laatste poging (`failedAttemptText`): the maintainer's review.
 - `StatusChip` takes the font size and line height of the text around it, with no size set where it is used: the maintainer's review.
 - `MapSplitLayout` gives the map a third of a wide screen; the transect editor keeps half through `mapShare="half"`, for drawing on the map: the maintainer's review.
+
+5 December 2026, after review by the maintainer (drain page):
+
+- `DrainChecksPanel` on Putten is replaced by the drain's own page, `/drains/{drainId}` (`drain-page.tsx`), with `DrainDetails` (the popup's grid, one copy for both) and `DrainChecksTable` (column `In ronde` added); Putten keeps the map selection in `?drain=` and a row opens the page: the maintainer's review.
+- `GET /api/drains/{drainId}/checks` pages by a cursor (pages of 50). The audit log's cursor format moved to `momentCursorSchema` (`packages/contracts/src/moment-cursor.ts`), which both lists use; `auditLogCursorSchema` stays as its name for the audit log and `splitAuditLogCursor` became `splitMomentCursor`, so there is one format.
+- `listDrainChecks` reads a page of IDs first (with the cursor's moment from `utcMicrosText`), then those checks through `selectDrainChecks`, so the check reader stays one function.
+- `DrainPopup` has no router: it takes the link as a `link` prop, and Putten passes React Router's `Link` "Bekijk put".
+- A `?drain=` that is gone or not visible is dropped from the address in place, without the earlier notice "Deze put bestaat niet.": the drain's page shows the not-found page for a link to it.
+- The breadcrumb's `aria-label` is `Kruimelpad` (shadcn's is the English "breadcrumb"); the portal wraps it in `PageBreadcrumb`.
+- On the drain page `Ver van een straat` shows the value `Ja`; the button for the next page is `Toon meer controles`, after Putten's `Toon meer putten`; a click on another drain on its map opens that drain's page, a click on a route opens the route.
+- `DrainPopup` ignores the `onClose` that react-map-gl fires when the popup unmounts: leaving Putten through `Bekijk put` otherwise "closed" the drain on the next page's address, adding a history entry, so the back button stayed on the drain's page. `useChosenOrganization` now leaves the organization alone while `?drain=` is set (it read the old `/drains/{drainId}` path parameter).

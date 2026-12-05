@@ -1,31 +1,15 @@
-import { apiErrorSchema, type DrainCheckListItem } from "@padvinder/contracts";
-import { useId } from "react";
+import type { DrainCheckListItem } from "@padvinder/contracts";
 import { checkPersonText, checkResultText } from "../../lib/drain-checks";
 import { formatDateTime } from "../../lib/format";
-import { apiErrorMessage } from "../../lib/messages";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
-export type DrainChecksPanelProps = {
-  municipalId: string;
-  /** This season's checks, newest first; undefined while they load. */
-  checks: DrainCheckListItem[] | undefined;
-  /** The failed load, if any; null otherwise. */
-  error: unknown;
-  onRetry(): void;
-  onClose(): void;
+export type DrainChecksTableProps = {
+  /** The season's checks loaded so far, newest first. */
+  checks: DrainCheckListItem[];
+  /** The season they belong to, for the text without checks. */
+  season: number;
 };
-
-/** A retry can only fix an error without an answer (network) or a server error. */
-function failure(error: unknown): { message: string; canRetry: boolean } {
-  const parsed = apiErrorSchema.safeParse(error);
-  if (!parsed.success) return { message: apiErrorMessage(null), canRetry: true };
-  return {
-    message: apiErrorMessage(parsed.data.code),
-    canRetry: parsed.data.statusCode >= 500,
-  };
-}
 
 type Animal = DrainCheckListItem["animals"][number];
 
@@ -44,7 +28,9 @@ function animalLines(animals: Animal[]): string[] {
   );
 }
 
-function ChecksTable({ checks }: { checks: DrainCheckListItem[] }) {
+/** A drain's checks of one season, on the drain's page. */
+export function DrainChecksTable({ checks, season }: DrainChecksTableProps) {
+  if (checks.length === 0) return <p className="text-lg">Geen controles in seizoen {season}.</p>;
   return (
     <Table>
       <TableHeader>
@@ -53,6 +39,7 @@ function ChecksTable({ checks }: { checks: DrainCheckListItem[] }) {
           <TableHead>Wie</TableHead>
           <TableHead>Uitkomst</TableHead>
           <TableHead>Dieren</TableHead>
+          <TableHead>In ronde</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -78,54 +65,10 @@ function ChecksTable({ checks }: { checks: DrainCheckListItem[] }) {
                 <p key={line}>{line}</p>
               ))}
             </TableCell>
+            <TableCell>{check.inRound ? "Ja" : ""}</TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
-  );
-}
-
-/** A drain's checks of this season, beside the drain table while the drain is selected. */
-export function DrainChecksPanel({
-  municipalId,
-  checks,
-  error,
-  onRetry,
-  onClose,
-}: DrainChecksPanelProps) {
-  const headingId = useId();
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="flex w-full flex-col gap-3 rounded-lg border p-4"
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 id={headingId} className="text-xl font-bold">
-            Controles dit seizoen
-          </h2>
-          <p className="text-muted-foreground">{municipalId}</p>
-        </div>
-        <Button size="lg" variant="outline" onClick={onClose}>
-          Sluit
-        </Button>
-      </div>
-      {checks === undefined && error ? (
-        <div className="flex flex-col items-start gap-4 text-lg">
-          <p role="alert">{failure(error).message}</p>
-          {failure(error).canRetry ? (
-            <Button size="lg" onClick={onRetry}>
-              Probeer opnieuw
-            </Button>
-          ) : null}
-        </div>
-      ) : checks === undefined ? (
-        <p className="text-lg">Controles laden…</p>
-      ) : checks.length === 0 ? (
-        <p className="text-lg">Nog geen controles dit seizoen.</p>
-      ) : (
-        <ChecksTable checks={checks} />
-      )}
-    </section>
   );
 }

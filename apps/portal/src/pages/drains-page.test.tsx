@@ -267,30 +267,51 @@ test("hovering a row accents the drain on the map, and hovering the drain accent
   expect(screen.getByRole("row", { name: /VBS-002/ })).toHaveAttribute("data-hovered", "true");
 });
 
-test("clicking a drain on the map opens /drains/{id} with the same search, and Back returns to the list", async () => {
+test("a click on a drain on the map selects it in ?drain= with its popup, keeping the search", async () => {
   fakeApi(coordinatorMeFixture);
   const user = userEvent.setup();
   const { router } = renderPortal("/drains?search=VBS");
   await user.click(await screen.findByRole("button", { name: "Put d2" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/drains/d2"));
+  await waitFor(() =>
+    expect(new URLSearchParams(router.state.location.search).get("drain")).toBe("d2"),
+  );
+  expect(router.state.location.pathname).toBe("/drains");
   expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
   expect(screen.getByTestId("map-view-stub")).toHaveAttribute("data-selected", "drain:d2");
+  expect(screen.getByRole("row", { name: /VBS-002/ })).toHaveAttribute("aria-selected", "true");
   const popup = await screen.findByTestId("drain-popup-stub");
   expect(popup).toHaveTextContent("VBS-002");
   await waitFor(() => expect(stubEaseTo).toHaveBeenCalledWith({ center: [5.17, 52.03], zoom: 17 }));
 
   await user.click(within(popup).getByRole("button", { name: "Sluit popup" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/drains"));
+  await waitFor(() =>
+    expect(new URLSearchParams(router.state.location.search).has("drain")).toBe(false),
+  );
   expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
   expect(screen.queryByTestId("drain-popup-stub")).not.toBeInTheDocument();
 });
 
-test("clicking a row opens the drain too", async () => {
+test("Bekijk put in the popup opens the drain's page", async () => {
   fakeApi(coordinatorMeFixture);
   const user = userEvent.setup();
-  const { router } = renderPortal("/drains");
+  const { router } = renderPortal(`/drains?drain=d1&search=VBS`);
+  const popup = await screen.findByTestId("drain-popup-stub");
+  await user.click(within(popup).getByRole("link", { name: "Bekijk put" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/drains/d1"));
+  expect(await screen.findByRole("heading", { name: "Put VBS-001" })).toBeInTheDocument();
+});
+
+test("a click on a row opens the drain's page, and Back returns to the list with its search", async () => {
+  fakeApi(coordinatorMeFixture);
+  const user = userEvent.setup();
+  const { router } = renderPortal("/drains?search=VBS");
   await user.click(await screen.findByRole("row", { name: /VBS-001/ }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/drains/d1"));
+  expect(router.state.location.search).toBe("");
+  expect(await screen.findByRole("heading", { name: "Put VBS-001" })).toBeInTheDocument();
+  await router.navigate(-1);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/drains"));
+  expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
 });
 
 test("search and filter go into the address and to the server", async () => {
@@ -354,7 +375,7 @@ test("searching while typing keeps the search box, the filters and the map mount
 
 test("a link to a drain of another organization switches to that organization", async () => {
   const urls = fakeApi(bothMe);
-  const { router } = renderPortal(`/drains/d3?organization=${voorbeeldstad}`);
+  const { router } = renderPortal(`/drains?drain=d3&organization=${voorbeeldstad}`);
   expect(await screen.findByRole("row", { name: /OVR-001/ })).toBeInTheDocument();
   await waitFor(() =>
     expect(new URLSearchParams(router.state.location.search).get("organization")).toBe(overstad),
@@ -369,7 +390,7 @@ test("a link to a drain of another organization switches to that organization", 
 
 test("a link to a drain without an organization opens the drain's organization", async () => {
   fakeApi(bothMe);
-  const { router } = renderPortal("/drains/d3");
+  const { router } = renderPortal("/drains?drain=d3");
   expect(await screen.findByRole("row", { name: /OVR-001/ })).toBeInTheDocument();
   await waitFor(() =>
     expect(new URLSearchParams(router.state.location.search).get("organization")).toBe(overstad),
@@ -380,7 +401,7 @@ test("choosing another organization goes to its list without the drain, search o
   fakeApi(bothMe);
   const user = userEvent.setup();
   const { router } = renderPortal(
-    `/drains/d3?organization=${overstad}&search=OVR&filter=farFromStreet`,
+    `/drains?drain=d3&organization=${overstad}&search=OVR&filter=farFromStreet`,
   );
   await user.click(await screen.findByRole("combobox", { name: "Organisatie" }));
   await user.click(await screen.findByRole("option", { name: "Paddentrek Voorbeeldstad" }));
@@ -389,19 +410,17 @@ test("choosing another organization goes to its list without the drain, search o
   expect(await screen.findByRole("row", { name: /VBS-001/ })).toBeInTheDocument();
 });
 
-test("a drain that does not exist says so, with a way back", async () => {
+test("a selected drain that does not exist selects nothing and leaves the address", async () => {
   fakeApi(coordinatorMeFixture);
-  const user = userEvent.setup();
-  const { router } = renderPortal(`/drains/missing?organization=${voorbeeldstad}&search=VBS`);
-  expect(await screen.findByText("Deze put bestaat niet.")).toBeInTheDocument();
+  const { router } = renderPortal(`/drains?drain=missing&organization=${voorbeeldstad}&search=VBS`);
+  await waitFor(() =>
+    expect(new URLSearchParams(router.state.location.search).has("drain")).toBe(false),
+  );
+  expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
   // The list and the map are still there.
   expect(await screen.findByRole("row", { name: /VBS-001/ })).toBeInTheDocument();
   expect(screen.getByTestId("map-view-stub")).not.toHaveAttribute("data-selected");
   expect(screen.queryByTestId("drain-popup-stub")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("link", { name: "Terug naar de putten" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/drains"));
-  expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
-  expect(screen.queryByText("Deze put bestaat niet.")).not.toBeInTheDocument();
 });
 
 test("Toon meer putten loads the next page", async () => {
@@ -517,26 +536,4 @@ test.each([
       ),
     ).toBe(true),
   );
-});
-
-test("a selected drain shows its checks beside the table, and Sluit closes it", async () => {
-  fakeApi(coordinatorMeFixture);
-  const user = userEvent.setup();
-  const { router } = renderPortal("/drains/d1?search=VBS");
-  const panel = await screen.findByRole("region", { name: "Controles dit seizoen" });
-  expect(within(panel).getByText("VBS-001")).toBeVisible();
-  expect(await within(panel).findByRole("row", { name: /Sanne de Vries.*Leeg/ })).toBeVisible();
-
-  await user.click(within(panel).getByRole("button", { name: "Sluit" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/drains"));
-  expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
-  expect(screen.queryByRole("region", { name: "Controles dit seizoen" })).not.toBeInTheDocument();
-  expect(screen.queryByTestId("drain-popup-stub")).not.toBeInTheDocument();
-});
-
-test("a drain without checks this season says so", async () => {
-  fakeApi(coordinatorMeFixture);
-  renderPortal("/drains/d2");
-  const panel = await screen.findByRole("region", { name: "Controles dit seizoen" });
-  expect(await within(panel).findByText("Nog geen controles dit seizoen.")).toBeVisible();
 });

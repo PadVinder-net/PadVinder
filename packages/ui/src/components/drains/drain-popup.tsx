@@ -1,10 +1,9 @@
 import type { DrainCheckStatus } from "@padvinder/contracts";
-import type { ReactNode } from "react";
 import { Popup } from "react-map-gl/maplibre";
-import { failedAttemptText, lastCheckAgeText } from "../../lib/drain-checks";
-import { streetText, transectsText } from "../../lib/drains";
-import { StatusChip } from "../drain-check/status-chip";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { streetText } from "../../lib/drains";
 import type { MapPosition } from "../map/map-types";
+import { DrainDetails } from "./drain-details";
 
 export type DrainPopupProps = {
   drain: {
@@ -18,12 +17,23 @@ export type DrainPopupProps = {
   };
   /** The moment the age is counted from; a story fixes it. */
   now?: Date;
+  /** Under the details: the portal's link `Bekijk put` to the drain's page (packages/ui has no router). */
+  link?: ReactNode;
   onClose(): void;
 };
 
 /** A popup over the map at the drain. Only for a `MapView` child, so only in the map entry. */
-export function DrainPopup({ drain, now = new Date(), onClose }: DrainPopupProps) {
-  const failedAttempt = failedAttemptText(drain.checkStatus, now);
+export function DrainPopup({ drain, now = new Date(), link, onClose }: DrainPopupProps) {
+  // react-map-gl removes the popup in its own cleanup, which fires `onClose` too. A page leaving
+  // through the link must not then "close" the drain on the next page's address. A layout cleanup
+  // here runs before that passive cleanup of the child.
+  const unmounted = useRef(false);
+  useLayoutEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
   return (
     <Popup
       longitude={drain.position.longitude}
@@ -38,7 +48,9 @@ export function DrainPopup({ drain, now = new Date(), onClose }: DrainPopupProps
       closeOnClick={false}
       // MapLibre focuses the close button when a popup opens, which draws a focus ring on it.
       focusAfterOpen={false}
-      onClose={onClose}
+      onClose={() => {
+        if (!unmounted.current) onClose();
+      }}
     >
       <div className="text-sm text-foreground">
         {/* Clear of the close button in the top right corner. */}
@@ -46,27 +58,9 @@ export function DrainPopup({ drain, now = new Date(), onClose }: DrainPopupProps
           <span className="font-bold">{drain.municipalId}</span>
           <span>{streetText(drain.street, drain.houseNumber)}</span>
         </p>
-        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
-          {drain.type !== null && <Detail name="Type">{drain.type}</Detail>}
-          <Detail name="Trajecten">{transectsText(drain.transectNames)}</Detail>
-          <Detail name="Status">
-            <StatusChip status={drain.checkStatus.status} />
-          </Detail>
-          <Detail name="Laatste controle">
-            {lastCheckAgeText(drain.checkStatus.lastCheckedAt, now)}
-          </Detail>
-          {failedAttempt !== null && <Detail name="Laatste poging">{failedAttempt}</Detail>}
-        </dl>
+        <DrainDetails drain={drain} now={now} className="mt-2" />
+        {link !== undefined && <div className="mt-2">{link}</div>}
       </div>
     </Popup>
-  );
-}
-
-function Detail({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{name}</dt>
-      <dd>{children}</dd>
-    </>
   );
 }

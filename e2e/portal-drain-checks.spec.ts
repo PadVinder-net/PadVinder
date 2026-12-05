@@ -25,7 +25,7 @@ async function postAsApp(context: BrowserContext, path: string, data: object): P
   }
 }
 
-test("an admin sees a volunteer's check on Putten, in the filter and in the drain's checks", async ({
+test("an admin sees a volunteer's check on Putten, in the filter and on the drain's page", async ({
   page,
   context,
   browser,
@@ -90,9 +90,17 @@ test("an admin sees a volunteer's check on Putten, in the filter and in the drai
 
   await page.getByRole("radio", { name: "Alles" }).click();
   await page.getByRole("row", { name: /E2E-1/ }).click();
-  const checks = page.getByRole("region", { name: "Controles dit seizoen" });
-  await expect(checks).toContainText("E2E-1");
+  await expect(page).toHaveURL(new RegExp(`/drains/${byNumber("E2E-1").id}$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Put E2E-1" })).toBeVisible();
+  const checks = page.getByRole("region", { name: "Controles" });
   await expect(
     checks.getByRole("row", { name: new RegExp(`${volunteerName}.*Leeg`) }),
   ).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Kruimelpad" })
+    .getByRole("link", { name: "Putten" })
+    .click();
+  await expect(page).toHaveURL(/\/drains(\?|$)/);
+  await expect(page.getByRole("heading", { level: 1, name: "Putten" })).toBeVisible();
 });

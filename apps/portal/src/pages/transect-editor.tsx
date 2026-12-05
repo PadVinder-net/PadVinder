@@ -43,6 +43,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useBlocker, useNavigate } from "react-router";
 import { LoadError } from "./load-error";
+import { PageBreadcrumb } from "./page-breadcrumb";
 import {
   transectGroupChoices,
   useTransectDraft,
@@ -322,6 +323,17 @@ function EditorBody({
 
   return (
     <main className="mx-auto max-w-7xl p-4">
+      <PageBreadcrumb
+        items={
+          transect
+            ? [
+                { label: "Trajecten", to: "/transects" },
+                { label: transect.name, to: `/transects/${transect.id}` },
+                { label: "Wijzig" },
+              ]
+            : [{ label: "Trajecten", to: "/transects" }, { label: "Nieuw traject" }]
+        }
+      />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{transect ? transect.name : "Nieuw traject"}</h1>
