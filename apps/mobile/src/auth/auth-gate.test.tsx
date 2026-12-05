@@ -170,6 +170,31 @@ test("after a failure on the network, the gate tries again when the connection i
   expect(await screen.findByText("de app")).toBeVisible();
 });
 
+const offlineText =
+  "Je bent offline. Wat je hebt bewaard, blijft op je telefoon. PadVinder gaat verder als je weer verbinding hebt.";
+
+test("a start without a connection says the phone keeps what was saved", async () => {
+  mockFetch({
+    "/api/me": () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  renderGate();
+  expect(await screen.findByText(offlineText)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Probeer opnieuw" })).toBeVisible();
+});
+
+test("a start while the browser says offline says so, also when the answer is an error", async () => {
+  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    mockFetch({ "/api/me": new Response("boom", { status: 500 }) });
+    renderGate();
+    expect(await screen.findByText(offlineText)).toBeVisible();
+  } finally {
+    onLine.mockRestore();
+  }
+});
+
 test("after a failure on the network, the gate tries again when the app comes to the front", async () => {
   let reachable = false;
   mockFetch({

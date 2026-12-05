@@ -15,6 +15,13 @@ import { ApplicantShell } from "./applicant-shell";
 import { FieldQueueProvider } from "../lib/field-queue/field-queue-provider";
 import { SafetyGateProvider } from "../safety/safety-gate";
 import { mailAppUrl, openMailApp } from "../hooks/open-mail-app";
+import { useConnection } from "../hooks/use-connection";
+
+/**
+ * The retry screen without a connection. It cannot know of a round yet: that needs `me` first.
+ */
+export const OFFLINE_COLD_START_TEXT =
+  "Je bent offline. Wat je hebt bewaard, blijft op je telefoon. PadVinder gaat verder als je weer verbinding hebt.";
 
 /** Keeps `me` and the requests current for as long as someone is logged in. */
 function AccessLiveUpdates() {
@@ -59,6 +66,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // when the app comes to the front; the browser's `online` must make it ask too, so a running
   // round reopens once the connection is back (design, "The round").
   const failed = gate.state === "failed";
+  const { online } = useConnection();
+  // `fetch` rejects with a TypeError when the request did not reach the server.
+  const offline = !online || me.error instanceof TypeError;
   const { refetch } = me;
   useEffect(() => {
     if (!failed) return;
@@ -79,6 +89,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <AuthGateView
         state={gate.state}
         onRetry={gate.retry}
+        failedText={offline ? OFFLINE_COLD_START_TEXT : undefined}
         login={{
           requestLoginCode,
           logInWithCode,
