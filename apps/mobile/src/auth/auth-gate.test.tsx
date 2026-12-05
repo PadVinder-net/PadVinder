@@ -13,7 +13,7 @@ import {
 } from "@padvinder/api-client";
 import { createTestQueryClient, FakeEventSource, mockFetch } from "@padvinder/api-client/testing";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { AuthGate } from "./auth-gate";
@@ -152,6 +152,39 @@ test("a server error shows the retry message, not the login screen", async () =>
   ).toBeVisible();
   expect(screen.getByRole("button", { name: "Probeer opnieuw" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Log in bij PadVinder" })).toBeNull();
+});
+
+test("after a failure on the network, the gate tries again when the connection is back", async () => {
+  let reachable = false;
+  mockFetch({
+    "/api/me": () => {
+      if (!reachable) throw new TypeError("Failed to fetch");
+      return meFixture;
+    },
+  });
+  renderGate();
+  expect(await screen.findByRole("button", { name: "Probeer opnieuw" })).toBeVisible();
+
+  reachable = true;
+  act(() => window.dispatchEvent(new Event("online")));
+  expect(await screen.findByText("de app")).toBeVisible();
+});
+
+test("after a failure on the network, the gate tries again when the app comes to the front", async () => {
+  let reachable = false;
+  mockFetch({
+    "/api/me": () => {
+      if (!reachable) throw new TypeError("Failed to fetch");
+      return meFixture;
+    },
+  });
+  renderGate();
+  expect(await screen.findByRole("button", { name: "Probeer opnieuw" })).toBeVisible();
+
+  reachable = true;
+  // As in a browser, the event bubbles to the window, where TanStack Query listens for it.
+  act(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  expect(await screen.findByText("de app")).toBeVisible();
 });
 
 function Probe() {

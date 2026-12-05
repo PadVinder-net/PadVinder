@@ -1,4 +1,4 @@
-import { apiErrorCode, usePassSafetyTest } from "@padvinder/api-client";
+import { usePassSafetyTest } from "@padvinder/api-client";
 import { SAFETY_TEST } from "@padvinder/contracts";
 import {
   connectionMessage,
@@ -8,21 +8,13 @@ import {
 } from "@padvinder/ui";
 import { useEffect, useRef, useState } from "react";
 import { useConnection } from "../hooks/use-connection";
+import { isNetworkFailure } from "../lib/network-failure";
 import { newId } from "../lib/new-id";
 
 const offlineMessage = "Je bent offline. Probeer het opnieuw als je weer verbinding hebt.";
 
 type Step = "explanation" | number | "declaration";
 
-/** No answer from the server at all: fetch rejected, the request timed out, or the browser is offline. */
-function isNetworkFailure(failure: unknown): boolean {
-  if (apiErrorCode(failure) !== null) return false;
-  return (
-    failure instanceof TypeError ||
-    (failure instanceof DOMException && failure.name === "TimeoutError") ||
-    !navigator.onLine
-  );
-}
 type Answer = { questionId: string; answerId: string };
 
 /**

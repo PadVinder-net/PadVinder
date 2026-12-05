@@ -55,6 +55,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (loggedOut) forgetRememberedViews();
   }, [loggedOut]);
+  // A cold start without a connection ends on the retry screen. The query asks again by itself
+  // when the app comes to the front; the browser's `online` must make it ask too, so a running
+  // round reopens once the connection is back (design, "The round").
+  const failed = gate.state === "failed";
+  const { refetch } = me;
+  useEffect(() => {
+    if (!failed) return;
+    const onOnline = () => void refetch();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [failed, refetch]);
   // Sentry's user: the account's ID while logged in, none after logging out.
   useBrowserMonitoringUser(me.data === undefined ? undefined : (me.data?.user.id ?? null));
   return (

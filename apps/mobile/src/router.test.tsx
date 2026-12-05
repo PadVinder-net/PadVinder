@@ -21,10 +21,14 @@ vi.mock("./hooks/use-service-worker", () => ({
 }));
 
 function renderAt(path: string) {
+  // The tabs ask for a running round, to open it again.
+  mockFetch({ "/api/me/running-round": { round: null } });
   render(
-    <RouterProvider
-      router={createMemoryRouter(routes, { basename: appBasename, initialEntries: [path] })}
-    />,
+    <QueryClientProvider client={createTestQueryClient()}>
+      <RouterProvider
+        router={createMemoryRouter(routes, { basename: appBasename, initialEntries: [path] })}
+      />
+    </QueryClientProvider>,
   );
 }
 

@@ -64,6 +64,30 @@ export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
             { path: "checks/:checkId/edit", element: <CheckScreen /> },
           ],
         },
+        // Full screen over everything, the tabs included: the round, its summary and its checks.
+        // Lazy, so MapLibre loads only when a round opens.
+        {
+          path: "round/:roundId",
+          hydrateFallbackElement: <MapSpinner />,
+          lazy: () =>
+            import("./screens/round/round-layout").then((m) => ({ Component: m.RoundLayout })),
+          children: [
+            {
+              index: true,
+              lazy: () =>
+                import("./screens/round/round-screen").then((m) => ({ Component: m.RoundScreen })),
+            },
+            {
+              path: "summary",
+              lazy: () =>
+                import("./screens/round/round-summary-screen").then((m) => ({
+                  Component: m.RoundSummaryScreen,
+                })),
+            },
+            { path: "check/:drainId", element: <CheckScreen /> },
+            { path: "checks/:checkId/edit", element: <CheckScreen /> },
+          ],
+        },
       ],
     },
   ];

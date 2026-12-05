@@ -19,7 +19,7 @@ const key = (target: MapTarget | null | undefined) =>
 
 /**
  * The app's stand-in for `MapView` in jsdom, where MapLibre cannot render: one button per drain
- * (`Put {id}`) and transect (`Traject {id}`) calling `onSelect`, `Lege kaart` calling
+ * (`Put {id}`, with `data-next` for the next drain) and transect (`Traject {id}`) calling `onSelect`, `Lege kaart` calling
  * `onBackgroundClick`, `selected`, `location`, `view` and `bottomInset` as data attributes, and
  * the `controls` as they are. The ref's `easeTo`, `on` and `off` are spies; `getZoom` is 16.
  */
@@ -48,11 +48,12 @@ export function MapViewStub({
       }) as unknown as MapRef,
     [],
   );
-  const button = (kind: MapTarget["kind"], id: string, label: string) => (
+  const button = (kind: MapTarget["kind"], id: string, label: string, next?: boolean) => (
     <button
       key={`${kind}:${id}`}
       type="button"
       aria-label={label}
+      data-next={next ? "true" : undefined}
       onClick={() => onSelect?.({ kind, id })}
     />
   );
@@ -66,7 +67,7 @@ export function MapViewStub({
       data-view={JSON.stringify(view)}
       data-bottom-inset={bottomInset}
     >
-      {drains.map((drain) => button("drain", drain.id, `Put ${drain.id}`))}
+      {drains.map((drain) => button("drain", drain.id, `Put ${drain.id}`, drain.next))}
       {transects.map((transect) => button("transect", transect.id, `Traject ${transect.id}`))}
       <button type="button" onClick={() => onBackgroundClick?.()}>
         Lege kaart
