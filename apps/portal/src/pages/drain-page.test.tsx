@@ -148,7 +148,7 @@ test("the page shows the breadcrumb, the number with the address, the details an
   const breadcrumb = screen.getByRole("navigation", { name: "Kruimelpad" });
   expect(within(breadcrumb).getByRole("link", { name: "Putten" })).toHaveAttribute(
     "href",
-    "/drains",
+    `/drains?organization=${organizationId}`,
   );
   expect(within(breadcrumb).getByText("VBS-011")).toHaveAttribute("aria-current", "page");
 
@@ -234,6 +234,26 @@ test("a drain that does not exist is the not-found page", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "Deze pagina bestaat niet" }),
   ).toBeVisible();
+});
+
+test("the breadcrumb's Putten leads to the list of the drain's own organization, not the first one", async () => {
+  const second = "0192f3c0-0000-7000-8000-0000000000b2";
+  mockFetch({
+    "/api/me": coordinatorMeFixture,
+    "/api/drains/d1": { ...drain, organizationId: second },
+    [`/api/organizations/${second}/drains/map`]: { drains: [] },
+    [`/api/organizations/${second}/transects/map`]: { transects: [] },
+  });
+  answerRequests(
+    (url) => url.pathname === "/api/drains/d1/checks",
+    () => Response.json({ season: 2029, checks: [], nextCursor: null }),
+  );
+  renderPortal("/drains/d1");
+  const breadcrumb = await screen.findByRole("navigation", { name: "Kruimelpad" });
+  expect(within(breadcrumb).getByRole("link", { name: "Putten" })).toHaveAttribute(
+    "href",
+    `/drains?organization=${second}`,
+  );
 });
 
 test("the breadcrumb's Putten opens the list without any filters", async () => {

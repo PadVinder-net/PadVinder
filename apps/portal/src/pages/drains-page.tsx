@@ -212,12 +212,16 @@ function Drains({
 
   const [hovered, setHovered] = useState<MapTarget | null>(null);
   const setSelected = (id: string | null) =>
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      if (id === null) next.delete("drain");
-      else next.set("drain", id);
-      return next;
-    });
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (id === null) next.delete("drain");
+        else next.set("drain", id);
+        return next;
+      },
+      // Closing the popup replaces the entry, so back does not reopen it.
+      { replace: id === null },
+    );
   const openDrain = (id: string) => void navigate(`/drains/${id}`);
 
   const {

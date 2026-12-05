@@ -289,6 +289,8 @@ test("a click on a drain on the map selects it in ?drain= with its popup, keepin
   );
   expect(new URLSearchParams(router.state.location.search).get("search")).toBe("VBS");
   expect(screen.queryByTestId("drain-popup-stub")).not.toBeInTheDocument();
+  // Closing replaced the entry: back leaves the list instead of reopening the popup.
+  expect(router.state.historyAction).toBe("REPLACE");
 });
 
 test("Bekijk put in the popup opens the drain's page", async () => {

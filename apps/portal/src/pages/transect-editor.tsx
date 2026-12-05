@@ -320,6 +320,7 @@ function EditorBody({
   const groupName = groups.find((group) => group.id === draft.workingGroupId)?.name ?? "";
   const activeId = useId();
   const drainCount = draft.lists.onTransect.length;
+  const listPath = `/transects?organization=${organizationId}`;
 
   return (
     <main className="mx-auto max-w-7xl p-4">
@@ -327,11 +328,11 @@ function EditorBody({
         items={
           transect
             ? [
-                { label: "Trajecten", to: "/transects" },
+                { label: "Trajecten", to: listPath },
                 { label: transect.name, to: `/transects/${transect.id}` },
                 { label: "Wijzig" },
               ]
-            : [{ label: "Trajecten", to: "/transects" }, { label: "Nieuw traject" }]
+            : [{ label: "Trajecten", to: listPath }, { label: "Nieuw traject" }]
         }
       />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">

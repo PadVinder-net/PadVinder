@@ -80,7 +80,12 @@ function DrainView({ drain }: { drain: Drain }) {
 
   return (
     <main className="mx-auto max-w-7xl p-4">
-      <PageBreadcrumb items={[{ label: "Putten", to: "/drains" }, { label: drain.municipalId }]} />
+      <PageBreadcrumb
+        items={[
+          { label: "Putten", to: `/drains?organization=${drain.organizationId}` },
+          { label: drain.municipalId },
+        ]}
+      />
       <div className="mb-6 flex flex-wrap items-baseline gap-x-4">
         <h1 className="text-2xl font-bold">Put {drain.municipalId}</h1>
         <p className="text-lg">{streetText(drain.street, drain.houseNumber)}</p>

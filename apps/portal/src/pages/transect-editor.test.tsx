@@ -109,7 +109,7 @@ test("a new transect: the title, the checked and disabled Puttenroute, the switc
   const breadcrumb = screen.getByRole("navigation", { name: "Kruimelpad" });
   expect(within(breadcrumb).getByRole("link", { name: "Trajecten" })).toHaveAttribute(
     "href",
-    "/transects",
+    `/transects?organization=${organizationId}`,
   );
   expect(within(breadcrumb).getByText("Nieuw traject")).toHaveAttribute("aria-current", "page");
   const kind = screen.getByRole("checkbox", { name: "Puttenroute" });
@@ -187,7 +187,7 @@ test("editing sends updatedAt and leaves out an unchanged route", async () => {
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([
-    ["Trajecten", "/transects"],
+    ["Trajecten", `/transects?organization=${saved.organizationId}`],
     ["Rondje Noord", `/transects/${saved.id}`],
   ]);
   expect(within(breadcrumb).getByText("Wijzig")).toHaveAttribute("aria-current", "page");

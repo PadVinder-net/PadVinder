@@ -188,7 +188,10 @@ function TransectView({ transect }: { transect: Transect }) {
   return (
     <main className="mx-auto max-w-7xl p-4">
       <PageBreadcrumb
-        items={[{ label: "Trajecten", to: "/transects" }, { label: transect.name }]}
+        items={[
+          { label: "Trajecten", to: `/transects?organization=${transect.organizationId}` },
+          { label: transect.name },
+        ]}
       />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>

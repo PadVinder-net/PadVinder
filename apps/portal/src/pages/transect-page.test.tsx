@@ -137,6 +137,23 @@ test("the breadcrumb leads back to Trajecten, with the transect as the current p
   expect(within(breadcrumb).getAllByRole("link")).toHaveLength(1);
   await user.click(within(breadcrumb).getByRole("link", { name: "Trajecten" }));
   expect(router.state.location.pathname).toBe("/transects");
+  expect(router.state.location.search).toBe(`?organization=${organizationId}`);
+});
+
+test("the breadcrumb's Trajecten leads to the list of the transect's own organization", async () => {
+  const second = "0192f3c0-0000-7000-8000-0000000000b2";
+  mockFetch({
+    "/api/me": coordinatorMeFixture,
+    "/api/transects/t1": transectFixture({ organizationId: second }),
+    [`/api/organizations/${second}/transects/map`]: { transects: [] },
+    [`/api/organizations/${second}/drains/map`]: { drains: [] },
+  });
+  renderPortal("/transects/t1");
+  const breadcrumb = await screen.findByRole("navigation", { name: "Kruimelpad" });
+  expect(within(breadcrumb).getByRole("link", { name: "Trajecten" })).toHaveAttribute(
+    "href",
+    `/transects?organization=${second}`,
+  );
 });
 
 test("Wijzig is a link to the editor with mayEdit", async () => {
