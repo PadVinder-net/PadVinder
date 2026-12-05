@@ -11,6 +11,7 @@ test("a drain sheet shows the number, street, type and its routes; only shown ro
   render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainOnTwoRoutes!}
       onOpenTransect={open}
       onClose={() => {}}
@@ -29,6 +30,7 @@ test("a drain without street or type leaves both lines out", () => {
   render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainWithoutAnything!}
       onOpenTransect={() => {}}
       onClose={() => {}}
@@ -44,6 +46,7 @@ test("the organization line shows only when given", () => {
   const { rerender } = render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainOnTwoRoutes!}
       onOpenTransect={() => {}}
       onClose={() => {}}
@@ -53,6 +56,7 @@ test("the organization line shows only when given", () => {
   rerender(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainOnTwoRoutes!}
       organizationName="Paddentrek Voorbeeldstad"
       onOpenTransect={() => {}}
@@ -67,6 +71,7 @@ test("the close button is labelled Sluit", async () => {
   render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainOnTwoRoutes!}
       onOpenTransect={() => {}}
       onClose={close}
@@ -106,6 +111,7 @@ test("the sheet shows the chip, the last check and Controleer", async () => {
       }}
       now={now}
       onCheck={check}
+      onEditCheck={() => {}}
       onOpenTransect={() => {}}
       onClose={() => {}}
     />,
@@ -120,6 +126,7 @@ test("a drain never checked says so", () => {
   render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainOnTwoRoutes!}
       now={now}
       onOpenTransect={() => {}}
@@ -169,6 +176,7 @@ test("the failed attempt shows only when newer than the last check", () => {
   const { rerender } = render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={{
         ...drainOnTwoRoutes!,
         checkStatus: { ...base, lastCheckedAt: "2027-03-01T19:00:00+01:00", lastAttempt: attempt },
@@ -182,6 +190,7 @@ test("the failed attempt shows only when newer than the last check", () => {
   rerender(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={{
         ...drainOnTwoRoutes!,
         checkStatus: { ...base, lastCheckedAt: "2027-03-12T19:30:00+01:00", lastAttempt: attempt },
@@ -198,6 +207,7 @@ test("without onOpenTransect the routes are plain text, and the sheet can sit at
   render(
     <DrainSheet
       onCheck={() => {}}
+      onEditCheck={() => {}}
       drain={drainOnTwoRoutes!}
       onClose={() => {}}
       placement="bottom"

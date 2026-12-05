@@ -11,6 +11,7 @@ const meta = {
       { kind: "other", otherName: "muis", label: "muis" },
       { kind: "other", otherName: "egel", label: "egel" },
     ],
+    speciesNames: ["gewone pad", "bruine kikker"],
     onPick: () => {},
     onClose: () => {},
   },

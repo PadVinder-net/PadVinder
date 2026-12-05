@@ -10,7 +10,14 @@ const entries: OtherAnimalEntry[] = [
 ];
 
 function open(onPick = vi.fn()) {
-  render(<OtherAnimalSheet entries={entries} onPick={onPick} onClose={vi.fn()} />);
+  render(
+    <OtherAnimalSheet
+      entries={entries}
+      speciesNames={["gewone pad", "bruine kikker"]}
+      onPick={onPick}
+      onClose={vi.fn()}
+    />,
+  );
   return onPick;
 }
 
@@ -49,6 +56,12 @@ test("no offer when the text matches an entry after normalizing", async () => {
   await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), " MUIS ");
   expect(screen.queryByText(/toevoegen als ander dier/)).toBeNull();
   expect(screen.getByRole("button", { name: "Voeg muis toe" })).toBeVisible();
+});
+
+test("no offer for the name of an official species, after normalizing", async () => {
+  open();
+  await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), " Gewone  PAD ");
+  expect(screen.queryByText(/toevoegen als ander dier/)).toBeNull();
 });
 
 test("no offer when the schema refuses the name", async () => {

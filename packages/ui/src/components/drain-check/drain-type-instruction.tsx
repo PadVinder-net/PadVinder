@@ -2,6 +2,7 @@ import { Button } from "../ui/button";
 
 export type DrainTypeInstructionProps = {
   type: string;
+  /** `video` is the video's URL. */
   instruction: { steps: string[]; video?: string };
   onSkip(): void;
   onNext(): void;

@@ -41,6 +41,7 @@ import {
   toContent,
   unknownTile,
 } from "./check-draft";
+import { drainTypeVideoUrl } from "./drain-type-video";
 import { nextStepState, stepDepthOf, useLeave, useSaveCheck } from "./use-save-check";
 import { Spinner } from "../../components/spinner";
 
@@ -86,8 +87,8 @@ export function CheckScreen() {
   let check: KnownCheck | null = null;
   if (checkId !== undefined) {
     check =
-      knownChecks(serverCheck.data ? [serverCheck.data] : [], items, now).find(
       known ??
+      knownChecks(serverCheck.data ? [serverCheck.data] : [], items, now).find(
         (candidate) => candidate.id === checkId,
       ) ??
       null;
@@ -158,7 +159,11 @@ function CheckFlow({
   const edit = check !== null;
   const busy = saver.pending !== null;
 
-  const instruction = drain.type ? DRAIN_TYPE_INSTRUCTIONS[drain.type] : undefined;
+  const content = drain.type ? DRAIN_TYPE_INSTRUCTIONS[drain.type] : undefined;
+  const instruction =
+    content?.video === undefined
+      ? content
+      : { ...content, video: drainTypeVideoUrl(content.video) };
   const instructionDue =
     !edit &&
     context.roundId !== null &&
@@ -306,6 +311,7 @@ function CheckFlow({
       {otherOpen ? (
         <OtherAnimalSheet
           entries={otherEntries}
+          speciesNames={species.filter((one) => one.active).map((one) => one.dutchName)}
           onClose={() => setOtherOpen(false)}
           onPick={(entry) => {
             dispatch({

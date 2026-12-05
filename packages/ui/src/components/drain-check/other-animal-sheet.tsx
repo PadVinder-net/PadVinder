@@ -11,6 +11,8 @@ export type OtherAnimalEntry = {
 export type OtherAnimalSheetProps = {
   /** Most used first; `Onbekend` is shown first whatever its place here. */
   entries: OtherAnimalEntry[];
+  /** The Dutch names of the active official species, which are never offered as an other animal. */
+  speciesNames: string[];
   onPick(entry: OtherAnimalEntry): void;
   onClose(): void;
 };
@@ -18,7 +20,12 @@ export type OtherAnimalSheetProps = {
 const rowClass =
   "flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 py-2 text-left text-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 
-export function OtherAnimalSheet({ entries, onPick, onClose }: OtherAnimalSheetProps) {
+export function OtherAnimalSheet({
+  entries,
+  speciesNames,
+  onPick,
+  onClose,
+}: OtherAnimalSheetProps) {
   const [text, setText] = useState("");
   const typed = normalizeOtherAnimalName(text);
   const ordered = [
@@ -29,7 +36,9 @@ export function OtherAnimalSheet({ entries, onPick, onClose }: OtherAnimalSheetP
     (entry) => entry.kind === "unknown" || normalizeOtherAnimalName(entry.label).includes(typed),
   );
   const parsed = otherAnimalNameSchema.safeParse(text);
-  const known = ordered.some((entry) => normalizeOtherAnimalName(entry.label) === typed);
+  const known = [...ordered.map((entry) => entry.label), ...speciesNames].some(
+    (name) => normalizeOtherAnimalName(name) === typed,
+  );
   const offer = typed !== "" && !known && parsed.success ? parsed.data : null;
 
   return (

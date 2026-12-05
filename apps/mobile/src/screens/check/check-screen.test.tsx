@@ -303,6 +303,15 @@ test("an other animal added from the sheet becomes a tile with the general pictu
   expect(screen.getByRole("button", { name: "Voeg muis toe" })).toBeInTheDocument();
 });
 
+test("the sheet does not offer an official species as an other animal", async () => {
+  const u = user();
+  open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  await u.click(screen.getByRole("button", { name: "Ander dier…" }));
+  await u.type(await screen.findByLabelText("Zoek een dier"), activeSpecies[0]!.dutchName);
+  expect(screen.queryByText(/toevoegen als ander dier/)).toBeNull();
+});
+
 test("a failed enqueue keeps the screen and says so", async () => {
   enqueue.mockRejectedValue(new Error("IndexedDB"));
   const { router } = open(`/check/${drain1.id}`);

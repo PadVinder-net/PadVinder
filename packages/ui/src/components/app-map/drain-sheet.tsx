@@ -16,7 +16,7 @@ export type DrainSheetProps = {
   /** The person's own checks of this drain, as the screens know them. */
   ownChecks?: KnownCheck[];
   onCheck(): void;
-  onEditCheck?(checkId: string): void;
+  onEditCheck(checkId: string): void;
   /** Without it the drain's routes are plain text, as on the round screen. */
   onOpenTransect?(id: string): void;
   onClose(): void;
@@ -94,7 +94,7 @@ export function DrainSheet({
               {`Jouw controle van ${formatTime(check.observedAt)}`}
               <EditCheckButton
                 municipalId={drain.municipalId}
-                onClick={() => onEditCheck?.(check.id)}
+                onClick={() => onEditCheck(check.id)}
               />
             </p>
           ))}

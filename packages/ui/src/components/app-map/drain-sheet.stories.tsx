@@ -11,6 +11,7 @@ const meta = {
     now: roundNow,
     onOpenTransect: () => {},
     onCheck: () => {},
+    onEditCheck: () => {},
     onClose: () => {},
   },
   parameters: { layout: "fullscreen" },
@@ -44,7 +45,6 @@ export const CheckedWithOwnCheck: Story = {
       failedThreeTimes: false,
     }),
     ownChecks: [{ ...appMapOwnCheck, pending: false }],
-    onEditCheck: () => {},
   },
 };
 export const FailedAttemptAfterCheck: Story = {
