@@ -1,4 +1,5 @@
 import type { AppMapDrain, RoundDrain } from "@padvinder/contracts";
+import type { KnownCheck } from "@padvinder/ui";
 import { useOutletContext } from "react-router";
 import type { DevicePosition, PositionState } from "../../hooks/use-position";
 
@@ -14,6 +15,11 @@ export type CheckContext = {
     waitForFix(ms: number): Promise<DevicePosition | null>;
   };
   drain(id: string): RoundDrain | AppMapDrain | null;
+  /**
+   * The person's check as the layout knows it, with the queue applied, so a change opens without
+   * a connection; null when the layout does not know it and the screen asks the server.
+   */
+  check(id: string): KnownCheck | null;
   /** The drain types whose instruction was shown or skipped in this round. */
   instructionsSeen: Set<string>;
   markInstructionSeen(type: string): void;

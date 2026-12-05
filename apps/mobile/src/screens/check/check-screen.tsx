@@ -76,7 +76,9 @@ export function CheckScreen() {
   const context = useCheckContext();
   const { leave } = useLeave(context.home);
   const species = useSpecies();
-  const serverCheck = useDrainCheck(checkId);
+  const known = checkId === undefined ? null : context.check(checkId);
+  // Only a check the layout does not know is asked of the server, which waits for a connection.
+  const serverCheck = useDrainCheck(known === null ? checkId : undefined);
   const { items } = useFieldQueue();
   const now = new Date();
 
@@ -85,8 +87,10 @@ export function CheckScreen() {
   if (checkId !== undefined) {
     check =
       knownChecks(serverCheck.data ? [serverCheck.data] : [], items, now).find(
-        (known) => known.id === checkId,
-      ) ?? null;
+      known ??
+        (candidate) => candidate.id === checkId,
+      ) ??
+      null;
     // A queued create is not on the server yet: wait for the answer only when nothing is queued.
     if (check === null && serverCheck.isPending) return <Loading />;
     if (check === null) {

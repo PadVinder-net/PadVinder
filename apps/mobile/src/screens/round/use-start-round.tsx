@@ -22,6 +22,12 @@ export const OFFLINE_START_TEXT = "Je bent offline. Start de ronde als je weer v
 export const ROUND_NOT_STARTED_TEXT = "Je ronde is niet gestart. Probeer het opnieuw.";
 export const OTHER_ROUND_NOT_STOPPED_TEXT = "Je ronde is niet gestopt. Probeer het opnieuw.";
 
+/**
+ * The state the round screen opens with. `locationDeclined`: the person said "Niet nu" to the
+ * location intro, so the round's position watch waits for a tap on Mijn locatie.
+ */
+export type RoundEntryState = { locationDeclined?: boolean };
+
 type Running = { id: string; name: string };
 type Step =
   | { kind: "running"; transect: AppMapTransect; running: Running }
@@ -45,7 +51,7 @@ export function useStartRound(): { start(transect: AppMapTransect): void; sheet:
   const runningRound = (): Running | null =>
     ownRunningRound(runningQuery.data?.round ?? null, items);
 
-  const begin = async (transect: AppMapTransect) => {
+  const begin = async (transect: AppMapTransect, locationDeclined = false) => {
     if (!online) {
       showToast(OFFLINE_START_TEXT);
       return;
@@ -69,7 +75,10 @@ export function useStartRound(): { start(transect: AppMapTransect): void; sheet:
     } finally {
       busy.current = false;
     }
-    void navigate(`/round/${id}`);
+    void navigate(
+      `/round/${id}`,
+      locationDeclined ? { state: { locationDeclined: true } satisfies RoundEntryState } : {},
+    );
   };
 
   const afterRunning = (transect: AppMapTransect) => {
@@ -150,7 +159,7 @@ export function useStartRound(): { start(transect: AppMapTransect): void; sheet:
         onDecline={() => {
           markLocationIntroShown();
           setStep(null);
-          void begin(transect);
+          void begin(transect, true);
         }}
       />
     );

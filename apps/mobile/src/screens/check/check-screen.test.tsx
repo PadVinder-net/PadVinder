@@ -51,6 +51,7 @@ function contextOf(roundId: string | null): CheckContext {
     home: "/",
     position: { latest: () => state, waitForFix },
     drain: (id) => appMapDrainsFixture.find((drain) => drain.id === id) ?? null,
+    check: () => null,
     instructionsSeen: new Set(),
     markInstructionSeen(type) {
       this.instructionsSeen.add(type);

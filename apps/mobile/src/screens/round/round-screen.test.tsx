@@ -8,9 +8,10 @@ import type { RoundDetail } from "@padvinder/contracts";
 import { getRoundQueryKey } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import { formatTime } from "@padvinder/ui";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
 import { fakeEnqueue, resetFakeQueue, setFakeQueue } from "../../testing/fake-field-queue";
 import { errorResponse, renderRoutes } from "../../testing/render-app";
@@ -23,6 +24,7 @@ import {
 } from "../../testing/round-fixtures";
 import { startRoundItem } from "../../lib/field-queue/field-writes";
 import { serverCheck } from "../../lib/check-fixtures";
+import { POSITION_RETRY_MS } from "./round-layout";
 
 const { showToast, captureHandledError } = vi.hoisted(() => ({
   showToast: vi.fn(),
@@ -63,11 +65,35 @@ function answerRound(detail: RoundDetail | Response | (() => unknown)) {
   });
 }
 
+let watchPosition: Mock<(onFix: PositionCallback, onError: PositionErrorCallback) => number>;
+let requestWakeLock: Mock<(type: string) => Promise<{ release(): Promise<void> }>>;
+
 beforeEach(() => {
   resetFakeQueue();
   showToast.mockReset();
   captureHandledError.mockReset();
   window.sessionStorage.clear();
+  requestWakeLock = vi.fn(async () => ({ release: async () => {} }));
+  Object.defineProperty(navigator, "wakeLock", {
+    value: { request: requestWakeLock },
+    configurable: true,
+  });
+});
+
+/** A device whose position does not come until a test says so; without it there is none. */
+function mockGeolocation() {
+  watchPosition = vi.fn(() => 1);
+  Object.defineProperty(navigator, "geolocation", {
+    value: { watchPosition, clearWatch: vi.fn(), getCurrentPosition: vi.fn() },
+    configurable: true,
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  onlineManager.setOnline(true);
+  Reflect.deleteProperty(navigator, "geolocation");
+  Reflect.deleteProperty(navigator, "wakeLock");
 });
 
 const user = () => userEvent.setup();
@@ -281,4 +307,94 @@ test("a round stopped elsewhere closes the screen with Je ronde is gestopt.", as
   const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   expect(showToast).toHaveBeenCalledWith("Je ronde is gestopt.");
+});
+
+test("the round takes the wake lock and starts the position watch when it opens", async () => {
+  mockGeolocation();
+  answerRound(roundDetail());
+  renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+  await waitFor(() => expect(requestWakeLock).toHaveBeenCalledWith("screen"));
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+});
+
+test("a position that did not come starts the watch again after a while", async () => {
+  mockGeolocation();
+  answerRound(roundDetail());
+  renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldClearNativeTimers: true });
+  const onError = watchPosition.mock.calls[0]![1];
+  act(() => onError({ code: 2, message: "unavailable" } as GeolocationPositionError));
+  act(() => vi.advanceTimersByTime(POSITION_RETRY_MS - 1));
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+  act(() => vi.advanceTimersByTime(1));
+  expect(watchPosition).toHaveBeenCalledTimes(2);
+});
+
+test("a denied position is not asked again", async () => {
+  mockGeolocation();
+  answerRound(roundDetail());
+  renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldClearNativeTimers: true });
+  const onError = watchPosition.mock.calls[0]![1];
+  act(() => onError({ code: 1, message: "denied" } as GeolocationPositionError));
+  act(() => vi.advanceTimersByTime(POSITION_RETRY_MS * 2));
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+});
+
+test("after Niet nu at Start ronde the watch waits for Mijn locatie", async () => {
+  mockGeolocation();
+  answerRound(roundDetail());
+  renderRoutes(["/", { pathname: `/round/${ROUND_ID}`, state: { locationDeclined: true } }]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(watchPosition).not.toHaveBeenCalled();
+
+  await user().click(screen.getByRole("button", { name: "Mijn locatie" }));
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+});
+
+test("a sent check of the round opens for a change without a connection", async () => {
+  const check = serverCheck({
+    id: "01a3f1c0-5a10-7e01-8a01-0a1b2c3d4e99",
+    drainId: drain1.id,
+    roundId: ROUND_ID,
+    observedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    outcome: "empty",
+    animals: [],
+    mayChangeUntil: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  });
+  answerRound({ ...roundDetail(), checks: [check] });
+  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+  await waitFor(() => expect(screen.queryByText("Laden")).not.toBeInTheDocument());
+
+  act(() => onlineManager.setOnline(false));
+  await user().click(
+    within(rowOf(drain1.municipalId)).getByRole("button", {
+      name: `Wijzig je controle van put ${drain1.municipalId}`,
+    }),
+  );
+  expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}/checks/${check.id}/edit`);
+  expect(await screen.findByText("Wijzig controle")).toBeVisible();
+});
+
+test("an unknown round waits for the queue to load before it leaves", async () => {
+  setFakeQueue({ loaded: false });
+  answerRound(errorResponse(404, "not_found"));
+  const { client, router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await waitFor(() =>
+    expect(client.getQueryState(getRoundQueryKey({ path: { roundId: ROUND_ID } }))?.status).toBe(
+      "error",
+    ),
+  );
+  expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}`);
+
+  act(() => setFakeQueue({ loaded: true }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 });

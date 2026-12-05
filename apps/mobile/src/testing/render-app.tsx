@@ -1,7 +1,7 @@
 import { createTestQueryClient } from "@padvinder/api-client/testing";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, RouterProvider, type InitialEntry } from "react-router";
 import { AuthGate } from "../auth/auth-gate";
 import { appBasename, buildRoutes, routes } from "../router";
 
@@ -34,9 +34,9 @@ export const notLoggedIn = () => errorResponse(401, "not_logged_in");
 
 /**
  * Renders the route table without the gate, at the last of `entries` (paths without the
- * basename), so a test controls the history behind the screen.
+ * basename, or locations with their state), so a test controls the history behind the screen.
  */
-export function renderRoutes(entries: string[], client = createTestQueryClient()) {
+export function renderRoutes(entries: InitialEntry[], client = createTestQueryClient()) {
   const router = createMemoryRouter(buildRoutes({ dev: false }), {
     initialEntries: entries,
     initialIndex: entries.length - 1,

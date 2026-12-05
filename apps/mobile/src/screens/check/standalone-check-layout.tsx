@@ -5,18 +5,13 @@ import { useEffect, useMemo, useRef } from "react";
 import { Outlet, useParams } from "react-router";
 import { locationAllowed } from "../../hooks/location-allowed";
 import { usePosition } from "../../hooks/use-position";
+import { useFieldQueue } from "../../lib/field-queue/field-queue-provider";
+import { knownChecks } from "../../lib/known-checks";
+import { findDrain } from "../map/map-data";
 import type { CheckContext } from "../round/round-context";
 import { Spinner } from "../../components/spinner";
 
 const frame = "flex min-h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col";
-
-function findDrain(map: AppMap, id: string) {
-  for (const organization of map.organizations) {
-    const drain = organization.drains.find((candidate) => candidate.id === id);
-    if (drain) return { drain, organizationId: organization.id };
-  }
-  return null;
-}
 
 /** The organization of the drain or of the check being changed; else the first one. */
 function organizationOf(map: AppMap, drainId?: string, checkId?: string): string {
@@ -38,6 +33,7 @@ function organizationOf(map: AppMap, drainId?: string, checkId?: string): string
 export function StandaloneCheckLayout() {
   const query = useAppMap();
   const params = useParams();
+  const { items } = useFieldQueue();
   const position = usePosition();
   const { start, latest, waitForFix } = position;
   const seen = useRef(new Set<string>());
@@ -47,21 +43,23 @@ export function StandaloneCheckLayout() {
   }, [start]);
 
   const map = query.data;
-  const context = useMemo<CheckContext | null>(
-    () =>
-      map
-        ? {
-            roundId: null,
-            home: "/",
-            organizationId: organizationOf(map, params.drainId, params.checkId),
-            position: { latest, waitForFix },
-            drain: (id) => findDrain(map, id)?.drain ?? null,
-            instructionsSeen: seen.current,
-            markInstructionSeen: (type) => void seen.current.add(type),
-          }
-        : null,
-    [map, params.drainId, params.checkId, latest, waitForFix],
-  );
+  const context = useMemo<CheckContext | null>(() => {
+    if (!map) return null;
+    const ownChecks = map.organizations.flatMap((organization) =>
+      organization.drains.flatMap((drain) => drain.ownChecks),
+    );
+    const checks = knownChecks(ownChecks, items, new Date());
+    return {
+      roundId: null,
+      home: "/",
+      organizationId: organizationOf(map, params.drainId, params.checkId),
+      position: { latest, waitForFix },
+      drain: (id) => findDrain(map, id)?.drain ?? null,
+      check: (id) => checks.find((check) => check.id === id) ?? null,
+      instructionsSeen: seen.current,
+      markInstructionSeen: (type) => void seen.current.add(type),
+    };
+  }, [map, items, params.drainId, params.checkId, latest, waitForFix]);
 
   if (context === null) {
     return query.isError ? (

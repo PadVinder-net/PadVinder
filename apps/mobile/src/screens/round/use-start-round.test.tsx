@@ -198,6 +198,7 @@ test("the intro shows once: accepting asks for the position once, then the round
   expect(localStorage.getItem(introKey)).toBe("1");
   await waitFor(() => expect(fakeEnqueue).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/round\//));
+  expect(router.state.location.state).toBeNull();
 });
 
 test("the location intro comes before the offline refusal", async () => {
@@ -213,14 +214,16 @@ test("the location intro comes before the offline refusal", async () => {
   expect(router.state.location.pathname).toBe("/map");
 });
 
-test("Niet nu in the intro asks nothing and still starts the round", async () => {
+test("Niet nu in the intro asks nothing and starts the round without its position watch", async () => {
   localStorage.removeItem(introKey);
-  const { sheet } = await openRouteSheet();
+  const { router, sheet } = await openRouteSheet();
   await userEvent.click(startButton(sheet));
   await userEvent.click(await screen.findByRole("button", { name: "Niet nu" }));
   expect(getCurrentPosition).not.toHaveBeenCalled();
   expect(localStorage.getItem(introKey)).toBe("1");
   await waitFor(() => expect(fakeEnqueue).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/round\//));
+  expect(router.state.location.state).toEqual({ locationDeclined: true });
 });
 
 test("a queue that cannot store the start leaves the person on the map with a message", async () => {

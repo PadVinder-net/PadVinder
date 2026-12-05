@@ -9,21 +9,36 @@ import type { AppMapDrain, RoundDetail, StartRoundRequest } from "@padvinder/con
 import { Button, showToast } from "@padvinder/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Outlet, useBlocker, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Outlet,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from "react-router";
 import { usePosition, type PositionState } from "../../hooks/use-position";
 import { useWakeLock } from "../../hooks/use-wake-lock";
 import { useFieldQueue } from "../../lib/field-queue/field-queue-provider";
 import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
+import { knownChecks } from "../../lib/known-checks";
 import { findDrain } from "../map/map-data";
 import type { CheckContext } from "./round-context";
 import { roundView, type RoundView } from "./round-view";
 import { roundStoppedHere, stopIsWaiting } from "./use-reopen-running-round";
+import type { RoundEntryState } from "./use-start-round";
 import { Spinner } from "../../components/spinner";
 
 const frame = "flex h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col bg-background";
 
 /** While the queue still holds the round's start, its answer is asked again this often. */
 const START_RETRY_MS = 1000;
+
+/**
+ * After a position that did not come (`unavailable`), the watch starts again this long after:
+ * the wake lock keeps the page visible, so nothing else would start it in a round.
+ */
+export const POSITION_RETRY_MS = 30_000;
 
 /** What `RoundLayout` gives the round screen and the summary; the check screen reads its part. */
 export type RoundContext = CheckContext & {
@@ -143,21 +158,36 @@ export function RoundLayout() {
   // Loaded with the round, so a check opened after the connection dropped has its species: the
   // round keeps working offline once open (design, "The round").
   useSpecies();
-  const { items } = useFieldQueue();
+  const { items, loaded } = useFieldQueue();
   const sent = useSentChecks(roundId, items, query);
   const queryClient = useQueryClient();
-  const { state: positionState, start, latest, waitForFix } = usePosition();
+  const { state: positionState, start: startWatch, latest, waitForFix } = usePosition();
   useWakeLock(true);
 
-  // The permission was asked at Start ronde; the watch stops while the app is hidden.
+  // The permission was asked at Start ronde; the watch stops while the app is hidden. After
+  // "Niet nu" there it waits for a tap on Mijn locatie.
+  const entryState = useLocation().state as RoundEntryState | null;
+  const [declined, setDeclined] = useState(entryState?.locationDeclined === true);
+  const start = useCallback(() => {
+    setDeclined(false);
+    startWatch();
+  }, [startWatch]);
   useEffect(() => {
+    if (declined) return;
     const onVisible = () => {
-      if (document.visibilityState === "visible") start();
+      if (document.visibilityState === "visible") startWatch();
     };
-    start();
+    startWatch();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [start]);
+  }, [declined, startWatch]);
+  useEffect(() => {
+    if (declined || positionState.status !== "unavailable") return;
+    const timer = setTimeout(() => {
+      if (document.visibilityState === "visible") startWatch();
+    }, POSITION_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [declined, positionState.status, startWatch]);
 
   const leaving = useRef(false);
   const inRound = (pathname: string) =>
@@ -198,7 +228,9 @@ export function RoundLayout() {
           ? `Je ronde op ${detail.transect.name} is automatisch gestopt.`
           : "Je ronde is gestopt.",
     };
-  } else if (detail === undefined && notFound && !startWaiting) exit = { reason: "unknown" };
+  } else if (detail === undefined && notFound && loaded && !startWaiting) {
+    exit = { reason: "unknown" };
+  }
   const exitReason = exit?.reason ?? null;
   const exitToast = exit?.toast;
   useEffect(() => {
@@ -224,16 +256,19 @@ export function RoundLayout() {
     if (detail === undefined) return null;
     const roundDrains = [...detail.drains, ...detail.extraDrains];
     const appDrain = (id: string) => (appMap ? (findDrain(appMap, id)?.drain ?? null) : null);
+    const now = new Date();
+    const checks = knownChecks(detail.checks, shownItems, now);
     return {
       roundId,
       organizationId: detail.round.organizationId,
       home: `/round/${roundId}`,
       detail,
-      view: roundView(detail, shownItems, new Date()),
+      view: roundView(detail, shownItems, now),
       items: shownItems,
       position: { state: positionState, start, latest, waitForFix },
       appDrain,
       drain: (id) => appDrain(id) ?? roundDrains.find((drain) => drain.id === id) ?? null,
+      check: (id) => checks.find((check) => check.id === id) ?? null,
       instructionsSeen,
       markInstructionSeen(type) {
         instructionsSeen.add(type);
