@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { drainCheckStatusSchema } from "./drain-checks";
 
 /** A drain is far from a street above this distance, in meters. */
 export const FAR_FROM_STREET_M = 15;
@@ -16,12 +17,15 @@ export const drainSchema = z
     distanceToStreetM: z.number().nullable(),
     farFromStreet: z.boolean(),
     transects: z.array(z.object({ id: z.string(), name: z.string(), color: z.string() })),
+    checkStatus: drainCheckStatusSchema,
+    /** The drain's checks of this season, failed ones included and removed ones left out. */
+    seasonCheckCount: z.number().int(),
   })
   .meta({ id: "Drain" });
 export type Drain = z.infer<typeof drainSchema>;
 
 export const drainListFilterSchema = z
-  .enum(["all", "notInTransect", "farFromStreet"])
+  .enum(["all", "notInTransect", "farFromStreet", "due", "failedThreeTimes"])
   .meta({ id: "DrainListFilter" });
 export type DrainListFilter = z.infer<typeof drainListFilterSchema>;
 
@@ -54,6 +58,8 @@ export const drainMapPointSchema = z
     latitude: z.number(),
     farFromStreet: z.boolean(),
     transectColor: z.string().nullable(),
+    /** For the popup only: the map's colors stay those of the transects. */
+    checkStatus: drainCheckStatusSchema,
   })
   .meta({ id: "DrainMapPoint" });
 export type DrainMapPoint = z.infer<typeof drainMapPointSchema>;

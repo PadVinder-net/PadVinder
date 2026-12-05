@@ -106,17 +106,20 @@ export function MapViewStub({
   );
 }
 
-/** A stand-in for `DrainPopup`: the number, and a button that closes it. */
+/** A stand-in for `DrainPopup`: the number, its link, and a button that closes it. */
 export function DrainPopupStub({
   drain,
+  link,
   onClose,
 }: {
   drain: { municipalId: string };
+  link?: ReactNode;
   onClose(): void;
 }): ReactNode {
   return (
     <div data-testid="drain-popup-stub">
       {drain.municipalId}
+      {link}
       <button type="button" onClick={onClose}>
         Sluit popup
       </button>

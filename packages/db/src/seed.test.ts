@@ -13,6 +13,7 @@ import {
 } from "./schema";
 import { listDrains } from "./drains";
 import { listTransects } from "./transects";
+import { nobodyViewer } from "./drain-checks-testing";
 import { seedDrainPositions } from "./seed-drains";
 import { cellsAround, missingStreetCells, STREET_MARGIN_M } from "./street-network/cells";
 import { relationExists } from "./sql";
@@ -218,13 +219,19 @@ const voorbeeldstadId = async () =>
 test("the seed gives Voorbeeldstad 24 drains with streets, and a second run changes nothing", async () => {
   await seed(t!.db);
   const organizationId = await voorbeeldstadId();
-  const first = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50 });
+  const now = new Date();
+  const first = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50, now });
   await seed(t!.db);
-  const drains = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50 });
+  const drains = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50, now });
   expect(drains).toEqual(first);
   expect(drains.matchingCount).toBe(24);
   expect(drains.drains.filter((d) => d.street !== null).length).toBeGreaterThanOrEqual(23);
-  const far = await listDrains(t!.db, { organizationId, filter: "farFromStreet", pageSize: 50 });
+  const far = await listDrains(t!.db, {
+    organizationId,
+    filter: "farFromStreet",
+    pageSize: 50,
+    now,
+  });
   expect(far.matchingCount).toBe(1);
   const positions = await seedDrainPositions(t!.db);
   expect(await missingStreetCells(t!.db, cellsAround(positions, STREET_MARGIN_M))).toEqual([]);
@@ -236,7 +243,12 @@ test("the seed gives Voorbeeldstad two drain routes with their drains, and a sec
   await seed(t!.db);
   expect(await t!.db.select().from(auditLogEntries)).toHaveLength(audit.length);
   const organizationId = await voorbeeldstadId();
-  const { transects } = await listTransects(t!.db, { organizationId, pageSize: 50 });
+  const { transects } = await listTransects(t!.db, {
+    organizationId,
+    pageSize: 50,
+    viewer: nobodyViewer,
+    now: new Date(),
+  });
   expect(transects.map((x) => [x.name, x.workingGroup.name, x.kind, x.active])).toEqual([
     ["Rondje Noord", "Noord", "drain", true],
     ["Stationsroute", "Zuid", "drain", true],
@@ -246,6 +258,7 @@ test("the seed gives Voorbeeldstad two drain routes with their drains, and a sec
     organizationId,
     filter: "notInTransect",
     pageSize: 50,
+    now: new Date(),
   });
   expect(notInTransect.matchingCount).toBeGreaterThanOrEqual(4);
   expect(notInTransect.drains.map((d) => d.municipalId)).toContain("VBS-024");

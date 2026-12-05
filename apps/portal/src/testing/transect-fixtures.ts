@@ -37,6 +37,7 @@ export const drainMapPoints: DrainMapPoint[] = Object.values(DRAINS).map((drain)
   houseNumber: null,
   farFromStreet: false,
   transectColor: null,
+  checkStatus: { status: "due", lastCheckedAt: null, lastAttempt: null, failedThreeTimes: false },
 }));
 
 export function transectDrain(
@@ -60,6 +61,8 @@ export function transectFixture(overrides: Partial<Transect> = {}): Transect {
     color: "#1f77b4",
     active: true,
     lengthM: 137,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: { type: "LineString", coordinates: [at(POINTS.A), at(POINTS.B)] },
     waypoints: { type: "MultiPoint", coordinates: [at(POINTS.A), at(POINTS.B)] },
     drains: [transectDrain(DRAINS.d1, 1)],

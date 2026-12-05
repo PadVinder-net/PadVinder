@@ -1,8 +1,14 @@
-import { CHECK_CHANGE_WINDOW_MS, officialSpeciesIds, SAFETY_TEST } from "@padvinder/contracts";
+import {
+  CHECK_CHANGE_WINDOW_MS,
+  officialSpeciesIds,
+  SAFETY_TEST,
+  seasonOf,
+} from "@padvinder/contracts";
 import {
   drainCheckAnimals,
   drainChecks,
   drains,
+  recordDrainCheck,
   recordSafetyClearance,
   rounds,
   safetyClearances,
@@ -546,4 +552,215 @@ test("the animal suggestions count this organization's checks only", async () =>
 test("the animal suggestions of an unknown organization are 404, also for a platform admin", async () => {
   const res = await suggestionsOf(uuidv7(), headersOf("platformAdmin"));
   expect(res.statusCode).toBe(404);
+});
+
+test("who may read a drain's checks", () =>
+  expectStatuses(
+    cast,
+    {
+      platformAdmin: 200,
+      platformAdminUnconfirmed: 200,
+      organizationAdmin: 200,
+      organizationAdminUnconfirmed: 200,
+      coordinator: 200,
+      volunteer: 403,
+      volunteerOtherGroup: 403,
+      coordinatorOtherOrganization: 404,
+      organizationAdminOtherOrganization: 404,
+      applicant: 404,
+      anonymous: 401,
+    },
+    (h) => inject("GET", `/drains/${t1}/checks`, h),
+  ));
+
+test("the checks of an unknown drain are 404, also for a platform admin", async () => {
+  const res = await inject("GET", `/drains/${uuidv7()}/checks`, headersOf("platformAdmin"));
+  expect(res.statusCode).toBe(404);
+});
+
+test("this season's checks, newest first; removed ones left out; changed ones marked", async () => {
+  const t2 = await drainIdOf("T-2");
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+  const oldest = await recorded("volunteer", { drainId: t2, observedAt: minutesAgo(3) });
+  const removed = await recorded("volunteer", { drainId: t2, observedAt: minutesAgo(2) });
+  const newest = await recorded("volunteer", {
+    drainId: t2,
+    observedAt: minutesAgo(1),
+    outcome: "failed",
+    failureReason: "grate_stuck",
+  });
+  expect(
+    (await inject("DELETE", `/drain-checks/${removed}`, headersOf("volunteer"))).statusCode,
+  ).toBe(204);
+  const patched = await inject("PATCH", `/drain-checks/${oldest}`, headersOf("volunteer"), {
+    note: "Deksel zat klem",
+  });
+  expect(patched.statusCode).toBe(200);
+
+  // The checks' own season, not the clock's: a run just after 1 November must not flip it.
+  const season = seasonOf(new Date(minutesAgo(1)));
+  const res = await inject(
+    "GET",
+    `/drains/${t2}/checks?season=${season}`,
+    headersOf("coordinator"),
+  );
+  expect(res.statusCode).toBe(200);
+  const body = res.json();
+  expect(body.season).toBe(season);
+  expect(body.checks.map((check: { id: string }) => check.id)).toEqual([newest, oldest]);
+  expect(body.checks[0]).toMatchObject({
+    outcome: "failed",
+    failureReason: "grate_stuck",
+    changed: false,
+    inRound: false,
+    person: { kind: "named", name: "Cast volunteer" },
+  });
+  expect(body.checks[1]).toMatchObject({ changed: true, note: "Deksel zat klem" });
+  expect(Object.keys(body.checks[0]).sort()).toEqual(
+    [
+      "animals",
+      "changed",
+      "failureReason",
+      "failureText",
+      "id",
+      "inRound",
+      "note",
+      "observedAt",
+      "outcome",
+      "person",
+    ].sort(),
+  );
+});
+
+test("?season=2026 gives last season's", async () => {
+  const t10 = await drainIdOf("T-10");
+  const id = uuidv7();
+  const observedAt = new Date("2026-03-01T19:00:00.000Z");
+  // A check of last season, written past the API, which would refuse it without a clearance then.
+  await recordDrainCheck(ctx.t.db, {
+    id,
+    drainId: t10,
+    roundId: null,
+    observedAt: observedAt.toISOString(),
+    location: null,
+    outcome: "empty",
+    failureReason: null,
+    failureText: null,
+    note: null,
+    animals: [],
+    userId: cast.members.volunteer.userId,
+    now: observedAt,
+  });
+
+  const last = await inject("GET", `/drains/${t10}/checks?season=2026`, headersOf("coordinator"));
+  expect(last.statusCode).toBe(200);
+  expect(last.json()).toMatchObject({ season: 2026, checks: [{ id }] });
+  const current = await inject("GET", `/drains/${t10}/checks`, headersOf("coordinator"));
+  expect(current.json().checks).toEqual([]);
+  const invalid = await inject(
+    "GET",
+    `/drains/${t10}/checks?season=1999`,
+    headersOf("coordinator"),
+  );
+  expect(invalid.statusCode).toBe(400);
+});
+
+test("animals carry their Dutch names, other names and onbekend", async () => {
+  const t10 = await drainIdOf("T-10");
+  const id = await recorded("volunteer", {
+    drainId: t10,
+    outcome: "animals",
+    animals: [
+      { kind: "species", speciesId: pad, condition: "alive", count: 2 },
+      { kind: "unknown", condition: "dead", count: 1 },
+      { kind: "other", otherName: "muis", condition: "dead", count: 1 },
+    ],
+  });
+  const res = await inject("GET", `/drains/${t10}/checks`, headersOf("organizationAdmin"));
+  const check = res.json().checks.find((c: { id: string }) => c.id === id);
+  expect(check.animals).toEqual([
+    { kind: "species", speciesId: pad, name: "gewone pad", condition: "alive", count: 2 },
+    { kind: "unknown", speciesId: null, name: "onbekend", condition: "dead", count: 1 },
+    { kind: "other", speciesId: null, name: "muis", condition: "dead", count: 1 },
+  ]);
+});
+
+test("the raw JSON names only people the viewer may see", async () => {
+  const id = await recorded("volunteerOtherGroup");
+  const personIn = async (member: CastMember) => {
+    const res = await inject("GET", `/drains/${t1}/checks`, headersOf(member));
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain("@");
+    expect(res.body).not.toContain(cast.members.volunteerOtherGroup.userId);
+    return res.json().checks.find((check: { id: string }) => check.id === id).person;
+  };
+  expect(await personIn("coordinator")).toEqual({
+    kind: "memberOf",
+    workingGroupName: "Cast Andere werkgroep",
+  });
+  expect(await personIn("organizationAdmin")).toEqual({
+    kind: "named",
+    name: "Cast volunteerOtherGroup",
+  });
+});
+
+test("pages of 50 by a cursor: the second page continues exactly; a bad cursor is 400", async () => {
+  const t2 = await drainIdOf("T-2");
+  // 51 checks of an old season, written past the API; the 50th and 51st share their moment.
+  const moments = Array.from({ length: 51 }, (_, i) =>
+    new Date(Date.UTC(2025, 2, 1, 19, 0) - i * 60_000).toISOString(),
+  );
+  moments[50] = moments[49]!;
+  const ids: string[] = [];
+  for (const observedAt of moments) {
+    const id = uuidv7();
+    ids.push(id);
+    await recordDrainCheck(ctx.t.db, {
+      id,
+      drainId: t2,
+      roundId: null,
+      observedAt,
+      location: null,
+      outcome: "empty",
+      failureReason: null,
+      failureText: null,
+      note: null,
+      animals: [],
+      userId: cast.members.volunteer.userId,
+      now: new Date(observedAt),
+    });
+  }
+
+  const first = await inject("GET", `/drains/${t2}/checks?season=2025`, headersOf("coordinator"));
+  expect(first.statusCode).toBe(200);
+  const firstBody = first.json();
+  expect(firstBody.checks).toHaveLength(50);
+  expect(firstBody.nextCursor).toBe(`2025-03-01T18:11:00.000000Z_${firstBody.checks[49].id}`);
+  const second = await inject(
+    "GET",
+    `/drains/${t2}/checks?season=2025&cursor=${encodeURIComponent(firstBody.nextCursor)}`,
+    headersOf("coordinator"),
+  );
+  expect(second.statusCode).toBe(200);
+  const secondBody = second.json();
+  expect(secondBody).toMatchObject({ season: 2025, nextCursor: null });
+  // Equal moments go by ID, newest first: the later UUIDv7 of the pair comes first.
+  const expected = ids.slice(0, 49).concat([ids[50]!, ids[49]!]);
+  expect(
+    [...firstBody.checks, ...secondBody.checks].map((check: { id: string }) => check.id),
+  ).toEqual(expected);
+
+  for (const cursor of [
+    "x",
+    "2025-03-01T18:11:00.000Z_" + ids[0],
+    "2025-03-01T18:11:00.000000Z_1",
+  ]) {
+    const res = await inject(
+      "GET",
+      `/drains/${t2}/checks?cursor=${encodeURIComponent(cursor)}`,
+      headersOf("coordinator"),
+    );
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe("invalid_request");
+  }
 });

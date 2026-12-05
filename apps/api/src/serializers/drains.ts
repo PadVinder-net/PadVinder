@@ -13,18 +13,11 @@ export const toDrain = (record: DrainRecord): Drain => ({
   distanceToStreetM: record.distanceToStreetM,
   farFromStreet: record.farFromStreet,
   transects: record.transects,
+  checkStatus: record.checkStatus,
+  seasonCheckCount: record.seasonCheckCount,
 });
 
-export const toDrainMapPoint = (point: {
-  id: string;
-  municipalId: string;
-  street: string | null;
-  houseNumber: string | null;
-  longitude: number;
-  latitude: number;
-  farFromStreet: boolean;
-  transectColor: string | null;
-}): DrainMapPoint => ({
+export const toDrainMapPoint = (point: DrainMapPoint): DrainMapPoint => ({
   id: point.id,
   municipalId: point.municipalId,
   street: point.street,
@@ -33,6 +26,7 @@ export const toDrainMapPoint = (point: {
   latitude: point.latitude,
   farFromStreet: point.farFromStreet,
   transectColor: point.transectColor,
+  checkStatus: point.checkStatus,
 });
 
 /** The import as the API shows it: no creator, no coordinates, no stored file. */

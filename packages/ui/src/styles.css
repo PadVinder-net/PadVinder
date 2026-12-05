@@ -59,3 +59,22 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * DrainPopup's close button: twice MapLibre's size, as far from the right edge as from the top
+ * (the maintainer, 5 December 2026). Plain CSS outside a layer: MapLibre's own style is outside
+ * one too, so it would win over a Tailwind utility.
+ */
+.drain-popup .maplibregl-popup-close-button {
+  top: 0.25rem;
+  right: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border-radius: 0.25rem;
+  font-size: 1.5rem;
+  line-height: 1;
+}

@@ -56,7 +56,12 @@ test("each seed line is built on the fixture's coordinates and passes at least f
     { kind: "system" },
   );
   await seedDrains(t!.db, { organizationId, createdBy: adminUserId });
-  const { drains } = await listDrains(t!.db, { organizationId, filter: "all", pageSize: 50 });
+  const { drains } = await listDrains(t!.db, {
+    organizationId,
+    filter: "all",
+    pageSize: 50,
+    now: new Date(),
+  });
   const municipalId = new Map(drains.map((d) => [d.id, d.municipalId]));
 
   const onALine = new Set<string>();

@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import { checkFixtureNow } from "../drain-check/fixtures";
 import { DrainTable } from "./drain-table";
 import { drainTableFixture } from "./fixtures";
 
@@ -34,3 +35,36 @@ test("the table reports hover and selection, and marks the selected row", async 
   await userEvent.keyboard("{Enter}");
   expect(onSelect).toHaveBeenCalledTimes(2);
 });
+
+test.each([
+  ["VBS-004", ["Aan de beurt", "Nog niet", "0", ""]],
+  ["VBS-001", ["Net gecontroleerd", "gisteren", "4", ""]],
+  ["VBS-002", ["Kan weer", "4 dagen geleden", "2", "Niet gelukt (rooster zit vast), gisteren"]],
+  ["VBS-003", ["Aan de beurt", "14 dagen geleden", "1", "Niet gelukt (auto op de put), gisteren"]],
+])(
+  "the row of %s shows its status, last check, season count and failed attempt",
+  (municipalId, cells) => {
+    render(
+      <DrainTable
+        drains={drainTableFixture}
+        now={checkFixtureNow}
+        hoveredId={null}
+        selectedId={null}
+        onHover={() => {}}
+        onSelect={() => {}}
+      />,
+    );
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.slice(3)).toEqual([
+      "Status",
+      "Laatste controle",
+      "Controles dit seizoen",
+      "Laatste poging",
+    ]);
+    const row = screen.getByRole("row", { name: new RegExp(municipalId) });
+    const texts = within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+    expect(texts.slice(3)).toEqual(cells);
+  },
+);

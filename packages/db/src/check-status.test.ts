@@ -133,6 +133,17 @@ test("drainCheckStats reads only the given organizations", async () => {
   expect(await drainCheckStats(t!.db, { organizationIds: [], season: 2027 })).toEqual(new Map());
 });
 
+test("drainCheckStats with drainIds reads only those drains", async () => {
+  const d = await newDrains(["a", "b"]);
+  await check(d.a!, "2026-11-20T20:00:00+01:00", "empty");
+  await check(d.b!, "2026-11-20T20:00:00+01:00", "empty");
+  const input = { organizationIds: [organizationId], season: 2027 };
+  const narrowed = await drainCheckStats(t!.db, { ...input, drainIds: [d.a!] });
+  expect([...narrowed.keys()]).toEqual([d.a!]);
+  expect(await drainCheckStats(t!.db, { ...input, drainIds: [] })).toEqual(new Map());
+  expect((await drainCheckStats(t!.db, input)).has(d.b!)).toBe(true);
+});
+
 test("a drain whose three newest attempts failed is failedThreeTimes; an empty check in between clears it", async () => {
   const d = await newDrains(["three", "between", "two", "removedOne"]);
   for (const day of [10, 11, 12]) {

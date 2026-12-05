@@ -20,21 +20,18 @@ import {
   Label,
   MapSplitLayout,
   showToast,
-  transectLegendLabel,
 } from "@padvinder/ui";
 import {
   DrainPopup,
   MapView,
   mapBounds,
-  type MapDrain,
   type MapInitialView,
-  type MapLegendItem,
   type MapRef,
-  type MapTransect,
   type MapTarget,
 } from "@padvinder/ui/map";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { drainMapLayers } from "./drain-map-layers";
 import { LoadError } from "./load-error";
 import { NotFoundPage } from "./not-found-page";
 import {
@@ -49,21 +46,19 @@ const NETHERLANDS_VIEW: MapInitialView = { bounds: [3.2, 50.7, 7.3, 53.6] };
 /** The drain's own spot is shown at least this close. */
 const SELECTED_DRAIN_ZOOM = 17;
 
-const legendTail: MapLegendItem[] = [
-  { label: "niet in een traject", symbol: { kind: "drain", color: null } },
-  { label: "ver van een straat", symbol: { kind: "drain", color: null, farFromStreet: true } },
-];
-
 const filterItems: { value: DrainListFilter; label: string }[] = [
   { value: "all", label: "Alles" },
   { value: "notInTransect", label: "Niet in een traject" },
   { value: "farFromStreet", label: "Ver van een straat" },
+  { value: "due", label: "Aan de beurt" },
+  { value: "failedThreeTimes", label: "3x niet gelukt" },
 ];
 
 /**
- * The drains of an organization (`/drains`, and `/drains/{id}` with one selected): a table next
- * to a map, for platform admins, organization admins and coordinators. A platform admin may choose
- * among all organizations; the page follows the drain's own organization on a shared link.
+ * The drains of an organization (`/drains`): a table next to a map, for platform admins,
+ * organization admins and coordinators. A row opens the drain's page; a drain clicked on the map
+ * is selected in `?drain=` with its popup. A platform admin may choose among all organizations;
+ * the page follows the selected drain's own organization on a shared link.
  */
 export function DrainsPage() {
   const me = useMe();
@@ -102,9 +97,8 @@ function DrainsOfOrganizations({
   me: MeResponse;
   organizations: DrainOrganization[];
 }) {
-  const { drainId } = useParams();
-  const location = useLocation();
   const [params, setParams] = useSearchParams();
+  const drainId = params.get("drain") ?? undefined;
   const chosen = useChosenOrganization(organizations);
   const drain = useDrain(drainId);
   const drainOrganizationId = drain.data?.organizationId ?? null;
@@ -123,8 +117,21 @@ function DrainsOfOrganizations({
     );
   }, [drainOrganizationId, params, setParams]);
 
-  if (organizationId === null) return <NotFoundPage />;
+  // A selected drain that is gone or not visible selects nothing.
   const drainMissing = drainId !== undefined && apiErrorCode(drain.error) === "not_found";
+  useEffect(() => {
+    if (!drainMissing) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("drain");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [drainMissing, setParams]);
+
+  if (organizationId === null) return <NotFoundPage />;
   return (
     <main className="mx-auto max-w-7xl p-4">
       <div className="mb-4">
@@ -134,14 +141,6 @@ function DrainsOfOrganizations({
           onChange={chosen.choose}
         />
       </div>
-      {drainMissing ? (
-        <div className="mb-4 flex flex-wrap items-center gap-4 text-lg">
-          <p role="status">Deze put bestaat niet.</p>
-          <Link to={{ pathname: "/drains", search: location.search }} className="underline">
-            Terug naar de putten
-          </Link>
-        </div>
-      ) : null}
       <Drains
         key={organizationId}
         me={me}
@@ -165,12 +164,11 @@ function Drains({
   drain: ReturnType<typeof useDrain>["data"];
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const search = params.get("search") ?? "";
   const filterParam = params.get("filter");
   const filter: DrainListFilter =
-    filterParam === "farFromStreet" || filterParam === "notInTransect" ? filterParam : "all";
+    filterItems.find((item) => item.value === filterParam)?.value ?? "all";
   const list = useDrains(organizationId, { search, filter });
   const map = useDrainMap(organizationId, { search, filter });
   const transectMap = useTransectMap(organizationId, { status: "active" });
@@ -213,30 +211,24 @@ function Drains({
     );
 
   const [hovered, setHovered] = useState<MapTarget | null>(null);
-  const select = (id: string) =>
-    void navigate({ pathname: `/drains/${id}`, search: location.search });
-  const closePopup = () => void navigate({ pathname: "/drains", search: location.search });
+  const setSelected = (id: string | null) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (id === null) next.delete("drain");
+        else next.set("drain", id);
+        return next;
+      },
+      // Closing the popup replaces the entry, so back does not reopen it.
+      { replace: id === null },
+    );
+  const openDrain = (id: string) => void navigate(`/drains/${id}`);
 
-  const mapDrains: MapDrain[] = (map.data?.drains ?? []).map((point) => ({
-    id: point.id,
-    position: { longitude: point.longitude, latitude: point.latitude },
-    variant: "plain",
-    color: point.transectColor,
-    farFromStreet: point.farFromStreet,
-  }));
-  const activeTransects = transectMap.data?.transects ?? [];
-  const mapTransects: MapTransect[] = activeTransects.map((transect) => ({
-    id: transect.id,
-    line: transect.line.coordinates,
-    color: transect.color,
-  }));
-  const legend: MapLegendItem[] = [
-    ...activeTransects.map((transect) => ({
-      label: transectLegendLabel(transect.name, transect.lengthM),
-      symbol: { kind: "line" as const, color: transect.color },
-    })),
-    ...legendTail,
-  ];
+  const {
+    drains: mapDrains,
+    transects: mapTransects,
+    legend,
+  } = drainMapLayers(map.data?.drains ?? [], transectMap.data?.transects ?? []);
   const mapReady = map.data !== undefined;
   const bounds = mapBounds({ drains: mapDrains, transects: mapTransects });
   const view: MapInitialView = bounds ? { bounds, padding: 48 } : NETHERLANDS_VIEW;
@@ -272,6 +264,8 @@ function Drains({
     street: item.street,
     houseNumber: item.houseNumber,
     transectNames: item.transects.map((transect) => transect.name),
+    checkStatus: item.checkStatus,
+    seasonCheckCount: item.seasonCheckCount,
   }));
 
   return (
@@ -340,7 +334,7 @@ function Drains({
                     hoveredId={hovered?.kind === "drain" ? hovered.id : null}
                     selectedId={drainId ?? null}
                     onHover={(id) => setHovered(id === null ? null : { kind: "drain", id })}
-                    onSelect={select}
+                    onSelect={openDrain}
                   />
                 )}
                 {list.hasMore ? (
@@ -364,7 +358,7 @@ function Drains({
                   selected={selected}
                   onHover={setHovered}
                   onSelect={(target) => {
-                    if (target.kind === "drain") select(target.id);
+                    if (target.kind === "drain") setSelected(target.id);
                     if (target.kind === "transect") void navigate(`/transects/${target.id}`);
                   }}
                 >
@@ -377,8 +371,14 @@ function Drains({
                         type: drain.type,
                         transectNames: drain.transects.map((transect) => transect.name),
                         position: drain.location,
+                        checkStatus: drain.checkStatus,
                       }}
-                      onClose={closePopup}
+                      link={
+                        <Link to={`/drains/${drain.id}`} className="font-medium underline">
+                          Bekijk put
+                        </Link>
+                      }
+                      onClose={() => setSelected(null)}
                     />
                   ) : null}
                 </MapView>

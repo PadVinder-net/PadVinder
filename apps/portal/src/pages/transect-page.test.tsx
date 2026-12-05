@@ -8,6 +8,7 @@ import type {
 } from "@padvinder/contracts";
 import { coordinatorMeFixture } from "@padvinder/contracts/fixtures";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { renderPortal } from "../testing/render-portal";
 
@@ -45,6 +46,8 @@ function transectFixture(overrides: Partial<Transect> = {}): Transect {
     color: "#1f77b4",
     active: true,
     lengthM: 1100,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: {
       type: "LineString",
       coordinates: [
@@ -72,6 +75,12 @@ function api(transect: Transect | Response) {
       latitude: 52.03,
       farFromStreet: false,
       transectColor: null,
+      checkStatus: {
+        status: "due",
+        lastCheckedAt: null,
+        lastAttempt: null,
+        failedThreeTimes: false,
+      },
     })),
   };
   const other: TransectMapItem = {
@@ -83,6 +92,8 @@ function api(transect: Transect | Response) {
     workingGroup: { id: "g2", name: "Zuid" },
     drainCount: 2,
     lengthM: 500,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: {
       type: "LineString",
       coordinates: [
@@ -115,6 +126,34 @@ test("shows the name, the subtitle and the drains in walking order", async () =>
     expect.stringMatching(/^2\.VBS-001/),
     expect.stringMatching(/^3\.VBS-007/),
   ]);
+});
+
+test("the breadcrumb leads back to Trajecten, with the transect as the current page", async () => {
+  api(transectFixture());
+  const user = userEvent.setup();
+  const { router } = renderPortal("/transects/t1");
+  const breadcrumb = await screen.findByRole("navigation", { name: "Kruimelpad" });
+  expect(within(breadcrumb).getByText("Rondje Noord")).toHaveAttribute("aria-current", "page");
+  expect(within(breadcrumb).getAllByRole("link")).toHaveLength(1);
+  await user.click(within(breadcrumb).getByRole("link", { name: "Trajecten" }));
+  expect(router.state.location.pathname).toBe("/transects");
+  expect(router.state.location.search).toBe(`?organization=${organizationId}`);
+});
+
+test("the breadcrumb's Trajecten leads to the list of the transect's own organization", async () => {
+  const second = "0192f3c0-0000-7000-8000-0000000000b2";
+  mockFetch({
+    "/api/me": coordinatorMeFixture,
+    "/api/transects/t1": transectFixture({ organizationId: second }),
+    [`/api/organizations/${second}/transects/map`]: { transects: [] },
+    [`/api/organizations/${second}/drains/map`]: { drains: [] },
+  });
+  renderPortal("/transects/t1");
+  const breadcrumb = await screen.findByRole("navigation", { name: "Kruimelpad" });
+  expect(within(breadcrumb).getByRole("link", { name: "Trajecten" })).toHaveAttribute(
+    "href",
+    `/transects?organization=${second}`,
+  );
 });
 
 test("Wijzig is a link to the editor with mayEdit", async () => {
@@ -166,4 +205,54 @@ test.each([404, 403])("a transect answered with %i is the not-found page", async
   expect(
     await screen.findByRole("heading", { level: 1, name: "Deze pagina bestaat niet" }),
   ).toBeVisible();
+});
+
+test("a route being walked shows its chip and who walks it, under the title", async () => {
+  api(
+    transectFixture({
+      checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+      runningRounds: [
+        {
+          id: "0192f3c0-0000-7000-8000-0000000000b1",
+          isOwn: false,
+          person: { kind: "named", name: "Sanne de Vries" },
+          startedAt: "2026-12-02T20:15:00+01:00",
+        },
+      ],
+    }),
+  );
+  renderPortal("/transects/t1");
+  await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
+  expect(screen.getByText("Wordt nu gelopen")).toBeVisible();
+  expect(screen.getByText(/^Wordt nu gelopen door Sanne de Vries, sinds /)).toBeVisible();
+});
+
+test("a route not being walked shows its chip and the age of its deciding check", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-03T12:00:00+01:00") });
+  try {
+    api(
+      transectFixture({
+        checkStatus: { status: "canRecheck", decidingAttemptAt: "2026-11-30T20:00:00+01:00" },
+      }),
+    );
+    renderPortal("/transects/t1");
+    await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
+    expect(screen.getByText("Kan weer")).toBeVisible();
+    expect(screen.getByText("Laatste controle 3 dagen geleden")).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a regular transect shows no check status", async () => {
+  api(
+    transectFixture({
+      kind: "regular",
+      checkStatus: { status: "canRecheck", decidingAttemptAt: "2026-11-30T20:00:00+01:00" },
+    }),
+  );
+  renderPortal("/transects/t1");
+  await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
+  expect(screen.queryByText("Kan weer")).toBeNull();
+  expect(screen.queryByText(/^Laatste controle/)).toBeNull();
 });

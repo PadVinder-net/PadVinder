@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@padvinder/ui";
 import { useEffect } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 export type DrainOrganization = { id: string; name: string };
 
@@ -71,7 +71,7 @@ export function OrganizationChooser({
 
 /**
  * The organization of `?organization=`, the first of `organizations` when the address has none or
- * names one that is not in the list (the address is then replaced; not on a drain's own address,
+ * names one that is not in the list (the address is then replaced; not with a selected `?drain=`,
  * whose page sets it from the drain). `choose` goes to the list of that organization, without a
  * search, a filter or a selected drain.
  */
@@ -80,7 +80,7 @@ export function useChosenOrganization(
   listPath = "/drains",
 ) {
   const [params, setParams] = useSearchParams();
-  const { drainId } = useParams();
+  const drainId = params.get("drain") ?? undefined;
   const navigate = useNavigate();
   const requested = params.get("organization");
   const first = organizations[0]?.id;

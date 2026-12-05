@@ -52,6 +52,8 @@ function transect(
     workingGroup: group,
     drainCount: 4,
     lengthM: 850,
+    checkStatus: { status: "due", decidingAttemptAt: null },
+    runningRounds: [],
     line: {
       type: "LineString",
       coordinates: [
@@ -87,6 +89,12 @@ function fakeApi(me: MeResponse, { pages = false }: { pages?: boolean } = {}) {
               latitude: 52.03,
               farFromStreet: false,
               transectColor: null,
+              checkStatus: {
+                status: "due",
+                lastCheckedAt: null,
+                lastAttempt: null,
+                failedThreeTimes: false,
+              },
             },
           ],
         };
@@ -126,6 +134,8 @@ test("a coordinator sees the list with Nieuw traject; an inactive transect is gr
     "href",
     `/transects/new?organization=${organizationId}`,
   );
+  expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /Rondje Noord.*Aan de beurt/ })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /Stationsroute/ })).toHaveClass("text-muted-foreground");
   expect(screen.getByRole("row", { name: /Rondje Noord/ })).not.toHaveClass(
     "text-muted-foreground",

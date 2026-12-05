@@ -165,6 +165,11 @@ export { FilterBadges, type FilterBadgesProps } from "./components/drains/filter
 export { MapSplitLayout, type MapSplitLayoutProps } from "./components/drains/map-split-layout";
 export { DrainTable, type DrainTableProps } from "./components/drains/drain-table";
 export {
+  DrainChecksTable,
+  type DrainChecksTableProps,
+} from "./components/drains/drain-checks-table";
+export { DrainDetails, type DrainDetailsProps } from "./components/drains/drain-details";
+export {
   DrainImportUploadForm,
   type DrainImportUploadFormProps,
 } from "./components/drains/drain-import-upload-form";
@@ -185,6 +190,14 @@ export {
   streetText,
   transectsText,
 } from "./lib/drains";
+export {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "./components/ui/breadcrumb";
 export { Input } from "./components/ui/input";
 export { Label } from "./components/ui/label";
 export {
@@ -210,7 +223,11 @@ export {
   transectSubtitle,
   transectSubtitleParts,
 } from "./lib/transects";
-export { TransectTable, type TransectTableProps } from "./components/transects/transect-table";
+export {
+  RouteStatusSummary,
+  TransectTable,
+  type TransectTableProps,
+} from "./components/transects/transect-table";
 export {
   TransectDrainList,
   type TransectDrainListProps,
@@ -232,10 +249,12 @@ export {
   checkResultText,
   drainCheckOutcomeLabel,
   drainStatusLabel,
+  failedAttemptText,
   failureReasonLabel,
   lastAttemptText,
   lastCheckText,
   routeStatusLabel,
+  runningRoundText,
 } from "./lib/drain-checks";
 export { StatusChip, type StatusChipProps } from "./components/drain-check/status-chip";
 export { BottomSheet, type BottomSheetProps } from "./components/field/bottom-sheet";

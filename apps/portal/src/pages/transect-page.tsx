@@ -11,6 +11,7 @@ import type { MeResponse, Transect } from "@padvinder/contracts";
 import {
   Button,
   MapSplitLayout,
+  RouteStatusSummary,
   TransectDrainList,
   transectLegendLabel,
   transectSubtitle,
@@ -27,6 +28,7 @@ import {
 import { Link, useParams } from "react-router";
 import { LoadError } from "./load-error";
 import { NotFoundPage } from "./not-found-page";
+import { PageBreadcrumb } from "./page-breadcrumb";
 import {
   drainOrganizationsFor,
   useChosenOrganization,
@@ -185,6 +187,12 @@ function TransectView({ transect }: { transect: Transect }) {
 
   return (
     <main className="mx-auto max-w-7xl p-4">
+      <PageBreadcrumb
+        items={[
+          { label: "Trajecten", to: `/transects?organization=${transect.organizationId}` },
+          { label: transect.name },
+        ]}
+      />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{transect.name}</h1>
@@ -197,6 +205,11 @@ function TransectView({ transect }: { transect: Transect }) {
               active: transect.active,
             })}
           </p>
+          {transect.kind === "drain" ? (
+            <div className="mt-2 text-lg">
+              <RouteStatusSummary transect={transect} />
+            </div>
+          ) : null}
         </div>
         {transect.mayEdit ? (
           <Button asChild size="lg" variant="outline">

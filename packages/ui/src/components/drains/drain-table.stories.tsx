@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { checkFixtureNow } from "../drain-check/fixtures";
 import { DrainTable } from "./drain-table";
 import { drainTableFixture } from "./fixtures";
 
@@ -7,12 +8,13 @@ const meta = {
   component: DrainTable,
   args: {
     drains: drainTableFixture,
+    now: checkFixtureNow,
     hoveredId: null,
     selectedId: null,
     onHover: () => {},
     onSelect: () => {},
   },
-  parameters: { visualViewport: { width: 1024, height: 768 } },
+  parameters: { visualViewport: { width: 1280, height: 800 } },
 } satisfies Meta<typeof DrainTable>;
 export default meta;
 

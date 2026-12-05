@@ -2,7 +2,7 @@ import {
   AUDIT_LOG_PAGE_SIZE,
   auditActionPrefixes,
   auditLogCursorSchema,
-  splitAuditLogCursor,
+  splitMomentCursor,
   type AuditActionGroup,
   type AuditLogEntry,
   type AuditLogPage,
@@ -81,11 +81,11 @@ export async function listAuditLogEntries(
     );
   }
   if (input.cursor !== undefined) {
-    const cursor = splitAuditLogCursor(auditLogCursorSchema.parse(input.cursor));
+    const cursor = splitMomentCursor(auditLogCursorSchema.parse(input.cursor));
     conditions.push(
       rowBefore(
         [auditLogEntries.occurredAt, auditLogEntries.id],
-        [cast(cursor.occurredAt, "timestamptz"), cast(cursor.id, "uuid")],
+        [cast(cursor.moment, "timestamptz"), cast(cursor.id, "uuid")],
       ),
     );
   }

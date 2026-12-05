@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { drainCheckSchema, drainCheckStatusSchema } from "./drain-checks";
-import { routeStatusSchema } from "./check-status";
-import { runningRoundOnRouteSchema } from "./rounds";
-import { lineStringSchema, transectKindSchema } from "./transects";
+import {
+  lineStringSchema,
+  routeCheckStatusSchema,
+  runningRoundOnRouteSchema,
+  transectKindSchema,
+} from "./transects";
 
 /** A route a drain is on. `shown` says whether the person sees that route (its line) in the answer. */
 export const appMapDrainTransectSchema = z
@@ -43,10 +46,7 @@ export const appMapTransectSchema = z
     drainCount: z.number().int(),
     lengthM: z.number(),
     line: lineStringSchema,
-    checkStatus: z.object({
-      status: routeStatusSchema,
-      decidingAttemptAt: z.iso.datetime({ offset: true }).nullable(),
-    }),
+    checkStatus: routeCheckStatusSchema,
     runningRounds: z.array(runningRoundOnRouteSchema),
   })
   .meta({ id: "AppMapTransect" });

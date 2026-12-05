@@ -106,6 +106,12 @@ test("a new transect: the title, the checked and disabled Puttenroute, the switc
   const user = userEvent.setup();
   renderPortal(`/transects/new?organization=${organizationId}`);
   expect(await screen.findByRole("heading", { level: 1, name: "Nieuw traject" })).toBeVisible();
+  const breadcrumb = screen.getByRole("navigation", { name: "Kruimelpad" });
+  expect(within(breadcrumb).getByRole("link", { name: "Trajecten" })).toHaveAttribute(
+    "href",
+    `/transects?organization=${organizationId}`,
+  );
+  expect(within(breadcrumb).getByText("Nieuw traject")).toHaveAttribute("aria-current", "page");
   const kind = screen.getByRole("checkbox", { name: "Puttenroute" });
   expect(kind).toBeChecked();
   expect(kind).toBeDisabled();
@@ -175,6 +181,16 @@ test("editing sends updatedAt and leaves out an unchanged route", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: "Rondje Noord" })).toBeVisible();
   await editorReady();
   expect(screen.queryByRole("link", { name: "Wijzig" })).toBeNull();
+  const breadcrumb = screen.getByRole("navigation", { name: "Kruimelpad" });
+  expect(
+    within(breadcrumb)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["Trajecten", `/transects?organization=${saved.organizationId}`],
+    ["Rondje Noord", `/transects/${saved.id}`],
+  ]);
+  expect(within(breadcrumb).getByText("Wijzig")).toHaveAttribute("aria-current", "page");
   expect(listedIds(onTransectList(1))).toEqual(["VBS-001"]);
   await user.click(screen.getByRole("switch", { name: "Actief" }));
   await user.click(screen.getByRole("button", { name: "Bewaar" }));
