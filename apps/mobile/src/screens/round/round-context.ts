@@ -7,6 +7,8 @@ export type CheckContext = {
   /** The round the check belongs to; null for a check on its own. */
   roundId: string | null;
   organizationId: string;
+  /** Where the screen goes when there is no history entry to go back to (a deep link, a reload). */
+  home: string;
   position: {
     latest(): PositionState;
     waitForFix(ms: number): Promise<DevicePosition | null>;

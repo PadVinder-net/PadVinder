@@ -7,6 +7,8 @@ export type CheckChoiceProps = {
   lastCheck: string;
   current?: DrainCheckOutcome;
   busy: boolean;
+  /** The outcome being saved: its button shows a spinner. */
+  pending?: DrainCheckOutcome | null;
   onAnimals(): void;
   onEmpty(): void;
   onFailed(): void;
@@ -18,6 +20,7 @@ export function CheckChoice({
   lastCheck,
   current,
   busy,
+  pending,
   onAnimals,
   onEmpty,
   onFailed,
@@ -58,7 +61,16 @@ export function CheckChoice({
               current === choice.outcome ? "border-foreground bg-muted" : "border-border bg-card",
             )}
           >
-            <span className="text-lg font-semibold">{choice.label}</span>
+            <span className="flex items-center gap-2 text-lg font-semibold">
+              {choice.label}
+              {pending === choice.outcome ? (
+                <span
+                  role="status"
+                  aria-label="Bezig met bewaren"
+                  className="size-5 animate-spin rounded-full border-2 border-muted-foreground border-t-foreground"
+                />
+              ) : null}
+            </span>
             <span className="text-sm text-muted-foreground">{choice.line}</span>
           </button>
         ))}

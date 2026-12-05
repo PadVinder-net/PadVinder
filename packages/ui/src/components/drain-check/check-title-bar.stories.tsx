@@ -13,3 +13,10 @@ const meta = {
 export default meta;
 
 export const Default: StoryObj<typeof meta> = {};
+
+export const Saving: StoryObj<typeof meta> = {
+  args: {
+    left: { label: "Terug", onClick: () => {}, disabled: true },
+    right: { label: "Bewaar", onClick: () => {}, pending: true },
+  },
+};

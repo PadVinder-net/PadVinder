@@ -57,7 +57,8 @@ export const MAX_CHECK_ANIMALS = 50;
 
 export const FAILURE_TEXT_MAX_LENGTH = 200;
 const failureTextSchema = z.string().trim().min(1).max(FAILURE_TEXT_MAX_LENGTH);
-const noteSchema = z.string().max(500);
+export const NOTE_MAX_LENGTH = 500;
+const noteSchema = z.string().max(NOTE_MAX_LENGTH);
 
 const drainCheckContentShape = {
   outcome: drainCheckOutcomeSchema,

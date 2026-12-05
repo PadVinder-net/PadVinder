@@ -30,3 +30,16 @@ test("a disabled right button does not fire", () => {
   );
   expect(screen.getByRole("button", { name: "Bewaar" })).toBeDisabled();
 });
+
+test("pending shows a spinner, keeps the name and disables the button", () => {
+  render(
+    <CheckTitleBar
+      left={{ label: "Terug", onClick: vi.fn(), disabled: true }}
+      title="Dieren"
+      right={{ label: "Bewaar", onClick: vi.fn(), pending: true }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Bewaar" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Terug" })).toBeDisabled();
+  expect(screen.getByRole("status", { name: "Bezig met bewaren" })).toBeInTheDocument();
+});

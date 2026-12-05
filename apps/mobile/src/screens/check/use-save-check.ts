@@ -1,7 +1,7 @@
 import { useMe } from "@padvinder/api-client";
 import type { DrainCheckContent } from "@padvinder/contracts";
-import { showToast, type KnownCheck } from "@padvinder/ui";
-import { useRef, useState } from "react";
+import { captureHandledError, showToast, type KnownCheck } from "@padvinder/ui";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { takeCheckPosition } from "../../hooks/check-position";
 import {
@@ -18,10 +18,63 @@ export const CHECK_NOT_SAVED_TEXT = "Je controle is niet bewaard. Probeer het op
 
 type DrainRef = { id: string; municipalId: string };
 
+type StepState = { depth: number; first: boolean };
+
 /** How many history entries the check screen added on top of the one that opened it (its steps). */
 export function stepDepthOf(state: unknown): number {
   const depth = (state as { depth?: unknown } | null)?.depth;
   return typeof depth === "number" ? depth : 0;
+}
+
+/**
+ * The state of the next step's history entry: one step deeper, and whether the entry that opened
+ * the screen was the first of the history.
+ */
+export function nextStepState(state: unknown, location: { key: string }): StepState {
+  const depth = stepDepthOf(state);
+  const first = depth === 0 ? isFirstEntry(location.key) : (state as StepState).first;
+  return { depth: depth + 1, first };
+}
+
+function isFirstEntry(key: string): boolean {
+  return key === "default";
+}
+
+/**
+ * Leaves the check screen once, past its steps, to the screen that opened it. With no entry to go
+ * back to (a deep link, a reload) it goes to `home` instead. `left` is true once the screen was
+ * left or unmounted: a save still waiting for its position must then not queue or navigate.
+ */
+export function useLeave(home: string) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const left = useRef(false);
+  const latest = useRef({ location, navigate, home });
+  latest.current = { location, navigate, home };
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+  return {
+    left,
+    leave() {
+      if (left.current) return;
+      left.current = true;
+      const { location, navigate, home } = latest.current;
+      const depth = stepDepthOf(location.state);
+      const idx = (window.history.state as { idx?: unknown } | null)?.idx;
+      const atStart =
+        typeof idx === "number"
+          ? idx - depth <= 0
+          : depth === 0
+            ? isFirstEntry(location.key)
+            : (location.state as StepState).first;
+      if (atStart) void navigate(home, { replace: true });
+      else void navigate(-(depth + 1));
+    },
+  };
 }
 
 /**
@@ -31,14 +84,10 @@ export function stepDepthOf(state: unknown): number {
 export function useSaveCheck(context: CheckContext) {
   const accountId = useMe().data?.user.id;
   const { enqueue } = useFieldQueue();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const depth = stepDepthOf(location.state);
+  const { leave, left } = useLeave(context.home);
   const [pending, setPending] = useState<DrainCheckContent["outcome"] | "remove" | null>(null);
   // Kept until a save works, so a second tap after a failure is the same check, never a second.
   const attempt = useRef<{ id: string; observedAt: string } | null>(null);
-
-  const leave = () => navigate(-(depth + 1));
 
   async function queue(
     mark: DrainCheckContent["outcome"] | "remove",
@@ -47,8 +96,12 @@ export function useSaveCheck(context: CheckContext) {
   ) {
     setPending(mark);
     try {
-      await enqueue(await makeItem());
-    } catch {
+      const item = await makeItem();
+      // Left while the position was awaited: the person gave the check up.
+      if (left.current) return;
+      await enqueue(item);
+    } catch (err) {
+      captureHandledError(err);
       setPending(null);
       showToast(CHECK_NOT_SAVED_TEXT);
       return;

@@ -32,3 +32,11 @@ test("busy disables the choices", () => {
   render(<CheckChoice {...base} busy />);
   expect(screen.getByRole("button", { name: /Niet gelukt/ })).toBeDisabled();
 });
+
+test("the pressed outcome shows a spinner", () => {
+  render(<CheckChoice {...base} busy pending="empty" />);
+  expect(screen.getByRole("status", { name: "Bezig met bewaren" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Leeg/ })).toContainElement(
+    screen.getByRole("status"),
+  );
+});

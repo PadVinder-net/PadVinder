@@ -17,13 +17,18 @@ import type { DevicePosition, PositionState } from "../../hooks/use-position";
 import type { CheckContext } from "../round/round-context";
 import { CheckScreen } from "./check-screen";
 
-const { enqueue, showToast } = vi.hoisted(() => ({ enqueue: vi.fn(), showToast: vi.fn() }));
+const { enqueue, showToast, captureHandledError } = vi.hoisted(() => ({
+  enqueue: vi.fn(),
+  showToast: vi.fn(),
+  captureHandledError: vi.fn(),
+}));
 vi.mock("../../lib/field-queue/field-queue-provider", () => ({
   useFieldQueue: () => ({ items: [], waiting: [], refused: [], online: true, enqueue }),
 }));
 vi.mock("@padvinder/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@padvinder/ui")>()),
   showToast,
+  captureHandledError,
 }));
 
 const [drain1, drain2, , drain4] = appMapDrainsFixture as [
@@ -43,6 +48,7 @@ function contextOf(roundId: string | null): CheckContext {
   return {
     roundId,
     organizationId: "org-1",
+    home: "/",
     position: { latest: () => state, waitForFix },
     drain: (id) => appMapDrainsFixture.find((drain) => drain.id === id) ?? null,
     instructionsSeen: new Set(),
@@ -60,6 +66,7 @@ beforeEach(() => {
   enqueue.mockReset();
   enqueue.mockResolvedValue(undefined);
   showToast.mockReset();
+  captureHandledError.mockReset();
   mockFetch({
     "/api/me": meFixture,
     "/api/species": { species: speciesFixture },
@@ -126,11 +133,17 @@ test("Leeg saves at once with a new ID, the tap's moment and the position", asyn
 
 test("saves without a position when none comes in 5 seconds", async () => {
   state = { status: "waiting" };
+  // The 5 seconds pass inside the wait; the check keeps the moment of the tap.
+  waitForFix.mockImplementation(async () => {
+    vi.setSystemTime(NOW.getTime() + 5000);
+    return null;
+  });
   open(`/check/${drain1.id}`);
   await user().click(await screen.findByRole("button", { name: /^Leeg/ }));
   await waitFor(() => expect(enqueue).toHaveBeenCalled());
   expect(waitForFix).toHaveBeenCalledWith(5000);
   expect(body().location).toBeNull();
+  expect(body().observedAt).toBe(NOW.toISOString());
 });
 
 test("Dieren: Bewaar is grey until one animal is counted; Terug keeps the counts; Leeg after Terug drops them", async () => {
@@ -297,6 +310,114 @@ test("a failed enqueue keeps the screen and says so", async () => {
     expect(showToast).toHaveBeenCalledWith("Je controle is niet bewaard. Probeer het opnieuw."),
   );
   expect(showToast).not.toHaveBeenCalledWith("Controle van put VBS-001 is bewaard.");
+  expect(captureHandledError).toHaveBeenCalledTimes(1);
   expect(router.state.location.pathname).toBe(`/check/${drain1.id}`);
   expect(screen.getByRole("button", { name: /^Leeg/ })).toBeEnabled();
+
+  // The second tap is the same check: same ID, same moment.
+  enqueue.mockResolvedValue(undefined);
+  vi.setSystemTime(NOW.getTime() + 60_000);
+  await user().click(screen.getByRole("button", { name: /^Leeg/ }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
+  const [first, second] = enqueue.mock.calls.map(
+    (call) => (call[0] as FieldQueueItem).request.body as { id: string; observedAt: string },
+  );
+  expect(second!.id).toBe(first!.id);
+  expect(second!.observedAt).toBe(first!.observedAt);
+});
+
+test("Annuleer leaves the screen without saving", async () => {
+  const { router } = open(`/check/${drain1.id}`);
+  await user().click(await screen.findByRole("button", { name: "Annuleer" }));
+  expect(router.state.location.pathname).toBe("/");
+  expect(enqueue).not.toHaveBeenCalled();
+});
+
+test("leaving while the position is awaited saves nothing and leaves once", async () => {
+  state = { status: "waiting" };
+  let fix!: (value: null) => void;
+  waitForFix.mockReturnValue(new Promise((resolve) => (fix = resolve)));
+  const { router } = open(`/check/${drain1.id}`);
+  await user().click(await screen.findByRole("button", { name: /^Leeg/ }));
+  expect(screen.getByRole("button", { name: "Annuleer" })).toBeDisabled();
+  expect(screen.getByRole("status", { name: "Bezig met bewaren" })).toBeInTheDocument();
+  await router.navigate(-1);
+  expect(await screen.findByText("Thuis")).toBeInTheDocument();
+  fix(null);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(showToast.mock.calls).toEqual([]);
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("a screen that is the first history entry goes home after saving", async () => {
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <p>Thuis</p> },
+      {
+        element: <Outlet context={context} />,
+        children: [{ path: "check/:drainId", element: <CheckScreen /> }],
+      },
+    ],
+    { initialEntries: [`/check/${drain1.id}`] },
+  );
+  render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const u = user();
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  const tile = screen.getByRole("group", { name: activeSpecies[0]!.dutchName });
+  await u.click(within(tile).getByRole("button", { name: /\+1 levend/ }));
+  await u.click(screen.getByRole("button", { name: "Bewaar" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  expect(await screen.findByText("Thuis")).toBeInTheDocument();
+});
+
+test("edit mode past mayChangeUntil says so and leaves through Terug", async () => {
+  const old = { ...appMapOwnCheck, mayChangeUntil: "2027-03-12T20:00:00+01:00" };
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/species": { species: speciesFixture },
+    "/api/organizations/org-1/animal-suggestions": { suggestions: [] },
+    [`/api/drain-checks/${old.id}`]: old,
+  });
+  const { router } = open(`/checks/${old.id}/edit`);
+  expect(await screen.findByText("Je kunt deze controle niet meer wijzigen.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Leeg/ })).toBeNull();
+  await user().click(screen.getByRole("button", { name: "Terug" }));
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("a check that fails to load says it cannot load, only a 404 says not found", async () => {
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/species": { species: speciesFixture },
+    "/api/organizations/org-1/animal-suggestions": { suggestions: [] },
+    [`/api/drain-checks/${appMapOwnCheck.id}`]: () =>
+      Response.json(
+        { statusCode: 500, error: "Error", message: "x", code: "internal" },
+        { status: 500 },
+      ),
+  });
+  open(`/checks/${appMapOwnCheck.id}/edit`);
+  // The query tries three more times, a second apart and more, before it gives up.
+  expect(await screen.findByText(/kan nu niet laden/, {}, { timeout: 12_000 })).toBeInTheDocument();
+  expect(screen.queryByText("Deze controle is niet gevonden.")).toBeNull();
+}, 15_000);
+
+test("a check the server does not know is not found", async () => {
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/species": { species: speciesFixture },
+    "/api/organizations/org-1/animal-suggestions": { suggestions: [] },
+    [`/api/drain-checks/${appMapOwnCheck.id}`]: () =>
+      Response.json(
+        { statusCode: 404, error: "Not Found", message: "x", code: "not_found" },
+        { status: 404 },
+      ),
+  });
+  open(`/checks/${appMapOwnCheck.id}/edit`);
+  expect(await screen.findByText("Deze controle is niet gevonden.")).toBeInTheDocument();
 });

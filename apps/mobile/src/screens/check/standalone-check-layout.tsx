@@ -51,6 +51,7 @@ export function StandaloneCheckLayout() {
       map
         ? {
             roundId: null,
+            home: "/",
             organizationId: organizationOf(map, params.drainId, params.checkId),
             position: { latest, waitForFix },
             drain: (id) => findDrain(map, id)?.drain ?? null,

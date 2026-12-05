@@ -1,5 +1,16 @@
-import { useAnimalSuggestions, useDrainCheck, useSpecies } from "@padvinder/api-client";
-import type { AppMapDrain, DrainCheckOutcome, RoundDrain, Species } from "@padvinder/contracts";
+import {
+  apiErrorCode,
+  useAnimalSuggestions,
+  useDrainCheck,
+  useSpecies,
+} from "@padvinder/api-client";
+import {
+  NOTE_MAX_LENGTH,
+  type AppMapDrain,
+  type DrainCheckOutcome,
+  type RoundDrain,
+  type Species,
+} from "@padvinder/contracts";
 import {
   AnimalGrid,
   ageText,
@@ -30,7 +41,7 @@ import {
   toContent,
   unknownTile,
 } from "./check-draft";
-import { stepDepthOf, useSaveCheck } from "./use-save-check";
+import { nextStepState, stepDepthOf, useLeave, useSaveCheck } from "./use-save-check";
 
 type Drain = RoundDrain | AppMapDrain;
 type Step = "instruction" | "choose" | "animals" | "failed";
@@ -69,13 +80,13 @@ function Spinner() {
 export function CheckScreen() {
   const { drainId, checkId } = useParams();
   const context = useCheckContext();
-  const navigate = useNavigate();
+  const { leave } = useLeave(context.home);
   const species = useSpecies();
   const serverCheck = useDrainCheck(checkId);
   const { items } = useFieldQueue();
   const now = new Date();
 
-  const back = () => navigate(-1);
+  const back = leave;
   let check: KnownCheck | null = null;
   if (checkId !== undefined) {
     check =
@@ -84,7 +95,13 @@ export function CheckScreen() {
       ) ?? null;
     // A queued create is not on the server yet: wait for the answer only when nothing is queued.
     if (check === null && serverCheck.isPending) return <Spinner />;
-    if (check === null) return <Notice onBack={back}>Deze controle is niet gevonden.</Notice>;
+    if (check === null) {
+      return serverCheck.isError && apiErrorCode(serverCheck.error) !== "not_found" ? (
+        <Notice onBack={back}>De controle kan nu niet laden. Probeer het later opnieuw.</Notice>
+      ) : (
+        <Notice onBack={back}>Deze controle is niet gevonden.</Notice>
+      );
+    }
   }
   const drain = context.drain(check?.drainId ?? drainId ?? "");
   if (drain === null) return <Notice onBack={back}>Deze put is niet gevonden.</Notice>;
@@ -155,7 +172,7 @@ function CheckFlow({
     param === "animals" || param === "failed" ? param : instructionDue ? "instruction" : "choose";
 
   const goTo = (next: "animals" | "failed") =>
-    navigate({ search: `?step=${next}` }, { state: { depth: depth + 1 } });
+    navigate({ search: `?step=${next}` }, { state: nextStepState(location.state, location) });
   const goBack = () =>
     depth > 0 ? navigate(-1) : navigate({ search: "" }, { replace: true, state: location.state });
   const instructionDone = () => {
@@ -190,7 +207,10 @@ function CheckFlow({
   if (step === "instruction" && instruction && drain.type) {
     return (
       <div className={frame}>
-        <CheckTitleBar left={{ label: "Annuleer", onClick: saver.leave }} title={title} />
+        <CheckTitleBar
+          left={{ label: "Annuleer", onClick: saver.leave, disabled: busy }}
+          title={title}
+        />
         <DrainTypeInstruction
           type={drain.type}
           instruction={instruction}
@@ -204,13 +224,17 @@ function CheckFlow({
   if (step === "choose") {
     return (
       <div className={frame}>
-        <CheckTitleBar left={{ label: "Annuleer", onClick: saver.leave }} title={title} />
+        <CheckTitleBar
+          left={{ label: "Annuleer", onClick: saver.leave, disabled: busy }}
+          title={title}
+        />
         <CheckChoice
           municipalId={drain.municipalId}
           street={street}
           lastCheck={lastCheckLine(drain, now)}
           {...(check ? { current: check.outcome } : {})}
           busy={busy}
+          pending={saver.pending === "remove" ? null : saver.pending}
           onAnimals={() => choose("animals")}
           onEmpty={() => choose("empty")}
           onFailed={() => choose("failed")}
@@ -246,12 +270,13 @@ function CheckFlow({
   return (
     <div className={frame}>
       <CheckTitleBar
-        left={{ label: "Terug", onClick: goBack }}
+        left={{ label: "Terug", onClick: goBack, disabled: busy }}
         title={outcome === "animals" ? "Dieren" : "Niet gelukt"}
         right={{
           label: "Bewaar",
           onClick: () => void submit(outcome),
           disabled: busy || !isComplete(draft, outcome),
+          pending: busy,
         }}
       />
       {outcome === "animals" ? (
@@ -273,7 +298,7 @@ function CheckFlow({
         </Label>
         <textarea
           id="check-note"
-          maxLength={500}
+          maxLength={NOTE_MAX_LENGTH}
           rows={3}
           value={draft.note}
           onChange={(event) => dispatch({ type: "note", note: event.target.value })}

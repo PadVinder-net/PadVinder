@@ -20,3 +20,4 @@ type Story = StoryObj<typeof meta>;
 
 export const New: Story = {};
 export const Edit: Story = { args: { current: "empty" } };
+export const Saving: Story = { args: { busy: true, pending: "empty" } };
