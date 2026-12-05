@@ -1,0 +1,302 @@
+import type { AppMapDrain } from "@padvinder/contracts";
+import {
+  appMapDrainsFixture,
+  appMapOwnCheck,
+  meFixture,
+  speciesFixture,
+} from "@padvinder/contracts/fixtures";
+import { speciesPicture } from "@padvinder/ui";
+import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
+import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
+import type { DevicePosition, PositionState } from "../../hooks/use-position";
+import type { CheckContext } from "../round/round-context";
+import { CheckScreen } from "./check-screen";
+
+const { enqueue, showToast } = vi.hoisted(() => ({ enqueue: vi.fn(), showToast: vi.fn() }));
+vi.mock("../../lib/field-queue/field-queue-provider", () => ({
+  useFieldQueue: () => ({ items: [], waiting: [], refused: [], online: true, enqueue }),
+}));
+vi.mock("@padvinder/ui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@padvinder/ui")>()),
+  showToast,
+}));
+
+const [drain1, drain2, , drain4] = appMapDrainsFixture as [
+  AppMapDrain,
+  AppMapDrain,
+  AppMapDrain,
+  AppMapDrain,
+];
+const activeSpecies = speciesFixture.filter((species) => species.active);
+const NOW = new Date("2027-03-12T20:30:00+01:00");
+
+let state: PositionState;
+let waitForFix: Mock<(ms: number) => Promise<DevicePosition | null>>;
+let context: CheckContext;
+
+function contextOf(roundId: string | null): CheckContext {
+  return {
+    roundId,
+    organizationId: "org-1",
+    position: { latest: () => state, waitForFix },
+    drain: (id) => appMapDrainsFixture.find((drain) => drain.id === id) ?? null,
+    instructionsSeen: new Set(),
+    markInstructionSeen(type) {
+      this.instructionsSeen.add(type);
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  state = { status: "off" };
+  waitForFix = vi.fn(async () => null);
+  context = contextOf(null);
+  enqueue.mockReset();
+  enqueue.mockResolvedValue(undefined);
+  showToast.mockReset();
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/species": { species: speciesFixture },
+    "/api/organizations/org-1/animal-suggestions": {
+      suggestions: [{ kind: "other", otherName: "muis", uses: 3 }],
+    },
+    [`/api/drain-checks/${appMapOwnCheck.id}`]: appMapOwnCheck,
+  });
+});
+afterEach(() => vi.useRealTimers());
+
+function open(path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <p>Thuis</p> },
+      {
+        element: <Outlet context={context} />,
+        children: [
+          { path: "check/:drainId", element: <CheckScreen /> },
+          { path: "checks/:checkId/edit", element: <CheckScreen /> },
+        ],
+      },
+    ],
+    { initialEntries: ["/", path], initialIndex: 1 },
+  );
+  const view = render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { router, ...view };
+}
+
+const user = () => userEvent.setup();
+const queued = (): FieldQueueItem => enqueue.mock.calls[0]![0] as FieldQueueItem;
+const body = () => queued().request.body as Record<string, unknown>;
+
+test("Leeg saves at once with a new ID, the tap's moment and the position", async () => {
+  state = {
+    status: "showing",
+    position: { longitude: 5.1, latitude: 52.2, accuracyM: 8, at: NOW.getTime() - 4000 },
+  };
+  const { router } = open(`/check/${drain1.id}`);
+  await user().click(await screen.findByRole("button", { name: /^Leeg/ }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+  expect(queued().kind).toBe("drainCheck.create");
+  expect(body()).toMatchObject({
+    id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    drainId: drain1.id,
+    roundId: null,
+    observedAt: NOW.toISOString(),
+    outcome: "empty",
+    animals: [],
+    location: { longitude: 5.1, latitude: 52.2, accuracyM: 8 },
+  });
+  expect(queued().subject).toMatchObject({
+    drainId: drain1.id,
+    municipalId: "VBS-001",
+    outcome: "empty",
+  });
+  expect(showToast).toHaveBeenCalledWith("Controle van put VBS-001 is bewaard.");
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("saves without a position when none comes in 5 seconds", async () => {
+  state = { status: "waiting" };
+  open(`/check/${drain1.id}`);
+  await user().click(await screen.findByRole("button", { name: /^Leeg/ }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(waitForFix).toHaveBeenCalledWith(5000);
+  expect(body().location).toBeNull();
+});
+
+test("Dieren: Bewaar is grey until one animal is counted; Terug keeps the counts; Leeg after Terug drops them", async () => {
+  const u = user();
+  open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  const save = screen.getByRole("button", { name: "Bewaar" });
+  expect(save).toBeDisabled();
+  const tile = screen.getByRole("group", { name: activeSpecies[0]!.dutchName });
+  await u.click(within(tile).getByRole("button", { name: /\+1 levend/ }));
+  expect(save).toBeEnabled();
+
+  await u.click(screen.getByRole("button", { name: "Terug" }));
+  expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
+  await u.click(screen.getByRole("button", { name: /^Dieren/ }));
+  expect(screen.getByRole("button", { name: "Bewaar" })).toBeEnabled();
+
+  await u.click(screen.getByRole("button", { name: "Terug" }));
+  await u.click(screen.getByRole("button", { name: /^Niet gelukt/ }));
+  await u.click(screen.getByRole("button", { name: "Terug" }));
+  await u.click(screen.getByRole("button", { name: /^Dieren/ }));
+  expect(screen.getByRole("button", { name: "Bewaar" })).toBeDisabled();
+
+  await u.click(screen.getByRole("button", { name: "Terug" }));
+  await u.click(screen.getByRole("button", { name: /^Leeg/ }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(body().animals).toEqual([]);
+});
+
+test("Niet gelukt: Anders needs a text before Bewaar", async () => {
+  const u = user();
+  open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Niet gelukt/ }));
+  const save = screen.getByRole("button", { name: "Bewaar" });
+  expect(save).toBeDisabled();
+  await u.click(screen.getByRole("radio", { name: "Anders" }));
+  expect(save).toBeDisabled();
+  await u.type(screen.getByLabelText("Wat ging er mis?"), "hond");
+  expect(save).toBeEnabled();
+  await u.type(screen.getByLabelText("Opmerking (optioneel)"), "later");
+  await u.click(save);
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(body()).toMatchObject({
+    outcome: "failed",
+    failureReason: "other",
+    failureText: "hond",
+    note: "later",
+    animals: [],
+  });
+});
+
+test("the back gesture on step 2 returns to step 1 with the counts", async () => {
+  const u = user();
+  const { router } = open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  expect(router.state.location.search).toBe("?step=animals");
+  const tile = screen.getByRole("group", { name: activeSpecies[0]!.dutchName });
+  await u.click(within(tile).getByRole("button", { name: /\+1 dood/ }));
+  await router.navigate(-1);
+  expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
+  await u.click(screen.getByRole("button", { name: /^Dieren/ }));
+  expect(screen.getByRole("button", { name: "Bewaar" })).toBeEnabled();
+  // Saving from step 2 leaves the screen, not just the step.
+  await u.click(screen.getByRole("button", { name: "Bewaar" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+});
+
+test("edit mode: title Wijzig controle, the current outcome marked, Leeg sends a change", async () => {
+  const u = user();
+  const check = {
+    ...appMapOwnCheck,
+    outcome: "failed" as const,
+    failureReason: "traffic" as const,
+  };
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/species": { species: speciesFixture },
+    "/api/organizations/org-1/animal-suggestions": { suggestions: [] },
+    [`/api/drain-checks/${check.id}`]: check,
+  });
+  const { router } = open(`/checks/${check.id}/edit`);
+  expect(await screen.findByRole("heading", { name: "Wijzig controle" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Niet gelukt/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await u.click(screen.getByRole("button", { name: /^Leeg/ }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(queued().kind).toBe("drainCheck.change");
+  expect(queued().request).toMatchObject({
+    method: "PATCH",
+    path: `/api/drain-checks/${check.id}`,
+    body: { outcome: "empty", animals: [], failureReason: null, failureText: null },
+  });
+  expect(queued().subject).toMatchObject({ checkId: check.id, outcome: "empty" });
+  expect(showToast).toHaveBeenCalledWith("Controle van put VBS-001 is gewijzigd.");
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("Verwijder controle asks, then queues a removal", async () => {
+  const u = user();
+  const { router } = open(`/checks/${appMapOwnCheck.id}/edit`);
+  await u.click(await screen.findByRole("button", { name: "Verwijder controle" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText("Weet je zeker dat je deze controle verwijdert?")).toBeVisible();
+  expect(enqueue).not.toHaveBeenCalled();
+  await u.click(within(dialog).getByRole("button", { name: "Verwijder controle" }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(queued().kind).toBe("drainCheck.remove");
+  expect(queued().request).toMatchObject({
+    method: "DELETE",
+    path: `/api/drain-checks/${appMapOwnCheck.id}`,
+  });
+  expect(showToast).toHaveBeenCalledWith("Controle van put VBS-001 is verwijderd.");
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("the instruction shows once per type per round, never for a type without one", async () => {
+  context = contextOf("round-1");
+  const u = user();
+  const first = open(`/check/${drain1.id}`);
+  expect(await screen.findByText("Zo open je deze put")).toBeInTheDocument();
+  expect(screen.getByText("Type: kolk 300x500")).toBeInTheDocument();
+  await u.click(screen.getByRole("button", { name: "Sla over" }));
+  expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
+  first.unmount();
+
+  const second = open(`/check/${drain2.id}`);
+  expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
+  expect(screen.queryByText("Zo open je deze put")).toBeNull();
+  second.unmount();
+
+  open(`/check/${drain4.id}`);
+  expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
+  expect(screen.queryByText("Zo open je deze put")).toBeNull();
+});
+
+test("a check on its own never shows the instruction", async () => {
+  open(`/check/${drain1.id}`);
+  expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
+  expect(screen.queryByText("Zo open je deze put")).toBeNull();
+});
+
+test("an other animal added from the sheet becomes a tile with the general picture", async () => {
+  const u = user();
+  open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  await u.click(screen.getByRole("button", { name: "Ander dier…" }));
+  await u.type(await screen.findByLabelText("Zoek een dier"), "wezel");
+  await u.click(await screen.findByRole("button", { name: "'wezel' toevoegen als ander dier" }));
+  const tile = await screen.findByRole("group", { name: "wezel" });
+  expect(tile.querySelector("img")).toHaveAttribute("src", speciesPicture(null));
+  // The sheet also offers Onbekend and the organization's other names.
+  await u.click(screen.getByRole("button", { name: "Ander dier…" }));
+  expect(await screen.findByRole("button", { name: "Voeg Onbekend toe" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Voeg muis toe" })).toBeInTheDocument();
+});
+
+test("a failed enqueue keeps the screen and says so", async () => {
+  enqueue.mockRejectedValue(new Error("IndexedDB"));
+  const { router } = open(`/check/${drain1.id}`);
+  await user().click(await screen.findByRole("button", { name: /^Leeg/ }));
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith("Je controle is niet bewaard. Probeer het opnieuw."),
+  );
+  expect(showToast).not.toHaveBeenCalledWith("Controle van put VBS-001 is bewaard.");
+  expect(router.state.location.pathname).toBe(`/check/${drain1.id}`);
+  expect(screen.getByRole("button", { name: /^Leeg/ })).toBeEnabled();
+});

@@ -1,0 +1,22 @@
+import type { AppMapDrain, RoundDrain } from "@padvinder/contracts";
+import { useOutletContext } from "react-router";
+import type { DevicePosition, PositionState } from "../../hooks/use-position";
+
+/** What a layout gives the check screen through the outlet context. */
+export type CheckContext = {
+  /** The round the check belongs to; null for a check on its own. */
+  roundId: string | null;
+  organizationId: string;
+  position: {
+    latest(): PositionState;
+    waitForFix(ms: number): Promise<DevicePosition | null>;
+  };
+  drain(id: string): RoundDrain | AppMapDrain | null;
+  /** The drain types whose instruction was shown or skipped in this round. */
+  instructionsSeen: Set<string>;
+  markInstructionSeen(type: string): void;
+};
+
+export function useCheckContext(): CheckContext {
+  return useOutletContext<CheckContext>();
+}

@@ -15,6 +15,8 @@ import { ProfileScreen } from "./screens/more/profile-screen";
 import { ReportProblemScreen } from "./screens/more/report-problem-screen";
 import { SafetyTestScreen } from "./screens/more/safety-test-screen";
 import { SystemScreen } from "./screens/more/system-screen";
+import { CheckScreen } from "./screens/check/check-screen";
+import { StandaloneCheckLayout } from "./screens/check/standalone-check-layout";
 import { ResultsScreen } from "./screens/results-screen";
 import { TonightScreen } from "./screens/tonight-screen";
 
@@ -53,6 +55,14 @@ export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
         {
           element: <AppLayout />,
           children: [...(dev ? [{ path: "dev/crash", element: <DevCrash /> }] : []), ...screens],
+        },
+        // Full screen, outside the tabs: a check of one drain without a round.
+        {
+          element: <StandaloneCheckLayout />,
+          children: [
+            { path: "check/:drainId", element: <CheckScreen /> },
+            { path: "checks/:checkId/edit", element: <CheckScreen /> },
+          ],
         },
       ],
     },
