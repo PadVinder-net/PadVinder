@@ -301,6 +301,11 @@ export {
   type AnimalGridProps,
   type AnimalTileModel,
 } from "./components/drain-check/animal-grid";
+export {
+  OtherAnimalSheet,
+  type OtherAnimalEntry,
+  type OtherAnimalSheetProps,
+} from "./components/drain-check/other-animal-sheet";
 export { FailureReasons, type FailureReasonsProps } from "./components/drain-check/failure-reasons";
 export {
   DrainTypeInstruction,
