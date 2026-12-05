@@ -385,6 +385,7 @@ function EditorBody({
         </div>
       </div>
       <MapSplitLayout
+        mapShare="half"
         table={
           <div className="flex flex-col gap-6">
             <TransectFields

@@ -23,3 +23,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Wide: Story = { parameters: { visualViewport: { width: 1280, height: 800 } } };
 export const Narrow: Story = {};
+export const WideHalf: Story = {
+  args: { mapShare: "half" },
+  parameters: { visualViewport: { width: 1280, height: 800 } },
+};

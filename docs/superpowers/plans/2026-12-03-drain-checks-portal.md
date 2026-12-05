@@ -213,3 +213,10 @@ Recorded while building. One line each: what, and why.
 - `TransectTable` has a column `Laatste controle` right of `Status`, for drain routes only, with the age only (`lastCheckAgeText`), empty while the route is walked; `Status` holds only the chip: the maintainer's review.
 - In `TransectTable` the `Wordt nu gelopen door …` lines moved into a tooltip on the chip (new shadcn `ui/tooltip.tsx`), which is focusable and carries them as its description; `RouteStatusSummary` keeps them visible under the title of `/transects/{id}` and got its own stories: the maintainer's review.
 - The `gewijzigd` badge in `DrainChecksPanel` is smaller, white on grey, and last in the `Uitkomst` cell on a line of its own: the maintainer's review.
+
+5 December 2026, after review by the maintainer:
+
+- `DrainPopup`'s close button (`.drain-popup` in `packages/ui/src/styles.css`) is twice as large and as far from the right edge as from the top: the maintainer's review.
+- `DrainPopup` shows the address beside the number, then a grid (`<dl>`) of name and value: Type, Trajecten, Status, Laatste controle (the age only, `lastCheckAgeText`) and, when present, Laatste poging (`failedAttemptText`): the maintainer's review.
+- `StatusChip` takes the font size and line height of the text around it, with no size set where it is used: the maintainer's review.
+- `MapSplitLayout` gives the map a third of a wide screen; the transect editor keeps half through `mapShare="half"`, for drawing on the map: the maintainer's review.

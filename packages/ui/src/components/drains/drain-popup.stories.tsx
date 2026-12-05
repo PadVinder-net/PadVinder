@@ -50,3 +50,14 @@ export const OnTheMap: Story = {
     </MapView>
   ),
 };
+
+const failedLater = drainTableFixture.find((drain) => drain.municipalId === "VBS-002");
+if (!failedLater) throw new Error("The fixture has no drain VBS-002.");
+
+export const WithFailedAttempt: Story = {
+  args: {
+    ...OnTheMap.args,
+    drain: { ...OnTheMap.args.drain, municipalId: "VBS-002", checkStatus: failedLater.checkStatus },
+  },
+  render: OnTheMap.render,
+};
