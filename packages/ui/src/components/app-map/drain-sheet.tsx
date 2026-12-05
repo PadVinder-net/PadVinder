@@ -15,8 +15,7 @@ export type DrainSheetProps = {
   now?: Date;
   /** The person's own checks of this drain, as the screens know them. */
   ownChecks?: KnownCheck[];
-  /** Without it the sheet has no Controleer button. */
-  onCheck?(): void;
+  onCheck(): void;
   onEditCheck?(checkId: string): void;
   /** Without it the drain's routes are plain text, as on the round screen. */
   onOpenTransect?(id: string): void;
@@ -52,15 +51,13 @@ export function DrainSheet({
       onHeight={onHeight}
       placement={placement}
       footer={
-        onCheck && (
-          <button
-            type="button"
-            onClick={onCheck}
-            className="mt-2 min-h-14 w-full cursor-pointer rounded-md bg-foreground px-4 text-lg font-semibold text-background focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            Controleer
-          </button>
-        )
+        <button
+          type="button"
+          onClick={onCheck}
+          className="mt-2 min-h-14 w-full cursor-pointer rounded-md bg-foreground px-4 text-lg font-semibold text-background focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          Controleer
+        </button>
       }
     >
       <div className="flex flex-col gap-1 pb-2 text-base">

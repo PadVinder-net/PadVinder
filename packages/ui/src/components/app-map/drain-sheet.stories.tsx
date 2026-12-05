@@ -10,6 +10,7 @@ const meta = {
     drain: appMapDrainsFixture[1]!,
     now: roundNow,
     onOpenTransect: () => {},
+    onCheck: () => {},
     onClose: () => {},
   },
   parameters: { layout: "fullscreen" },
@@ -43,7 +44,6 @@ export const CheckedWithOwnCheck: Story = {
       failedThreeTimes: false,
     }),
     ownChecks: [{ ...appMapOwnCheck, pending: false }],
-    onCheck: () => {},
     onEditCheck: () => {},
   },
 };
@@ -59,10 +59,9 @@ export const FailedAttemptAfterCheck: Story = {
       },
       failedThreeTimes: false,
     }),
-    onCheck: () => {},
   },
 };
 /** On the round screen: no tab bar under it, and the routes are not links. */
 export const OnTheRoundScreen: Story = {
-  args: { placement: "bottom", onOpenTransect: undefined, onCheck: () => {} },
+  args: { placement: "bottom", onOpenTransect: undefined },
 };

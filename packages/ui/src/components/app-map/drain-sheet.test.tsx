@@ -8,7 +8,14 @@ const [, drainOnTwoRoutes, , , , drainWithoutAnything] = appMapDrainsFixture;
 
 test("a drain sheet shows the number, street, type and its routes; only shown routes are buttons", async () => {
   const open = vi.fn();
-  render(<DrainSheet drain={drainOnTwoRoutes!} onOpenTransect={open} onClose={() => {}} />);
+  render(
+    <DrainSheet
+      onCheck={() => {}}
+      drain={drainOnTwoRoutes!}
+      onOpenTransect={open}
+      onClose={() => {}}
+    />,
+  );
   expect(screen.getByRole("heading", { name: /^Put VBS-002/ })).toBeVisible();
   expect(screen.getByText("Esdoornlaan, bij 14")).toBeVisible();
   expect(screen.getByText("Type: kolk 300x500")).toBeVisible();
@@ -19,7 +26,14 @@ test("a drain sheet shows the number, street, type and its routes; only shown ro
 });
 
 test("a drain without street or type leaves both lines out", () => {
-  render(<DrainSheet drain={drainWithoutAnything!} onOpenTransect={() => {}} onClose={() => {}} />);
+  render(
+    <DrainSheet
+      onCheck={() => {}}
+      drain={drainWithoutAnything!}
+      onOpenTransect={() => {}}
+      onClose={() => {}}
+    />,
+  );
   expect(screen.getByRole("heading", { name: /^Put VBS-006/ })).toBeVisible();
   expect(screen.queryByText(/Type:/)).toBeNull();
   expect(screen.queryByText("–")).toBeNull();
@@ -28,11 +42,17 @@ test("a drain without street or type leaves both lines out", () => {
 
 test("the organization line shows only when given", () => {
   const { rerender } = render(
-    <DrainSheet drain={drainOnTwoRoutes!} onOpenTransect={() => {}} onClose={() => {}} />,
+    <DrainSheet
+      onCheck={() => {}}
+      drain={drainOnTwoRoutes!}
+      onOpenTransect={() => {}}
+      onClose={() => {}}
+    />,
   );
   expect(screen.queryByText("Paddentrek Voorbeeldstad")).toBeNull();
   rerender(
     <DrainSheet
+      onCheck={() => {}}
       drain={drainOnTwoRoutes!}
       organizationName="Paddentrek Voorbeeldstad"
       onOpenTransect={() => {}}
@@ -44,7 +64,14 @@ test("the organization line shows only when given", () => {
 
 test("the close button is labelled Sluit", async () => {
   const close = vi.fn();
-  render(<DrainSheet drain={drainOnTwoRoutes!} onOpenTransect={() => {}} onClose={close} />);
+  render(
+    <DrainSheet
+      onCheck={() => {}}
+      drain={drainOnTwoRoutes!}
+      onOpenTransect={() => {}}
+      onClose={close}
+    />,
+  );
   expect(screen.getByRole("region", { name: /^Put VBS-002/ })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Sluit" }));
   expect(close).toHaveBeenCalledOnce();
@@ -91,7 +118,13 @@ test("the sheet shows the chip, the last check and Controleer", async () => {
 
 test("a drain never checked says so", () => {
   render(
-    <DrainSheet drain={drainOnTwoRoutes!} now={now} onOpenTransect={() => {}} onClose={() => {}} />,
+    <DrainSheet
+      onCheck={() => {}}
+      drain={drainOnTwoRoutes!}
+      now={now}
+      onOpenTransect={() => {}}
+      onClose={() => {}}
+    />,
   );
   expect(screen.getByText("Nog niet gecontroleerd")).toBeVisible();
 });
@@ -100,6 +133,7 @@ test("an own check shows its pencil only before mayChangeUntil", async () => {
   const edit = vi.fn();
   const { rerender } = render(
     <DrainSheet
+      onCheck={() => {}}
       drain={drainOnTwoRoutes!}
       now={now}
       ownChecks={[ownCheck]}
@@ -113,6 +147,7 @@ test("an own check shows its pencil only before mayChangeUntil", async () => {
   expect(edit).toHaveBeenCalledWith("c1");
   rerender(
     <DrainSheet
+      onCheck={() => {}}
       drain={drainOnTwoRoutes!}
       now={new Date("2027-03-14T12:00:00+01:00")}
       ownChecks={[ownCheck]}
@@ -133,6 +168,7 @@ test("the failed attempt shows only when newer than the last check", () => {
   const base = drainOnTwoRoutes!.checkStatus;
   const { rerender } = render(
     <DrainSheet
+      onCheck={() => {}}
       drain={{
         ...drainOnTwoRoutes!,
         checkStatus: { ...base, lastCheckedAt: "2027-03-01T19:00:00+01:00", lastAttempt: attempt },
@@ -145,6 +181,7 @@ test("the failed attempt shows only when newer than the last check", () => {
   expect(screen.getByText("Laatste poging: niet gelukt (auto op de put), vandaag")).toBeVisible();
   rerender(
     <DrainSheet
+      onCheck={() => {}}
       drain={{
         ...drainOnTwoRoutes!,
         checkStatus: { ...base, lastCheckedAt: "2027-03-12T19:30:00+01:00", lastAttempt: attempt },
@@ -158,7 +195,14 @@ test("the failed attempt shows only when newer than the last check", () => {
 });
 
 test("without onOpenTransect the routes are plain text, and the sheet can sit at the bottom", () => {
-  render(<DrainSheet drain={drainOnTwoRoutes!} onClose={() => {}} placement="bottom" />);
+  render(
+    <DrainSheet
+      onCheck={() => {}}
+      drain={drainOnTwoRoutes!}
+      onClose={() => {}}
+      placement="bottom"
+    />,
+  );
   expect(screen.getByText("Rondje Noord · Noord")).toBeVisible();
   expect(screen.queryByRole("button", { name: /·/ })).toBeNull();
   expect(screen.getByRole("region", { name: "Put VBS-002" })).toHaveAttribute(

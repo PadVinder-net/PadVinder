@@ -1,7 +1,8 @@
-import type { AppMap } from "@padvinder/contracts";
+import { seasonOf, type AppMap } from "@padvinder/contracts";
 import {
   appMapDrainsFixture,
   appMapFixture,
+  appMapOwnCheck,
   appMapRondjeNoord,
   appMapTransectsFixture,
   appMapTwoOrganizationsFixture,
@@ -550,4 +551,52 @@ test("with location allowed, the watch starts again when the page becomes visibl
   } finally {
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   }
+});
+
+const clearedMe = {
+  ...meFixture,
+  safetyClearance: { season: seasonOf(new Date()), passedAt: new Date().toISOString() },
+};
+
+test("Controleer in a drain sheet opens the check of that drain", async () => {
+  mockFetch({ "/api/me": clearedMe, "/api/map": appMapFixture });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  const sheet = await screen.findByRole("region", { name: "Put VBS-001" });
+  await userEvent.click(within(sheet).getByRole("button", { name: "Controleer" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/app/check/${drain1!.id}`));
+});
+
+test("without a clearance Controleer shows the safety test sheet first", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  const sheet = await screen.findByRole("region", { name: "Put VBS-001" });
+  await userEvent.click(within(sheet).getByRole("button", { name: "Controleer" }));
+  expect(await screen.findByText(/Doe eerst de veiligheidstoets/)).toBeVisible();
+  expect(router.state.location.pathname).toBe("/app/map");
+});
+
+test("the pencil of the person's own check opens the edit screen", async () => {
+  const map: AppMap = {
+    organizations: appMapFixture.organizations.map((organization) => ({
+      ...organization,
+      drains: organization.drains.map((drain) =>
+        drain.id === drain1!.id ? { ...drain, ownChecks: [appMapOwnCheck] } : drain,
+      ),
+    })),
+  };
+  mockFetch({ "/api/me": clearedMe, "/api/map": map });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  const sheet = await screen.findByRole("region", { name: "Put VBS-001" });
+  await userEvent.click(
+    within(sheet).getByRole("button", { name: "Wijzig je controle van put VBS-001" }),
+  );
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/app/checks/${appMapOwnCheck.id}/edit`),
+  );
 });

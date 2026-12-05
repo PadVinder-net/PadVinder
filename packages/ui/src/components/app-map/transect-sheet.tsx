@@ -11,8 +11,8 @@ export type TransectSheetProps = {
   organizationName?: string;
   /** The moment ages are read against; defaults to the present. */
   now?: Date;
-  /** Without it the sheet has no Start ronde button. */
-  onStartRound?(): void;
+  /** Shown for a route of kind `drain` only. */
+  onStartRound(): void;
   onClose(): void;
   onHeight?(px: number): void;
 };
@@ -39,8 +39,7 @@ export function TransectSheet({
       onClose={onClose}
       onHeight={onHeight}
       footer={
-        transect.kind === "drain" &&
-        onStartRound && (
+        transect.kind === "drain" && (
           <button
             type="button"
             onClick={onStartRound}

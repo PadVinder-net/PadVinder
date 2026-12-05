@@ -7,7 +7,13 @@ import { TransectSheet } from "./transect-sheet";
 const [rondjeNoord] = appMapTransectsFixture;
 
 test("a route sheet says puttenroute, the drain count and the length", () => {
-  render(<TransectSheet transect={{ ...rondjeNoord!, drainCount: 1 }} onClose={() => {}} />);
+  render(
+    <TransectSheet
+      onStartRound={() => {}}
+      transect={{ ...rondjeNoord!, drainCount: 1 }}
+      onClose={() => {}}
+    />,
+  );
   expect(screen.getByRole("heading", { name: /^Rondje Noord/ })).toBeVisible();
   expect(screen.getByText("Puttenroute · Noord")).toBeVisible();
   expect(screen.getByText("1 put · 820 m")).toBeVisible();
@@ -17,6 +23,7 @@ test("a route sheet says puttenroute, the drain count and the length", () => {
 test("a route of another kind shows only its working group", () => {
   render(
     <TransectSheet
+      onStartRound={() => {}}
       transect={{ ...rondjeNoord!, kind: "regular" }}
       organizationName="Paddentrek Voorbeeldstad"
       onClose={() => {}}
@@ -52,6 +59,7 @@ test("a drain route shows its chip, last check and Start ronde; a regular one ha
 test("each running round shows who walks it since when", () => {
   render(
     <TransectSheet
+      onStartRound={() => {}}
       transect={{
         ...rondjeNoord!,
         checkStatus: { status: "beingWalked", decidingAttemptAt: null },

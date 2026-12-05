@@ -17,6 +17,11 @@ import {
   type MapTarget,
 } from "@padvinder/ui/map";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
+import { useFieldQueue } from "../../lib/field-queue/field-queue-provider";
+import { knownChecks } from "../../lib/known-checks";
+import { useSafetyGate } from "../../safety/safety-gate";
+import { useStartRound } from "../round/use-start-round";
 import { locationAllowed } from "../../hooks/location-allowed";
 import { usePosition, type PositionState } from "../../hooks/use-position";
 import { locationIntroShown, markLocationIntroShown } from "./location-intro";
@@ -121,6 +126,10 @@ function MapWithSheets({
 }) {
   const { selected, open: openSelection, close: closeSelection } = useMapSelection();
   const { state: positionState, start, dismiss } = usePosition();
+  const navigate = useNavigate();
+  const { requireClearance } = useSafetyGate();
+  const { items } = useFieldQueue();
+  const { start: startRound, sheet: startSheet } = useStartRound();
   const [introOpen, setIntroOpen] = useState(false);
   const mapInstance = useRef<MapRef | null>(null);
   /** Set by a tap that asks for the position: the first position then moves the map, once. */
@@ -255,7 +264,9 @@ function MapWithSheets({
   const selectedTarget: MapTarget | null = sheet ? { kind: sheet.kind, id: selected!.id } : null;
 
   let sheetElement: ReactNode = null;
-  if (introOpen) {
+  if (startSheet) {
+    sheetElement = startSheet;
+  } else if (introOpen) {
     sheetElement = (
       <LocationIntroSheet
         onAccept={() => {
@@ -275,6 +286,11 @@ function MapWithSheets({
       <DrainSheet
         drain={sheet.drain}
         organizationName={organizationName(sheet.organization.name)}
+        ownChecks={knownChecks(sheet.drain.ownChecks, items, new Date()).filter(
+          (known) => known.drainId === sheet.drain.id,
+        )}
+        onCheck={() => requireClearance(() => void navigate(`/check/${sheet.drain.id}`))}
+        onEditCheck={(checkId) => void navigate(`/checks/${checkId}/edit`)}
         onOpenTransect={(id) => open({ kind: "transect", id })}
         onClose={() => close()}
         onHeight={setSheetHeight}
@@ -285,6 +301,7 @@ function MapWithSheets({
       <TransectSheet
         transect={sheet.transect}
         organizationName={organizationName(sheet.organization.name)}
+        onStartRound={() => startRound(sheet.transect)}
         onClose={() => close()}
         onHeight={setSheetHeight}
       />
