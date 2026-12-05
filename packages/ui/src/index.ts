@@ -319,6 +319,6 @@ export {
 export { RoundSummary, type RoundSummaryProps } from "./components/drain-check/round-summary";
 export { TonightCard, type TonightCardProps } from "./components/drain-check/tonight-card";
 export { NoticeBar, type NoticeBarProps } from "./components/drain-check/notice-bar";
-export type { KnownCheck, RoundRow, RoundSummaryModel } from "./lib/known-check";
+export type { KnownCheck, RoundRow, RoundRowDrain, RoundSummaryModel } from "./lib/known-check";
 export { SPECIES_PICTURES, speciesPicture } from "./lib/species-pictures";
 export { DRAIN_TYPE_INSTRUCTIONS } from "./lib/drain-type-instructions";

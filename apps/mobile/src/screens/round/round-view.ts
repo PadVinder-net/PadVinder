@@ -1,5 +1,5 @@
-import type { CreateDrainCheckRequest, RoundDetail, RoundDrain } from "@padvinder/contracts";
-import type { KnownCheck, RoundRow, RoundSummaryModel } from "@padvinder/ui";
+import type { RoundDetail, RoundDrain } from "@padvinder/contracts";
+import type { KnownCheck, RoundRow, RoundRowDrain, RoundSummaryModel } from "@padvinder/ui";
 import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
 import { knownChecks } from "../../lib/known-checks";
 
@@ -21,17 +21,15 @@ function totalsKey(animal: KnownCheck["animals"][number]): string {
 }
 
 /** A drain only a queued check knows: what its item holds, the rest empty. */
-function drainFromQueue(item: FieldQueueItem | undefined, drainId: string): RoundDrain {
-  const body = item?.request.body as CreateDrainCheckRequest | null | undefined;
+function drainFromQueue(item: FieldQueueItem | undefined, drainId: string): RoundRowDrain {
   return {
     id: drainId,
     municipalId: item?.subject.municipalId ?? "",
     type: null,
     street: null,
     houseNumber: null,
-    // Unknown until the server answers; the check's own position is the best guess.
-    longitude: body?.location?.longitude ?? 0,
-    latitude: body?.location?.latitude ?? 0,
+    longitude: null,
+    latitude: null,
     position: null,
   };
 }

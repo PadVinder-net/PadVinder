@@ -51,7 +51,6 @@ function checkIdOf(item: FieldQueueItem): string {
 export function knownChecks(
   server: readonly DrainCheck[],
   items: readonly FieldQueueItem[],
-  // Reserved for rules that depend on the clock; the 24 hours follow `observedAt`.
   _now: Date,
 ): KnownCheck[] {
   const checks = new Map<string, KnownCheck>(server.map((check) => [check.id, fromServer(check)]));

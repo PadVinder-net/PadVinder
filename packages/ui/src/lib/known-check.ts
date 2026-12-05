@@ -31,4 +31,10 @@ export type RoundSummaryModel = {
   }[];
 };
 
-export type RoundRow = { drain: RoundDrain; check: KnownCheck | null };
+/** A drain only a queued check knows has no position until the server answers. */
+export type RoundRowDrain = Omit<RoundDrain, "longitude" | "latitude"> & {
+  longitude: number | null;
+  latitude: number | null;
+};
+
+export type RoundRow = { drain: RoundRowDrain; check: KnownCheck | null };

@@ -193,3 +193,15 @@ test("a queued change of only the note keeps the outcome and animals", () => {
     { key: "unknown", kind: "unknown", alive: 2, dead: 0 },
   ]);
 });
+
+test("a queued create on a drain that already has a server check wins as the newer one", () => {
+  const view = roundView(
+    detail({ checks: [serverCheck({ id: "c1", drainId: "d1" })] }),
+    [create("d1")],
+    NOW,
+  );
+  expect(view.rows).toHaveLength(3);
+  expect(view.rows[0]?.check?.id).toBe("q-d1");
+  expect(view.checkedCount).toBe(1);
+  expect(view.summary).toMatchObject({ animals: 0, empty: 1, failed: 0 });
+});
