@@ -13,11 +13,10 @@ import { markLocationAllowed } from "../../hooks/location-allowed";
 import { useConnection } from "../../hooks/use-connection";
 import { useFieldQueue } from "../../lib/field-queue/field-queue-provider";
 import { startRoundItem, stopRoundItem } from "../../lib/field-queue/field-writes";
-import type { StartRoundRequest } from "@padvinder/contracts";
 import { newId } from "../../lib/new-id";
 import { useSafetyGate } from "../../safety/safety-gate";
 import { locationIntroShown, markLocationIntroShown } from "../map/location-intro";
-import { roundStoppedHere, stopIsWaiting, markRoundStopped } from "./use-reopen-running-round";
+import { markRoundStopped, ownRunningRound } from "./use-reopen-running-round";
 
 export const OFFLINE_START_TEXT = "Je bent offline. Start de ronde als je weer verbinding hebt.";
 export const ROUND_NOT_STARTED_TEXT = "Je ronde is niet gestart. Probeer het opnieuw.";
@@ -43,26 +42,8 @@ export function useStartRound(): { start(transect: AppMapTransect): void; sheet:
   const [step, setStep] = useState<Step | null>(null);
   const busy = useRef(false);
 
-  /** The person's running round: the server's, or a start still waiting in the queue. */
-  const runningRound = (): Running | null => {
-    const round = runningQuery.data?.round ?? null;
-    if (
-      round !== null &&
-      round.endedAt === null &&
-      !stopIsWaiting(items, round.id) &&
-      !roundStoppedHere(items, round.id)
-    ) {
-      return { id: round.id, name: round.transectName };
-    }
-    for (const item of items) {
-      if (item.kind !== "round.start" || item.state !== "waiting") continue;
-      const id = (item.request.body as StartRoundRequest).id;
-      if (!stopIsWaiting(items, id) && !roundStoppedHere(items, id)) {
-        return { id, name: item.subject.transectName ?? "" };
-      }
-    }
-    return null;
-  };
+  const runningRound = (): Running | null =>
+    ownRunningRound(runningQuery.data?.round ?? null, items);
 
   const begin = async (transect: AppMapTransect) => {
     if (!online) {

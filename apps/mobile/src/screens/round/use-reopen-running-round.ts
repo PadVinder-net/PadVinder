@@ -1,4 +1,5 @@
 import { getRunningRoundQueryKey, useRunningRound } from "@padvinder/api-client";
+import type { StartRoundRequest } from "@padvinder/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -66,6 +67,34 @@ function forgetRefusedStops(items: readonly FieldQueueItem[]): void {
   const stopped = readStopped();
   const kept = stopped.filter((roundId) => !stopIn(items, roundId, "refused"));
   if (kept.length !== stopped.length) writeStopped(kept);
+}
+
+export type OwnRunningRound = { id: string; name: string; startedAt: string };
+
+/**
+ * The person's running round: the server's, or a start still waiting in the queue, in both cases
+ * unless its stop waits in the queue or was confirmed here.
+ */
+export function ownRunningRound(
+  round: { id: string; endedAt: string | null; startedAt: string; transectName: string } | null,
+  items: readonly FieldQueueItem[],
+): OwnRunningRound | null {
+  if (
+    round !== null &&
+    round.endedAt === null &&
+    !stopIsWaiting(items, round.id) &&
+    !roundStoppedHere(items, round.id)
+  ) {
+    return { id: round.id, name: round.transectName, startedAt: round.startedAt };
+  }
+  for (const item of items) {
+    if (item.kind !== "round.start" || item.state !== "waiting") continue;
+    const body = item.request.body as StartRoundRequest;
+    if (!stopIsWaiting(items, body.id) && !roundStoppedHere(items, body.id)) {
+      return { id: body.id, name: item.subject.transectName ?? "", startedAt: body.startedAt };
+    }
+  }
+  return null;
 }
 
 /** True while Vanavond should say that the round goes on once the connection is back. */
