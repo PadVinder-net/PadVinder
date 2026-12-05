@@ -144,6 +144,29 @@ test("the card says Nog niet gecontroleerd, or who walks it since when", () => {
   expect(screen.queryByText(/Laatste controle/)).toBeNull();
 });
 
+test("with several running rounds the card shows the earliest by moment, not by text", () => {
+  render(
+    <TonightCard
+      transect={{
+        ...rondjeNoord!,
+        checkStatus: { status: "beingWalked", decidingAttemptAt: null },
+        runningRounds: [
+          // 20:30 in Amsterdam, written in UTC: earlier as text, later as a moment.
+          { ...appMapRunningRound, startedAt: "2027-03-12T19:30:00Z" },
+          {
+            ...appMapRunningRound,
+            person: { kind: "named", name: "Joris" },
+            startedAt: "2027-03-12T20:05:00+01:00",
+          },
+        ],
+      }}
+      now={roundNow}
+      onOpen={() => {}}
+    />,
+  );
+  expect(screen.getByText("Joris, sinds 20:05")).toBeVisible();
+});
+
 test("the notice bar shows title, text and an action", async () => {
   const act = vi.fn();
   render(

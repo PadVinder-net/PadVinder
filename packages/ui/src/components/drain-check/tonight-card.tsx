@@ -13,8 +13,8 @@ export type TonightCardProps = {
 
 export function TonightCard({ transect, now, onOpen }: TonightCardProps) {
   // Three lines: with several running rounds only the earliest shows.
-  const earliest = [...transect.runningRounds].sort((a, b) =>
-    a.startedAt.localeCompare(b.startedAt),
+  const earliest = [...transect.runningRounds].sort(
+    (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt),
   )[0];
   return (
     <button

@@ -189,9 +189,8 @@ test("a reload during the round reopens it", async ({ page }) => {
 
 test("a check made offline arrives when the network is back", async ({ page, context }) => {
   await grantSafetyClearance(volunteer);
+  // `startRound` waits for the round's answer, so its start has reached the server.
   await startRound(page);
-  // The start must have reached the server before the connection drops.
-  await expect(page.getByRole("status").filter({ hasText: "Versturen…" })).toHaveCount(0);
 
   await context.setOffline(true);
   await checkEmpty(page, "E2E-1");
