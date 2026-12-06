@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
 import { RootLayout } from "./components/root-layout";
+import { Spinner } from "./components/spinner";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
 import { MoreScreen } from "./screens/more-screen";
 import { MapSpinner } from "./screens/map/map-spinner";
@@ -15,6 +16,8 @@ import { ProfileScreen } from "./screens/more/profile-screen";
 import { ReportProblemScreen } from "./screens/more/report-problem-screen";
 import { SafetyTestScreen } from "./screens/more/safety-test-screen";
 import { SystemScreen } from "./screens/more/system-screen";
+import { CheckScreen } from "./screens/check/check-screen";
+import { StandaloneCheckLayout } from "./screens/check/standalone-check-layout";
 import { ResultsScreen } from "./screens/results-screen";
 import { TonightScreen } from "./screens/tonight-screen";
 
@@ -53,6 +56,38 @@ export function buildRoutes({ dev }: { dev: boolean }): RouteObject[] {
         {
           element: <AppLayout />,
           children: [...(dev ? [{ path: "dev/crash", element: <DevCrash /> }] : []), ...screens],
+        },
+        // Full screen, outside the tabs: a check of one drain without a round.
+        {
+          element: <StandaloneCheckLayout />,
+          children: [
+            { path: "check/:drainId", element: <CheckScreen /> },
+            { path: "checks/:checkId/edit", element: <CheckScreen /> },
+          ],
+        },
+        // Full screen over everything, the tabs included: the round, its summary and its checks.
+        // Lazy, so MapLibre loads only when a round opens.
+        {
+          path: "round/:roundId",
+          hydrateFallbackElement: <Spinner label="Laden" className="p-8" />,
+          lazy: () =>
+            import("./screens/round/round-layout").then((m) => ({ Component: m.RoundLayout })),
+          children: [
+            {
+              index: true,
+              lazy: () =>
+                import("./screens/round/round-screen").then((m) => ({ Component: m.RoundScreen })),
+            },
+            {
+              path: "summary",
+              lazy: () =>
+                import("./screens/round/round-summary-screen").then((m) => ({
+                  Component: m.RoundSummaryScreen,
+                })),
+            },
+            { path: "check/:drainId", element: <CheckScreen /> },
+            { path: "checks/:checkId/edit", element: <CheckScreen /> },
+          ],
         },
       ],
     },

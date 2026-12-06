@@ -1,5 +1,5 @@
 import type { MapTarget } from "@padvinder/ui/map";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 /** What the map's address can open: a drain or a route. */
@@ -11,6 +11,17 @@ type SheetState = { sheet: true };
 const isSheetEntry = (state: unknown) => (state as Partial<SheetState> | null)?.sheet === true;
 
 /**
+ * The selection of the Kaart tab when it was last shown, so switching tabs and back keeps it
+ * (the maintainer, 6 December 2026). In memory only: a reload starts without one.
+ */
+let rememberedSelection: MapSelection | null = null;
+
+/** Called when nobody is logged in, so the next person on this phone does not get it. */
+export function forgetMapSelection(): void {
+  rememberedSelection = null;
+}
+
+/**
  * The open sheet, kept in the address as `?drain=<id>` or `?transect=<id>`, so the phone's back
  * button closes it and a link can open one.
  *
@@ -18,6 +29,8 @@ const isSheetEntry = (state: unknown) => (state as Partial<SheetState> | null)?.
  *   between sheets never needs more than one back.
  * - `close` goes back when a tap pushed the entry; otherwise (a link that opened the app here, or
  *   `replace`) it removes the parameter in place, so back does not leave the app.
+ * - Opened without a selection in the address, it puts back the one the tab had when it was left,
+ *   in place, so closing that sheet removes the parameter and back does not leave the tab.
  */
 export function useMapSelection(): {
   selected: MapSelection | null;
@@ -48,6 +61,22 @@ export function useMapSelection(): {
   );
   const hasSheet = selected !== null;
   const sheetEntry = isSheetEntry(location.state);
+
+  // Read once, on the first render: the effect below overwrites the memory with this render's
+  // empty selection before the restored one arrives.
+  const restore = useRef(selected === null ? rememberedSelection : null);
+  useEffect(() => {
+    const target = restore.current;
+    restore.current = null;
+    if (target) void navigate({ search: searchWith(target) }, { replace: true });
+  }, [navigate, searchWith]);
+  useEffect(() => {
+    rememberedSelection = drain
+      ? { kind: "drain", id: drain }
+      : transect
+        ? { kind: "transect", id: transect }
+        : null;
+  }, [drain, transect]);
 
   const open = useCallback(
     (target: MapTarget) => {

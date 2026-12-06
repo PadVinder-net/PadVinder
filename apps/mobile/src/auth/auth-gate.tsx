@@ -10,11 +10,19 @@ import { AuthGateView, useBrowserMonitoringUser } from "@padvinder/ui";
 import { useMutationState } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { forgetRememberedViews } from "../screens/map/remembered-view";
+import { forgetMapSelection } from "../screens/map/use-map-selection";
 import { PasskeyConfirmationHost } from "./passkey-confirmation-host";
 import { ApplicantShell } from "./applicant-shell";
 import { FieldQueueProvider } from "../lib/field-queue/field-queue-provider";
 import { SafetyGateProvider } from "../safety/safety-gate";
 import { mailAppUrl, openMailApp } from "../hooks/open-mail-app";
+import { useConnection } from "../hooks/use-connection";
+
+/**
+ * The retry screen without a connection. It cannot know of a round yet: that needs `me` first.
+ */
+export const OFFLINE_COLD_START_TEXT =
+  "Je bent offline. Wat je hebt bewaard, blijft op je telefoon. PadVinder gaat verder als je weer verbinding hebt.";
 
 /** Keeps `me` and the requests current for as long as someone is logged in. */
 function AccessLiveUpdates() {
@@ -53,8 +61,24 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // the app was closed: the next person on this phone does not get the last one's map view.
   const loggedOut = me.data === null;
   useEffect(() => {
-    if (loggedOut) forgetRememberedViews();
+    if (!loggedOut) return;
+    forgetRememberedViews();
+    forgetMapSelection();
   }, [loggedOut]);
+  // A cold start without a connection ends on the retry screen. The query asks again by itself
+  // when the app comes to the front; the browser's `online` must make it ask too, so a running
+  // round reopens once the connection is back (design, "The round").
+  const failed = gate.state === "failed";
+  const { online } = useConnection();
+  // `fetch` rejects with a TypeError when the request did not reach the server.
+  const offline = !online || me.error instanceof TypeError;
+  const { refetch } = me;
+  useEffect(() => {
+    if (!failed) return;
+    const onOnline = () => void refetch();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [failed, refetch]);
   // Sentry's user: the account's ID while logged in, none after logging out.
   useBrowserMonitoringUser(me.data === undefined ? undefined : (me.data?.user.id ?? null));
   return (
@@ -68,6 +92,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <AuthGateView
         state={gate.state}
         onRetry={gate.retry}
+        failedText={offline ? OFFLINE_COLD_START_TEXT : undefined}
         login={{
           requestLoginCode,
           logInWithCode,

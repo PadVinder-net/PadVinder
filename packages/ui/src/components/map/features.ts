@@ -44,7 +44,8 @@ const collection = <G extends Point | LineString, P>(
   features: Feature<G, P>[],
 ): FeatureCollection<G, P> => ({ type: "FeatureCollection", features });
 
-function drainProperties(drain: MapDrain): DrainFeatureProperties {
+/** How a drain is drawn, on the map and in `DrainMarker`. */
+export function drainProperties(drain: Omit<MapDrain, "position">): DrainFeatureProperties {
   const color = drain.color ?? null;
   const base = { id: drain.id, label: null, labelColor: MAP_COLORS.label, ringImage: null };
   switch (drain.variant) {
@@ -66,6 +67,7 @@ function drainProperties(drain: MapDrain): DrainFeatureProperties {
         stroke: color ? MAP_COLORS.drainRing : MAP_COLORS.noTransectRing,
         strokeWidth: color ? 1.5 : 2,
         radius: 9,
+        ...(drain.next ? { stroke: MAP_COLORS.accent, strokeWidth: 4, radius: 12 } : {}),
       };
     case "along":
       return {

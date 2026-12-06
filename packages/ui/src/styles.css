@@ -78,3 +78,57 @@
   font-size: 1.5rem;
   line-height: 1;
 }
+
+/*
+ * The scroll shadow (`useScrollShadow`): an eased fade instead of a straight one, so the shadow
+ * has no visible edge where it ends. `--scroll-shadow-alpha` is its darkness where it starts; the
+ * stops follow an ease-out curve (a "scrim" gradient).
+ */
+:root {
+  --scroll-shadow-alpha: 0.15;
+  --scroll-shadow-stops:
+    rgb(0 0 0 / var(--scroll-shadow-alpha)) 0%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.738)) 19%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.541)) 34%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.382)) 47%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.278)) 56.5%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.194)) 65%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.126)) 73%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.075)) 80.2%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.042)) 86.1%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.021)) 91%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.008)) 95.2%,
+    rgb(0 0 0 / calc(var(--scroll-shadow-alpha) * 0.002)) 98.2%, rgb(0 0 0 / 0) 100%;
+}
+
+@utility scroll-shadow-down {
+  background-image: linear-gradient(to bottom, var(--scroll-shadow-stops));
+}
+
+@utility scroll-shadow-up {
+  background-image: linear-gradient(to top, var(--scroll-shadow-stops));
+}
+
+/* Opening and closing a `Collapsible`; Radix measures the content's height into the variable. */
+@theme {
+  --animate-collapsible-down: collapsible-down 200ms ease-out;
+  --animate-collapsible-up: collapsible-up 200ms ease-out;
+
+  @keyframes collapsible-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-collapsible-content-height);
+    }
+  }
+
+  @keyframes collapsible-up {
+    from {
+      height: var(--radix-collapsible-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}

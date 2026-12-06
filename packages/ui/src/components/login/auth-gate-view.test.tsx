@@ -41,6 +41,11 @@ test("failed shows the connection message and retries on a tap", async () => {
   expect(onRetry).toHaveBeenCalledOnce();
 });
 
+test("failed shows the app's own text when it gives one", () => {
+  renderView({ state: "failed", failedText: "Je bent offline." });
+  expect(screen.getByText("Je bent offline.")).toBeVisible();
+});
+
 test("login shows the login steps", () => {
   renderView({ state: "login" });
   expect(screen.getByRole("heading", { name: "Log in bij PadVinder" })).toBeVisible();

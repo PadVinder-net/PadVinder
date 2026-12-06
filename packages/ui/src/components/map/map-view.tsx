@@ -17,7 +17,10 @@ import { MapCompass } from "./map-compass";
 import { MapLayers, installMapImages } from "./map-layers";
 import { mapErrorOutcome } from "./map-error";
 import { MapLegend } from "./map-legend";
+import { confineLimits } from "./confine";
 import type {
+  MapBounds,
+  MapCamera,
   MapDrain,
   MapImportChange,
   MapInitialView,
@@ -101,6 +104,13 @@ export type MapViewProps = {
   bottomInset?: number;
   /** Where the person stands: a dot with the circle of its accuracy, under the drains. */
   location?: MapLocation | null;
+  /** Keeps the view on this box: zoomed out at most to show it whole, never panned past it, and
+   *  zoomed in at most to 10 meters across (`confineLimits`). */
+  confineTo?: MapBounds;
+  /** After the map loaded; the `ref` can move it from then on. */
+  onLoad?(): void;
+  /** Where the view came to rest after a move, to open there again later. */
+  onMoveEnd?(camera: MapCamera): void;
   /** Extra react-map-gl children: a Popup, a Source, a control. */
   children?: ReactNode;
   ref?: Ref<MapRef>;
@@ -182,6 +192,9 @@ export function MapView({
   controls,
   bottomInset,
   location,
+  confineTo,
+  onLoad,
+  onMoveEnd,
   children,
   ref,
 }: MapViewProps) {
@@ -237,6 +250,12 @@ export function MapView({
     overTarget && (onSelect || !onMapClick) ? "pointer" : onMapClick ? "crosshair" : undefined;
   // The map reads its start once; later changes of `view` are ignored.
   const [start] = useState(() => initialViewState(view));
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const measure = (target: MapLibreMap) => {
+    const container = target.getContainer();
+    setSize({ width: container.clientWidth, height: container.clientHeight });
+  };
+  const limits = confineTo && size ? confineLimits(confineTo, size.width, size.height) : undefined;
 
   return (
     <div
@@ -265,6 +284,8 @@ export function MapView({
         }}
         workerUrl={workerUrl}
         initialViewState={start}
+        maxBounds={limits?.maxBounds}
+        maxZoom={limits?.maxZoom}
         attributionControl={false}
         locale={MAP_LOCALE}
         fadeDuration={0}
@@ -302,7 +323,20 @@ export function MapView({
           if (!phone) event.target.touchZoomRotate.disableRotation();
           event.target.keyboard.disableRotation();
           installMapImages(event.target);
+          if (confineTo) measure(event.target);
           setMap(event.target);
+          onLoad?.();
+        }}
+        onMoveEnd={(event) => {
+          const { lng, lat } = event.target.getCenter();
+          onMoveEnd?.({
+            center: { longitude: lng, latitude: lat },
+            zoom: event.target.getZoom(),
+            bearing: event.target.getBearing(),
+          });
+        }}
+        onResize={(event) => {
+          if (confineTo) measure(event.target);
         }}
         onIdle={() => {
           if (!layersMounted.current) return;

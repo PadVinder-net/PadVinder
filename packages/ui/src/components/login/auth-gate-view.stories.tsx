@@ -32,3 +32,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = {};
 export const LoadFailed: Story = { args: { state: "failed" } };
+export const LoadFailedOffline: Story = {
+  args: {
+    state: "failed",
+    failedText:
+      "Je bent offline. Wat je hebt bewaard, blijft op je telefoon. PadVinder gaat verder als je weer verbinding hebt.",
+  },
+};
