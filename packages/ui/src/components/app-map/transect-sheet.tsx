@@ -1,4 +1,5 @@
 import type { AppMapTransect } from "@padvinder/contracts";
+import { Button } from "../ui/button";
 import { drainCountText } from "../../lib/drains";
 import { checkPersonText, lastCheckText } from "../../lib/drain-checks";
 import { formatLength, formatTime } from "../../lib/format";
@@ -40,13 +41,14 @@ export function TransectSheet({
       onHeight={onHeight}
       footer={
         transect.kind === "drain" && (
-          <button
+          <Button
             type="button"
+            size="lg"
             onClick={onStartRound}
-            className="mt-2 min-h-14 w-full cursor-pointer rounded-md bg-foreground px-4 text-lg font-semibold text-background focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="mt-2 h-14 w-full text-lg font-semibold"
           >
             Start ronde
-          </button>
+          </Button>
         )
       }
     >

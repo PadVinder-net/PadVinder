@@ -4,8 +4,6 @@ import { expect, test, vi } from "vitest";
 import { CheckChoice } from "./check-choice";
 
 const base = {
-  municipalId: "A-12",
-  street: "Dorpsstraat",
   lastCheck: "Laatste controle gisteren",
   busy: false,
   onAnimals: vi.fn(),
@@ -39,4 +37,12 @@ test("the pressed outcome shows a spinner", () => {
   expect(screen.getByRole("button", { name: /^Leeg/ })).toContainElement(
     screen.getByRole("status"),
   );
+});
+
+test("the last check follows the choices; the drain's name and street are in the title bar", () => {
+  render(<CheckChoice {...base} />);
+  const last = screen.getByText("Laatste controle gisteren");
+  const failed = screen.getByRole("button", { name: /Niet gelukt/ });
+  expect(failed.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText(/Put /)).toBeNull();
 });

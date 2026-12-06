@@ -72,7 +72,7 @@ async function startRound(page: Page, location: "Toon mijn locatie" | "Niet nu" 
   await tapStartRound(page);
   await page.getByRole("button", { name: location }).click();
   await expect(page).toHaveURL(/\/app\/round\/[^/]+$/);
-  await expect(page.getByText(/^Ronde sinds \d\d:\d\d · 0 van 3$/)).toBeVisible({
+  await expect(page.getByText(/^Gestart om \d\d:\d\d · 0 van 3 putten$/)).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -120,7 +120,7 @@ test("the test from the action sheet goes on to the round", async ({ page }) => 
 
   await page.getByRole("button", { name: "Niet nu" }).click();
   await expect(page).toHaveURL(/\/app\/round\/[^/]+$/);
-  await expect(page.getByText(/^Ronde sinds \d\d:\d\d · 0 van 3$/)).toBeVisible({
+  await expect(page.getByText(/^Gestart om \d\d:\d\d · 0 van 3 putten$/)).toBeVisible({
     timeout: 15_000,
   });
 });
@@ -152,16 +152,20 @@ test("a round with Leeg, Dieren and Niet gelukt", async ({ page, context }) => {
   await page.getByRole("radio", { name: "Rooster zit vast" }).click();
   await page.getByRole("button", { name: "Bewaar" }).click();
   await expect(page.getByText("Controle van put E2E-3 is bewaard.")).toBeVisible();
-  await expect(row(page, "E2E-3")).toContainText("Niet gelukt: rooster zit vast");
-  await expect(page.getByText(/^Ronde sinds \d\d:\d\d · 3 van 3$/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Stop ronde" }).click();
+  // The last drain of the route: the summary opens by itself.
   await expect(page).toHaveURL(/\/summary$/);
-  for (const label of ["Dieren", "Leeg", "Niet gelukt"]) {
+  await expect(page.getByText(/^Je hebt alle putten gecontroleerd\./)).toBeVisible();
+  const animals = page.getByRole("region", { name: "Dieren per soort" });
+  await expect(animals).toContainText("2 levend, 1 dood");
+  await expect(animals).toContainText("in 1 put, 2 levend, 1 dood");
+  for (const label of ["Leeg", "Niet gelukt"]) {
     await expect(
-      page.getByRole("listitem").filter({ hasText: new RegExp(`^${label}\\s*1$`) }),
+      page.getByRole("listitem").filter({ hasText: new RegExp(`^${label}\\s*1 put$`) }),
     ).toHaveCount(1);
   }
+  await page.getByRole("button", { name: "Bekijk alle controles (3)" }).click();
+  await expect(row(page, "E2E-3")).toContainText("Rooster zit vast");
   // Every drain has a check: the summary leaves out "Nog niet gecontroleerd: 0".
   await expect(page.getByText(/Nog niet gecontroleerd/)).toHaveCount(0);
   await page.getByRole("button", { name: "Bevestig" }).click();
@@ -177,11 +181,11 @@ test("a reload during the round reopens it", async ({ page }) => {
   await grantSafetyClearance(volunteer);
   await startRound(page);
   await checkEmpty(page, "E2E-1");
-  await expect(page.getByText(/^Ronde sinds \d\d:\d\d · 1 van 3$/)).toBeVisible();
+  await expect(page.getByText(/^Gestart om \d\d:\d\d · 1 van 3 putten$/)).toBeVisible();
 
   await page.reload();
   await expect(page).toHaveURL(/\/app\/round\/[^/]+$/);
-  await expect(page.getByText(/^Ronde sinds \d\d:\d\d · 1 van 3$/)).toBeVisible({
+  await expect(page.getByText(/^Gestart om \d\d:\d\d · 1 van 3 putten$/)).toBeVisible({
     timeout: 15_000,
   });
   await expect(row(page, "E2E-1")).toContainText("Leeg");
@@ -204,7 +208,7 @@ test("a check made offline arrives when the network is back", async ({ page, con
   });
 
   await page.reload();
-  await expect(page.getByText(/^Ronde sinds \d\d:\d\d · 1 van 3$/)).toBeVisible({
+  await expect(page.getByText(/^Gestart om \d\d:\d\d · 1 van 3 putten$/)).toBeVisible({
     timeout: 15_000,
   });
   await expect(row(page, "E2E-1")).toContainText("Leeg");
@@ -218,7 +222,7 @@ test("a change within 24 hours", async ({ page }) => {
   await row(page, "E2E-1")
     .getByRole("button", { name: "Wijzig je controle van put E2E-1" })
     .click();
-  await expect(page.getByRole("heading", { name: "Wijzig controle" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Put E2E-1" })).toBeVisible();
   await page.getByRole("button", { name: /^Dieren/ }).click();
   await page
     .getByRole("group", { name: /^gewone pad$/i })

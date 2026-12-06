@@ -72,3 +72,9 @@ The one source is `packages/ui/assets/icon.svg`, the brand icon; do not redraw i
 ## shadcn/ui
 
 After every `shadcn add`, rewrite `import { cn } from "cn"` to `../../lib/utils` and remove the `cn` npm package. No `@/` imports: Vite does not resolve them. The generated Button is 36 px high; use the large size for touch targets.
+
+`Collapsible` (`packages/ui/src/components/ui/collapsible.tsx`) slides open and closed with the keyframes `collapsible-down` and `collapsible-up` in `packages/ui/src/styles.css`, on Radix's measured height, and without motion when the phone asks for less.
+
+## Scroll shadow
+
+A panel or edge on top of a scrolling area casts a shadow on it while there is more to scroll to towards it; the shadow retracts with the last 24 px of scrolling and is gone at the end, and there is none when everything fits (the maintainer, 4 December 2026). Use `useScrollShadow` (`packages/ui/src/components/scroll-shadow/use-scroll-shadow.ts`): attach `scroller`, `content` and the `top` or `bottom` shadow element, styled with `scrollShadowClass` (`top` and `bottom` inside a `relative` wrapper of the area, `aboveFooter` on a footer panel under it). The fade is eased: `--scroll-shadow-alpha` and `--scroll-shadow-stops` in `styles.css`. Used by the safety test, the round's list, Dieren and Niet gelukt, and the round's summary; issue #87 brings it to the other places.

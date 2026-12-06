@@ -2,8 +2,6 @@ import type { DrainCheckOutcome } from "@padvinder/contracts";
 import { cn } from "../../lib/utils";
 
 export type CheckChoiceProps = {
-  municipalId: string;
-  street: string | null;
   lastCheck: string;
   current?: DrainCheckOutcome;
   busy: boolean;
@@ -15,8 +13,6 @@ export type CheckChoiceProps = {
 };
 
 export function CheckChoice({
-  municipalId,
-  street,
   lastCheck,
   current,
   busy,
@@ -42,11 +38,6 @@ export function CheckChoice({
   ];
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div>
-        <p className="text-lg font-semibold">Put {municipalId}</p>
-        {street ? <p className="text-base">{street}</p> : null}
-        <p className="text-sm text-muted-foreground">{lastCheck}</p>
-      </div>
       <h2 className="text-xl font-semibold">Wat vond je in de put?</h2>
       <div className="flex flex-col gap-3">
         {choices.map((choice) => (
@@ -75,6 +66,7 @@ export function CheckChoice({
           </button>
         ))}
       </div>
+      <p className="text-sm text-muted-foreground">{lastCheck}</p>
     </div>
   );
 }

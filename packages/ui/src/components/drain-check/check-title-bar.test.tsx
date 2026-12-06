@@ -43,3 +43,17 @@ test("pending shows a spinner, keeps the name and disables the button", () => {
   expect(screen.getByRole("button", { name: "Terug" })).toBeDisabled();
   expect(screen.getByRole("status", { name: "Bezig met bewaren" })).toBeInTheDocument();
 });
+
+test("a subtitle under the title, and a destructive right button", () => {
+  render(
+    <CheckTitleBar
+      left={{ label: "Annuleer", onClick: vi.fn() }}
+      title="Put VBS-001"
+      subtitle="Esdoornlaan 12"
+      right={{ label: "Verwijder", onClick: vi.fn(), destructive: true }}
+    />,
+  );
+  expect(screen.getByRole("heading", { name: "Put VBS-001" })).toBeVisible();
+  expect(screen.getByText("Esdoornlaan 12")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Verwijder" })).toHaveClass("text-destructive");
+});

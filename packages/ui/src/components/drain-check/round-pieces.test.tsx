@@ -16,6 +16,9 @@ import {
 import { RoundSummary } from "./round-summary";
 import { TonightCard } from "./tonight-card";
 
+const color = "#2563eb";
+const summaryRows = midRoundRows.filter((row) => row.check !== null);
+
 test("the header shows the name, the progress and Stop ronde", async () => {
   const stop = vi.fn();
   render(
@@ -27,7 +30,7 @@ test("the header shows the name, the progress and Stop ronde", async () => {
       onStop={stop}
     />,
   );
-  expect(screen.getByText("Ronde sinds 20:00 · 2 van 4")).toBeVisible();
+  expect(screen.getByText("Gestart om 20:00 · 2 van 4 putten")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Stop ronde" }));
   expect(stop).toHaveBeenCalled();
 });
@@ -39,6 +42,7 @@ test("the list marks the next row, shows results and offers Controleer", async (
     <RoundDrainList
       rows={midRoundRows}
       nextDrainId={roundDrains[2]!.id}
+      color={color}
       now={roundNow}
       onCheck={check}
       onEdit={edit}
@@ -48,7 +52,8 @@ test("the list marks the next row, shows results and offers Controleer", async (
   expect(items[2]).toHaveAttribute("aria-current", "step");
   expect(items[1]).not.toHaveAttribute("aria-current");
   expect(screen.getByText("2 levend, 1 dood")).toBeVisible();
-  expect(screen.getByText("Niet gelukt: auto op de put")).toBeVisible();
+  // Only the reason: the row has no room for "Niet gelukt: ".
+  expect(screen.getByText("Auto op de put")).toBeVisible();
   expect(within(items[2]!).getByText("Put VBS-003")).toBeVisible();
   await userEvent.click(within(items[2]!).getByRole("button", { name: "Controleer" }));
   expect(check).toHaveBeenCalledWith(roundDrains[2]!.id);
@@ -61,6 +66,7 @@ test("the list hides the pencil once the change window is over", () => {
     <RoundDrainList
       rows={midRoundRows}
       nextDrainId={null}
+      color={color}
       now={new Date("2027-03-14T12:00:00+01:00")}
       onCheck={() => {}}
       onEdit={() => {}}
@@ -69,14 +75,46 @@ test("the list hides the pencil once the change window is over", () => {
   expect(screen.queryByRole("button", { name: /Wijzig/ })).toBeNull();
 });
 
-test("the summary counts outcomes and lists animals per species", async () => {
+test("a tap on a drain's name reports it and makes its row pulse", async () => {
+  const tap = vi.fn();
+  const animate = vi.spyOn(Element.prototype, "animate");
+  const { rerender } = render(
+    <RoundDrainList
+      rows={midRoundRows}
+      nextDrainId={null}
+      color={color}
+      now={roundNow}
+      onTap={tap}
+      onCheck={() => {}}
+      onEdit={() => {}}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Put VBS-002/ }));
+  expect(tap).toHaveBeenCalledWith(roundDrains[1]!.id);
+  rerender(
+    <RoundDrainList
+      rows={midRoundRows}
+      nextDrainId={null}
+      color={color}
+      pulse={{ drainId: roundDrains[1]!.id }}
+      now={roundNow}
+      onTap={tap}
+      onCheck={() => {}}
+      onEdit={() => {}}
+    />,
+  );
+  expect(animate).toHaveBeenCalledTimes(1);
+  expect(animate.mock.contexts[0]).toBe(screen.getAllByRole("listitem")[1]);
+  animate.mockRestore();
+});
+
+test("the summary counts outcomes in drains and lists animals per species with a total", async () => {
   const confirm = vi.fn();
   render(
     <RoundSummary
       summary={midRoundSummary}
-      checks={midRoundRows.flatMap((row) =>
-        row.check ? [{ check: row.check, municipalId: row.drain.municipalId }] : [],
-      )}
+      rows={summaryRows}
+      color={color}
       speciesName={(id) => roundSpeciesNames[id]!}
       now={roundNow}
       onBack={() => {}}
@@ -84,29 +122,66 @@ test("the summary counts outcomes and lists animals per species", async () => {
       onEdit={() => {}}
     />,
   );
+  expect(screen.getByText("Je stopt je ronde.", { exact: false })).toBeVisible();
   expect(screen.getByText("Nog niet gecontroleerd: 2")).toBeVisible();
   const species = screen.getByRole("region", { name: "Dieren per soort" });
   expect(within(species).getByText("Gewone pad")).toBeVisible();
   expect(within(species).getByText("2 levend, 1 dood")).toBeVisible();
   expect(within(species).getByText("muis")).toBeVisible();
   expect(within(species).getByText("1 dood")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Terug naar de ronde" })).toBeVisible();
+  expect(within(species).getByText("in 1 put, 2 levend, 2 dood")).toBeVisible();
+  expect(screen.getByText("Leeg").nextSibling).toHaveTextContent("1 put");
+  expect(screen.getByText("Niet gelukt").nextSibling).toHaveTextContent("1 put");
+  expect(screen.getByRole("button", { name: "Terug" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Bevestig" }));
   expect(confirm).toHaveBeenCalled();
 });
 
-test("the summary leaves the not-checked line out when none is left", () => {
+test("the summary leaves out an outcome without drains, and says when all were checked", () => {
   render(
     <RoundSummary
-      summary={{ ...midRoundSummary, notChecked: 0 }}
-      checks={[]}
+      summary={{ ...midRoundSummary, failed: 0, notChecked: 0 }}
+      rows={[]}
+      color={color}
+      allChecked
       speciesName={() => ""}
       onBack={() => {}}
       onConfirm={() => {}}
       onEdit={() => {}}
     />,
   );
+  expect(screen.getByText("Je hebt alle putten gecontroleerd.", { exact: false })).toBeVisible();
+  expect(screen.queryByText("Niet gelukt")).toBeNull();
+  expect(screen.getByText("Leeg")).toBeVisible();
   expect(screen.queryByText(/Nog niet gecontroleerd/)).toBeNull();
+});
+
+test("the summary's checks are folded until the toggle opens them", async () => {
+  const toggle = vi.fn();
+  const props = {
+    summary: midRoundSummary,
+    rows: summaryRows,
+    color,
+    speciesName: () => "",
+    now: roundNow,
+    onBack: () => {},
+    onConfirm: () => {},
+    onEdit: () => {},
+    onToggleList: toggle,
+  };
+  const { rerender } = render(<RoundSummary {...props} />);
+  const fold = screen.getByRole("button", { name: "Bekijk alle controles (3)" });
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("Put VBS-001")).toBeNull();
+  await userEvent.click(fold);
+  expect(toggle).toHaveBeenCalled();
+
+  rerender(<RoundSummary {...props} listOpen />);
+  expect(fold).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByText("Put VBS-001")).toBeVisible();
+  expect(screen.getByText("Auto op de put")).toBeVisible();
+  // The summary's rows offer no Controleer.
+  expect(screen.queryByRole("button", { name: "Controleer" })).toBeNull();
 });
 
 const [rondjeNoord] = appMapTransectsFixture;
@@ -212,7 +287,8 @@ test("the summary skips an animal total of zero", () => {
         ...midRoundSummary,
         animalTotals: [{ key: "other:geen", kind: "other", otherName: "geen", alive: 0, dead: 0 }],
       }}
-      checks={[]}
+      rows={[]}
+      color={color}
       speciesName={() => ""}
       onBack={() => {}}
       onConfirm={() => {}}

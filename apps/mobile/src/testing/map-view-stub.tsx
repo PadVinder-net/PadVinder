@@ -1,9 +1,10 @@
 import type { MapRef, MapTarget, MapViewProps } from "@padvinder/ui/map";
-import { useImperativeHandle } from "react";
+import { useEffect, useImperativeHandle, useRef } from "react";
 import { vi } from "vitest";
 
 /** The stub map's methods, so a test can see what the screen asked of the map. */
 export const stubEaseTo = vi.fn();
+export const stubFitBounds = vi.fn();
 export const stubOn = vi.fn();
 export const stubOff = vi.fn();
 /** Where the stub map's center is, for `getCenter`. */
@@ -20,8 +21,10 @@ const key = (target: MapTarget | null | undefined) =>
 /**
  * The app's stand-in for `MapView` in jsdom, where MapLibre cannot render: one button per drain
  * (`Put {id}`, with `data-next` for the next drain) and transect (`Traject {id}`) calling `onSelect`, `Lege kaart` calling
- * `onBackgroundClick`, `selected`, `location`, `view` and `bottomInset` as data attributes, and
- * the `controls` as they are. The ref's `easeTo`, `on` and `off` are spies; `getZoom` is 16.
+ * `onBackgroundClick`, `selected`, `location`, `view`, `confineTo` and `bottomInset` as data
+ * attributes, and the `controls` as they are. `onLoad` is called once mounted. The ref's `easeTo`,
+ * `fitBounds`, `on` and `off` are spies; `getZoom` is 16, the container 390 by 300 pixels, and
+ * `getMap` a map without sources.
  */
 export function MapViewStub({
   drains = [],
@@ -34,6 +37,8 @@ export function MapViewStub({
   bottomInset,
   controls,
   ariaLabel,
+  confineTo,
+  onLoad,
   ref,
 }: MapViewProps) {
   useImperativeHandle(
@@ -41,6 +46,9 @@ export function MapViewStub({
     () =>
       ({
         easeTo: stubEaseTo,
+        fitBounds: stubFitBounds,
+        getContainer: () => ({ clientWidth: 390, clientHeight: 300 }),
+        getMap: () => ({ getSource: () => undefined }),
         getZoom: () => 16,
         getCenter: () => stubCenter,
         on: stubOn,
@@ -48,6 +56,8 @@ export function MapViewStub({
       }) as unknown as MapRef,
     [],
   );
+  const loaded = useRef(onLoad);
+  useEffect(() => loaded.current?.(), []);
   const button = (kind: MapTarget["kind"], id: string, label: string, next?: boolean) => (
     <button
       key={`${kind}:${id}`}
@@ -65,6 +75,7 @@ export function MapViewStub({
       data-selected={key(selected)}
       data-location={location ? "shown" : "none"}
       data-view={JSON.stringify(view)}
+      data-confine-to={confineTo ? JSON.stringify(confineTo) : undefined}
       data-bottom-inset={bottomInset}
     >
       {drains.map((drain) => button("drain", drain.id, `Put ${drain.id}`, drain.next))}

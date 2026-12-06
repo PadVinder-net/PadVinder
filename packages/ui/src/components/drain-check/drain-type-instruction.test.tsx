@@ -7,12 +7,7 @@ const steps = ["Eerste.", "Tweede.", "Derde."];
 
 test("shows the steps without a video", () => {
   const { container } = render(
-    <DrainTypeInstruction
-      type="kolk rond"
-      instruction={{ steps }}
-      onSkip={vi.fn()}
-      onNext={vi.fn()}
-    />,
+    <DrainTypeInstruction type="kolk rond" instruction={{ steps }} onNext={vi.fn()} />,
   );
   expect(screen.getByText("Zo open je deze put")).toBeVisible();
   expect(screen.getByText("Type: kolk rond")).toBeVisible();
@@ -20,23 +15,16 @@ test("shows the steps without a video", () => {
   expect(container.querySelector("video")).toBeNull();
 });
 
-test("a video is lazy and the steps stay", async () => {
-  const onSkip = vi.fn();
+test("a video is lazy, the steps stay, and Verder is the only way on", async () => {
   const onNext = vi.fn();
   const { container } = render(
-    <DrainTypeInstruction
-      type="x"
-      instruction={{ steps, video: "/v.mp4" }}
-      onSkip={onSkip}
-      onNext={onNext}
-    />,
+    <DrainTypeInstruction type="x" instruction={{ steps, video: "/v.mp4" }} onNext={onNext} />,
   );
   const video = container.querySelector("video")!;
   expect(video).toHaveAttribute("preload", "none");
   expect(video).toHaveAttribute("controls");
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
-  await userEvent.click(screen.getByRole("button", { name: "Sla over" }));
+  expect(screen.getAllByRole("button")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Verder" }));
-  expect(onSkip).toHaveBeenCalled();
   expect(onNext).toHaveBeenCalled();
 });

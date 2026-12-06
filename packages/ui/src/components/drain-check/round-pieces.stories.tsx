@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { ReactNode } from "react";
 import { appMapRunningRound, appMapTransectsFixture } from "@padvinder/contracts/fixtures";
 import { NoticeBar } from "./notice-bar";
 import { RoundDrainList } from "./round-drain-list";
@@ -29,6 +30,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const noop = () => {};
+const color = "#2563eb";
+const summaryRows = midRoundRows.filter((row) => row.check !== null);
 const [rondjeNoord] = appMapTransectsFixture;
 
 export const ListMidRound: Story = {
@@ -44,6 +47,7 @@ export const ListMidRound: Story = {
       <RoundDrainList
         rows={midRoundRows}
         nextDrainId={roundDrains[2]!.id}
+        color={color}
         now={roundNow}
         onCheck={noop}
         onEdit={noop}
@@ -52,20 +56,43 @@ export const ListMidRound: Story = {
   ),
 };
 
+/** The summary fills the height it is given; Terug and Bevestig stay at the bottom. */
+const summaryFrame = (children: ReactNode) => (
+  <div className="flex h-[760px] flex-col">{children}</div>
+);
+
 export const Summary: Story = {
-  render: () => (
-    <RoundSummary
-      summary={midRoundSummary}
-      checks={midRoundRows.flatMap((row) =>
-        row.check ? [{ check: row.check, municipalId: row.drain.municipalId }] : [],
-      )}
-      speciesName={(id) => roundSpeciesNames[id] ?? "Onbekend"}
-      now={roundNow}
-      onBack={noop}
-      onConfirm={noop}
-      onEdit={noop}
-    />
-  ),
+  render: () =>
+    summaryFrame(
+      <RoundSummary
+        summary={midRoundSummary}
+        rows={summaryRows}
+        color={color}
+        speciesName={(id) => roundSpeciesNames[id] ?? "Onbekend"}
+        now={roundNow}
+        onBack={noop}
+        onConfirm={noop}
+        onEdit={noop}
+      />,
+    ),
+};
+
+export const SummaryAllCheckedListOpen: Story = {
+  render: () =>
+    summaryFrame(
+      <RoundSummary
+        summary={{ ...midRoundSummary, failed: 0, notChecked: 0 }}
+        rows={summaryRows}
+        color={color}
+        allChecked
+        listOpen
+        speciesName={(id) => roundSpeciesNames[id] ?? "Onbekend"}
+        now={roundNow}
+        onBack={noop}
+        onConfirm={noop}
+        onEdit={noop}
+      />,
+    ),
 };
 
 export const TonightCardsPerStatus: Story = {

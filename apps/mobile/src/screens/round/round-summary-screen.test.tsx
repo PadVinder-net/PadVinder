@@ -1,6 +1,6 @@
 import { appMapFixture, meFixture, speciesFixture } from "@padvinder/contracts/fixtures";
 import { mockFetch } from "@padvinder/api-client/testing";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { stopRoundPath } from "../../lib/field-queue/field-writes";
@@ -104,11 +104,33 @@ test("Bevestig with nothing waiting says the round stopped", async () => {
   expect(screen.queryByText("Je bent offline.")).not.toBeInTheDocument();
 });
 
-test("Terug naar de ronde goes back to the round screen", async () => {
+test("Terug goes back to the round screen", async () => {
   const { router } = renderRoutes(["/", `/round/${ROUND_ID}`, `/round/${ROUND_ID}/summary`]);
-  await user().click(await screen.findByRole("button", { name: "Terug naar de ronde" }));
+  await user().click(await screen.findByRole("button", { name: "Terug" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}`));
   expect(fakeEnqueue).not.toHaveBeenCalled();
+});
+
+test("the unfolded list stays open after a change of a check and back", async () => {
+  setFakeQueue({ items: [queuedCheck(drain1)] });
+  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`, `/round/${ROUND_ID}/summary`]);
+  const u = user();
+  await u.click(await screen.findByRole("button", { name: /^Bekijk alle controles/ }));
+  await u.click(screen.getAllByRole("button", { name: /^Wijzig je controle/ })[0]!);
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/\/edit$/));
+  await act(() => router.navigate(-1));
+  expect(await screen.findByRole("button", { name: /^Bekijk alle controles/ })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+});
+
+test("opened by a link, Terug goes to the round, also after the list was unfolded", async () => {
+  const { router } = renderRoutes([`/round/${ROUND_ID}/summary`]);
+  const u = user();
+  await u.click(await screen.findByRole("button", { name: /^Bekijk alle controles/ }));
+  await u.click(screen.getByRole("button", { name: "Terug" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}`));
 });
 
 test("when the queue cannot store the stop, the summary stays with a message and the retry keeps endedAt", async () => {

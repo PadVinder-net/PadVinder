@@ -327,3 +327,8 @@ export {
 export type { KnownCheck, RoundRow, RoundRowDrain, RoundSummaryModel } from "./lib/known-check";
 export { SPECIES_PICTURES, speciesPicture } from "./lib/species-pictures";
 export { DRAIN_TYPE_INSTRUCTIONS } from "./lib/drain-type-instructions";
+export {
+  SCROLL_SHADOW_PX,
+  scrollShadowClass,
+  useScrollShadow,
+} from "./components/scroll-shadow/use-scroll-shadow";

@@ -7,13 +7,12 @@ import {
 import type { RoundDetail } from "@padvinder/contracts";
 import { getRoundQueryKey } from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
-import { formatTime } from "@padvinder/ui";
+import { DRAIN_TYPE_INSTRUCTIONS, formatTime } from "@padvinder/ui";
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
-import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
-import { fakeEnqueue, resetFakeQueue, setFakeQueue } from "../../testing/fake-field-queue";
+import { resetFakeQueue, setFakeQueue } from "../../testing/fake-field-queue";
 import { errorResponse, renderRoutes } from "../../testing/render-app";
 import {
   ACCOUNT_ID,
@@ -98,7 +97,7 @@ afterEach(() => {
 
 const user = () => userEvent.setup();
 const rowOf = (municipalId: string) =>
-  screen.getByText(`Put ${municipalId}`, { selector: "p" }).closest("li")!;
+  screen.getByText(`Put ${municipalId}`, { selector: "span" }).closest("li")!;
 
 test("shows n van m and the next drain; Controleer opens the check of this round", async () => {
   const detail = roundDetail();
@@ -107,7 +106,7 @@ test("shows n van m and the next drain; Controleer opens the check of this round
   const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
 
   expect(
-    await screen.findByText(`Ronde sinds ${formatTime(detail.round.startedAt)} · 1 van 3`),
+    await screen.findByText(`Gestart om ${formatTime(detail.round.startedAt)} · 1 van 3 putten`),
   ).toBeVisible();
   expect(screen.getByRole("heading", { name: "Rondje Noord" })).toBeVisible();
   const next = rowOf(drain2.municipalId);
@@ -142,26 +141,46 @@ test("the back gesture does nothing on the round screen", async () => {
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 });
 
-test("an extra drain from the map sheet is checked in this round", async () => {
+test("the map shows only the route's drains; a tap on one opens no sheet and pulses its row", async () => {
+  const animate = vi.spyOn(Element.prototype, "animate");
+  answerRound(roundDetail());
+  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  await screen.findByRole("button", { name: "Stop ronde" });
+
+  // The organization's other drains are on the Kaart tab, not here.
+  expect(screen.queryByRole("button", { name: `Put ${drain5.id}` })).toBeNull();
+  await user().click(screen.getByRole("button", { name: `Put ${drain2.id}` }));
+  expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}`);
+  expect(screen.queryByRole("region", { name: `Put ${drain2.municipalId}` })).toBeNull();
+  await waitFor(() => expect(animate).toHaveBeenCalled());
+  expect(animate.mock.contexts.at(-1)).toBe(rowOf(drain2.municipalId));
+  animate.mockRestore();
+});
+
+test("after the last drain is checked the summary opens by itself and says so", async () => {
+  const [, , drain3] = routeDrains;
+  setFakeQueue({ items: [queuedCheck(drain1), queuedCheck(drain2)] });
   answerRound(roundDetail());
   const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
   const u = user();
 
-  await u.click(await screen.findByRole("button", { name: `Put ${drain5.id}` }));
-  const sheet = await screen.findByRole("region", { name: `Put ${drain5.municipalId}` });
-  await u.click(within(sheet).getByRole("button", { name: "Controleer" }));
-  expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}/check/${drain5.id}`);
-
+  await u.click(
+    within(await waitFor(() => rowOf(drain3!.municipalId))).getByRole("button", {
+      name: "Controleer",
+    }),
+  );
+  // The instruction of the drain's type was not seen in this round yet.
+  if (drain3!.type !== null && DRAIN_TYPE_INSTRUCTIONS[drain3!.type]) {
+    await u.click(await screen.findByRole("button", { name: "Verder" }));
+  }
   await u.click(await screen.findByRole("button", { name: /^Leeg/ }));
-  await waitFor(() => expect(fakeEnqueue).toHaveBeenCalledTimes(1));
-  const item = fakeEnqueue.mock.calls[0]![0] as FieldQueueItem;
-  expect(item.request.body).toMatchObject({ drainId: drain5.id, roundId: ROUND_ID });
-  expect(item.subject).toMatchObject({ roundId: ROUND_ID, municipalId: drain5.municipalId });
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}/summary`));
+  expect(screen.getByText("Je hebt alle putten gecontroleerd.", { exact: false })).toBeVisible();
+
+  // Terug goes to the round, which stays where it is.
+  await u.click(screen.getByRole("button", { name: "Terug" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}`));
-  // The extra drain is at the end of the list, with its result.
-  const rows = screen.getAllByRole("listitem");
-  expect(rows.at(-1)).toHaveTextContent(`Put ${drain5.municipalId}`);
-  expect(rows.at(-1)).toHaveTextContent("Leeg");
+  expect(screen.getByText(/· 3 van 3 putten$/)).toBeVisible();
 });
 
 test("a round closed by the system closes the screen with its message", async () => {
@@ -191,7 +210,7 @@ test("a check that leaves the queue stays on the list until the round's new answ
       }),
   );
   renderRoutes(["/", `/round/${ROUND_ID}`]);
-  expect(await screen.findByText(/· 1 van 3$/)).toBeVisible();
+  expect(await screen.findByText(/· 1 van 3 putten$/)).toBeVisible();
   const fetchesBefore = calls.filter((path) => path === `/api/rounds/${ROUND_ID}`).length;
 
   // The server has the check now; its answer takes a while.
@@ -210,7 +229,7 @@ test("a check that leaves the queue stays on the list until the round's new answ
     ],
   };
   act(() => setFakeQueue({ items: [] }));
-  expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
+  expect(screen.getByText(/· 1 van 3 putten$/)).toBeVisible();
   expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
   await waitFor(() =>
     expect(calls.filter((path) => path === `/api/rounds/${ROUND_ID}`).length).toBeGreaterThan(
@@ -219,7 +238,7 @@ test("a check that leaves the queue stays on the list until the round's new answ
   );
 
   await act(async () => release());
-  expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
+  expect(screen.getByText(/· 1 van 3 putten$/)).toBeVisible();
   expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
 });
 
@@ -230,14 +249,14 @@ test("a sent check stays on the list when the round's refetch fails, until an an
   let answer: () => unknown = () => roundDetail();
   answerRound(() => answer());
   const { client } = renderRoutes(["/", `/round/${ROUND_ID}`]);
-  expect(await screen.findByText(/· 1 van 3$/)).toBeVisible();
+  expect(await screen.findByText(/· 1 van 3 putten$/)).toBeVisible();
   const roundState = () => client.getQueryState(getRoundQueryKey({ path: { roundId: ROUND_ID } }));
 
   // An answer the round query does not retry, so the refetch fails at once.
   answer = () => errorResponse(403, "not_allowed");
   act(() => setFakeQueue({ items: [] }));
   await waitFor(() => expect(roundState()?.status).toBe("error"));
-  expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
+  expect(screen.getByText(/· 1 van 3 putten$/)).toBeVisible();
   expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
 
   answer = () => ({
@@ -258,7 +277,7 @@ test("a sent check stays on the list when the round's refetch fails, until an an
     client.refetchQueries({ queryKey: getRoundQueryKey({ path: { roundId: ROUND_ID } }) }),
   );
   await waitFor(() => expect(roundState()?.status).toBe("success"));
-  expect(screen.getByText(/· 1 van 3$/)).toBeVisible();
+  expect(screen.getByText(/· 1 van 3 putten$/)).toBeVisible();
   expect(rowOf(drain1.municipalId)).toHaveTextContent("Leeg");
 });
 
@@ -381,7 +400,7 @@ test("a sent check of the round opens for a change without a connection", async 
     }),
   );
   expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}/checks/${check.id}/edit`);
-  expect(await screen.findByText("Wijzig controle")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Verwijder" })).toBeVisible();
 });
 
 test("an unknown round waits for the queue to load before it leaves", async () => {

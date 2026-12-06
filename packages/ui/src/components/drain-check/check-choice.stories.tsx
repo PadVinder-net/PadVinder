@@ -5,8 +5,6 @@ const meta = {
   title: "CheckChoice",
   component: CheckChoice,
   args: {
-    municipalId: "A-1042",
-    street: "Dorpsstraat",
     lastCheck: "Laatste controle gisteren",
     busy: false,
     onAnimals: () => {},

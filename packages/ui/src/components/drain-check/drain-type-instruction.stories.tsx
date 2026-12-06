@@ -8,7 +8,6 @@ const meta = {
   args: {
     type: "kolk rond",
     instruction: DRAIN_TYPE_INSTRUCTIONS["kolk rond"]!,
-    onSkip: () => {},
     onNext: () => {},
   },
 } satisfies Meta<typeof DrainTypeInstruction>;

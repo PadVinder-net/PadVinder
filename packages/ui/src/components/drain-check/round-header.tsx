@@ -14,7 +14,7 @@ export function RoundHeader({ name, startedAt, checked, total, onStop }: RoundHe
       <div className="min-w-0">
         <h1 className="truncate text-lg font-semibold">{name}</h1>
         <p className="text-sm text-muted-foreground">
-          {`Ronde sinds ${formatTime(startedAt)} · ${checked} van ${total}`}
+          {`Gestart om ${formatTime(startedAt)} · ${checked} van ${total} putten`}
         </p>
       </div>
       <button

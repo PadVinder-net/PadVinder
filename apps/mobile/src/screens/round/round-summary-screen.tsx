@@ -9,6 +9,14 @@ import { markRoundStopped } from "./use-reopen-running-round";
 
 export const ROUND_NOT_STOPPED_TEXT = "Je ronde is niet gestopt. Probeer het opnieuw.";
 
+/** What the summary reads from the address when the round opened it after the last check. */
+export type SummaryEntryState = {
+  allChecked?: true;
+  listOpen?: boolean;
+  /** Kept when the fold replaces the entry, which gives it a new key. */
+  firstEntry?: true;
+};
+
 /** What Vanavond reads from the address after a stop with checks still waiting. */
 export type StoppedRoundState = { waitingChecks: number };
 
@@ -21,6 +29,8 @@ export function RoundSummaryScreen() {
   const { roundId, detail, view, leaveRound } = useRoundContext();
   const navigate = useNavigate();
   const location = useLocation();
+  const entryState = location.state as SummaryEntryState | null;
+  const firstEntry = location.key === "default" || entryState?.firstEntry === true;
   const accountId = useMe().data?.user.id;
   const species = useSpecies().data?.species ?? [];
   const { enqueue, waiting, online } = useFieldQueue();
@@ -30,7 +40,7 @@ export function RoundSummaryScreen() {
 
   const back = () => {
     // Opened by a link to the summary itself: there is no round screen behind it.
-    if (location.key === "default") void navigate(`/round/${roundId}`, { replace: true });
+    if (firstEntry) void navigate(`/round/${roundId}`, { replace: true });
     else void navigate(-1);
   };
 
@@ -65,7 +75,7 @@ export function RoundSummaryScreen() {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col">
+    <div className="flex h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col">
       <header className="border-b px-3 py-2">
         <h1 className="truncate text-lg font-semibold">{detail.transect.name}</h1>
       </header>
@@ -76,9 +86,21 @@ export function RoundSummaryScreen() {
       ) : null}
       <RoundSummary
         summary={view.summary}
-        checks={view.rows.flatMap(({ drain, check }) =>
-          check === null ? [] : [{ check, municipalId: drain.municipalId }],
-        )}
+        rows={view.rows.filter((row) => row.check !== null)}
+        color={detail.transect.color}
+        allChecked={entryState?.allChecked === true}
+        listOpen={entryState?.listOpen === true}
+        onToggleList={() =>
+          // In the address's state, so the list is as it was after editing a check and coming back.
+          void navigate(location, {
+            replace: true,
+            state: {
+              ...entryState,
+              listOpen: entryState?.listOpen !== true,
+              ...(firstEntry ? { firstEntry: true } : {}),
+            } satisfies SummaryEntryState,
+          })
+        }
         speciesName={(id) => species.find((candidate) => candidate.id === id)?.dutchName ?? ""}
         onBack={back}
         onConfirm={() => void confirm()}

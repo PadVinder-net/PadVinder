@@ -6,6 +6,8 @@ export type { MapBounds } from "./base-map";
 export type MapInitialView =
   | { bounds: MapBounds; padding?: number }
   | { center: MapPosition; zoom: number; bearing?: number };
+/** Where a map looks. */
+export type MapCamera = { center: MapPosition; zoom: number; bearing: number };
 /** Where the person stands, as the phone reports it: the dot and the circle of its accuracy. */
 export type MapLocation = { position: MapPosition; accuracyM: number };
 

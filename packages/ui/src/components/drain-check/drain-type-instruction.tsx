@@ -4,16 +4,10 @@ export type DrainTypeInstructionProps = {
   type: string;
   /** `video` is the video's URL. */
   instruction: { steps: string[]; video?: string };
-  onSkip(): void;
   onNext(): void;
 };
 
-export function DrainTypeInstruction({
-  type,
-  instruction,
-  onSkip,
-  onNext,
-}: DrainTypeInstructionProps) {
+export function DrainTypeInstruction({ type, instruction, onNext }: DrainTypeInstructionProps) {
   return (
     <div className="flex flex-col gap-4 p-4">
       <h1 className="text-xl font-semibold">Zo open je deze put</h1>
@@ -32,14 +26,9 @@ export function DrainTypeInstruction({
           <li key={step}>{step}</li>
         ))}
       </ol>
-      <div className="flex gap-3">
-        <Button type="button" variant="outline" onClick={onSkip} className="h-12 flex-1 text-base">
-          Sla over
-        </Button>
-        <Button type="button" onClick={onNext} className="h-12 flex-1 text-base">
-          Verder
-        </Button>
-      </div>
+      <Button type="button" onClick={onNext} className="h-12 w-full text-base">
+        Verder
+      </Button>
     </div>
   );
 }

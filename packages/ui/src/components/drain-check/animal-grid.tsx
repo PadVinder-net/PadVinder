@@ -35,7 +35,7 @@ export function AnimalGrid({ tiles, onChange, onOpenOther }: AnimalGridProps) {
         onClick={onOpenOther}
         className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-border p-4 text-base font-medium"
       >
-        <span aria-hidden className="text-2xl">
+        <span aria-hidden className="text-5xl leading-none font-light text-border">
           +
         </span>
         Ander dier…

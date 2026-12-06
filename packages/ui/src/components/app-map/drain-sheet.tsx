@@ -1,4 +1,5 @@
 import type { AppMapDrain } from "@padvinder/contracts";
+import { Button } from "../ui/button";
 import { ageText, lastAttemptText } from "../../lib/drain-checks";
 import { streetText } from "../../lib/drains";
 import { formatTime } from "../../lib/format";
@@ -51,13 +52,14 @@ export function DrainSheet({
       onHeight={onHeight}
       placement={placement}
       footer={
-        <button
+        <Button
           type="button"
+          size="lg"
           onClick={onCheck}
-          className="mt-2 min-h-14 w-full cursor-pointer rounded-md bg-foreground px-4 text-lg font-semibold text-background focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="mt-2 h-14 w-full text-lg font-semibold"
         >
           Controleer
-        </button>
+        </Button>
       }
     >
       <div className="flex flex-col gap-1 pb-2 text-base">

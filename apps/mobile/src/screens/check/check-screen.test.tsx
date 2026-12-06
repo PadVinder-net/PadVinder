@@ -147,26 +147,50 @@ test("saves without a position when none comes in 5 seconds", async () => {
   expect(body().observedAt).toBe(NOW.toISOString());
 });
 
-test("Dieren: Bewaar is grey until one animal is counted; Terug keeps the counts; Leeg after Terug drops them", async () => {
+test("Dieren: Bewaar with nothing counted asks whether the drain was empty; Terug there stays", async () => {
   const u = user();
   open(`/check/${drain1.id}`);
   await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
-  const save = screen.getByRole("button", { name: "Bewaar" });
-  expect(save).toBeDisabled();
-  const tile = screen.getByRole("group", { name: activeSpecies[0]!.dutchName });
-  await u.click(within(tile).getByRole("button", { name: /\+1 levend/ }));
-  expect(save).toBeEnabled();
+  await u.click(screen.getByRole("button", { name: "Bewaar" }));
+  let dialog = await screen.findByRole("alertdialog", { name: "Geen dieren geteld" });
+  expect(within(dialog).getByText("Je hebt geen dieren geteld. Was de put leeg?")).toBeVisible();
+  await u.click(within(dialog).getByRole("button", { name: "Terug" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(screen.getByRole("group", { name: activeSpecies[0]!.dutchName })).toBeVisible();
+
+  await u.type(screen.getByLabelText("Opmerking (optioneel)"), "droog");
+  await u.click(screen.getByRole("button", { name: "Bewaar" }));
+  dialog = await screen.findByRole("alertdialog", { name: "Geen dieren geteld" });
+  await u.click(within(dialog).getByRole("button", { name: "Put was leeg" }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(body()).toMatchObject({ outcome: "empty", animals: [], note: "droog" });
+});
+
+test("Dieren: Terug keeps the counts; Leeg after Terug drops them", async () => {
+  const u = user();
+  open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  const name = activeSpecies[0]!.dutchName;
+  await u.click(
+    within(screen.getByRole("group", { name })).getByRole("button", { name: /\+1 levend/ }),
+  );
+  const counted = () =>
+    within(screen.getByRole("group", { name })).queryByRole("button", {
+      name: "Een levend minder",
+    });
+  expect(counted()).not.toBeNull();
 
   await u.click(screen.getByRole("button", { name: "Terug" }));
   expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
   await u.click(screen.getByRole("button", { name: /^Dieren/ }));
-  expect(screen.getByRole("button", { name: "Bewaar" })).toBeEnabled();
+  expect(counted()).not.toBeNull();
 
   await u.click(screen.getByRole("button", { name: "Terug" }));
   await u.click(screen.getByRole("button", { name: /^Niet gelukt/ }));
   await u.click(screen.getByRole("button", { name: "Terug" }));
   await u.click(screen.getByRole("button", { name: /^Dieren/ }));
-  expect(screen.getByRole("button", { name: "Bewaar" })).toBeDisabled();
+  expect(counted()).toBeNull();
 
   await u.click(screen.getByRole("button", { name: "Terug" }));
   await u.click(screen.getByRole("button", { name: /^Leeg/ }));
@@ -212,7 +236,7 @@ test("the back gesture on step 2 returns to step 1 with the counts", async () =>
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 });
 
-test("edit mode: title Wijzig controle, the current outcome marked, Leeg sends a change", async () => {
+test("edit mode: title Put and its street, the current outcome marked, Leeg sends a change", async () => {
   const u = user();
   const check = {
     ...appMapOwnCheck,
@@ -226,7 +250,7 @@ test("edit mode: title Wijzig controle, the current outcome marked, Leeg sends a
     [`/api/drain-checks/${check.id}`]: check,
   });
   const { router } = open(`/checks/${check.id}/edit`);
-  expect(await screen.findByRole("heading", { name: "Wijzig controle" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Put VBS-001" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Niet gelukt/ })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -244,10 +268,10 @@ test("edit mode: title Wijzig controle, the current outcome marked, Leeg sends a
   expect(router.state.location.pathname).toBe("/");
 });
 
-test("Verwijder controle asks, then queues a removal", async () => {
+test("Verwijder in the title bar asks, then queues a removal", async () => {
   const u = user();
   const { router } = open(`/checks/${appMapOwnCheck.id}/edit`);
-  await u.click(await screen.findByRole("button", { name: "Verwijder controle" }));
+  await u.click(await screen.findByRole("button", { name: "Verwijder" }));
   const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByText("Weet je zeker dat je deze controle verwijdert?")).toBeVisible();
   expect(enqueue).not.toHaveBeenCalled();
@@ -268,7 +292,7 @@ test("the instruction shows once per type per round, never for a type without on
   const first = open(`/check/${drain1.id}`);
   expect(await screen.findByText("Zo open je deze put")).toBeInTheDocument();
   expect(screen.getByText("Type: kolk 300x500")).toBeInTheDocument();
-  await u.click(screen.getByRole("button", { name: "Sla over" }));
+  await u.click(screen.getByRole("button", { name: "Verder" }));
   expect(await screen.findByText("Wat vond je in de put?")).toBeInTheDocument();
   first.unmount();
 

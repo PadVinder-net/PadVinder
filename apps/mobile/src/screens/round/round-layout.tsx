@@ -24,6 +24,7 @@ import type { FieldQueueItem } from "../../lib/field-queue/queue-item";
 import { knownChecks } from "../../lib/known-checks";
 import { findDrain } from "../map/map-data";
 import type { CheckContext } from "./round-context";
+import type { SummaryEntryState } from "./round-summary-screen";
 import { roundView, type RoundView } from "./round-view";
 import { roundStoppedHere, stopIsWaiting } from "./use-reopen-running-round";
 import type { RoundEntryState } from "./use-start-round";
@@ -288,6 +289,28 @@ export function RoundLayout() {
     instructionsSeen,
     leaveRound,
   ]);
+
+  // After the last drain of the route was checked, the summary opens by itself once the check
+  // screen returned to the round. Only on a drain route (the maintainer, 6 December 2026); every
+  // round is on one in v1, and the round's answer has no `kind` yet: issue #101.
+  const pathname = useLocation().pathname;
+  const lastNext = useRef<string | null | undefined>(undefined);
+  const [allCheckedPending, setAllCheckedPending] = useState(false);
+  useEffect(() => {
+    if (context === null) return;
+    const { nextDrainId, checkedCount, total } = context.view;
+    if (lastNext.current && nextDrainId === null && total > 0 && checkedCount === total) {
+      setAllCheckedPending(true);
+    }
+    lastNext.current = nextDrainId;
+  }, [context]);
+  useEffect(() => {
+    if (!allCheckedPending || pathname !== `/round/${roundId}`) return;
+    setAllCheckedPending(false);
+    void navigate(`/round/${roundId}/summary`, {
+      state: { allChecked: true } satisfies SummaryEntryState,
+    });
+  }, [allCheckedPending, pathname, roundId, navigate]);
 
   if (exit !== null) return <Loading />;
   if (context === null) {

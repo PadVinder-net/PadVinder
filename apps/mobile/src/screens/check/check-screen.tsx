@@ -24,6 +24,8 @@ import {
   Label,
   mayChangeCheck,
   OtherAnimalSheet,
+  scrollShadowClass,
+  useScrollShadow,
   type KnownCheck,
   type OtherAnimalEntry,
 } from "@padvinder/ui";
@@ -49,6 +51,8 @@ type Drain = RoundDrain | AppMapDrain;
 type Step = "instruction" | "choose" | "animals" | "failed";
 
 const frame = "flex min-h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col bg-background";
+/** Dieren and Niet gelukt: the title bar stays, and the area under it scrolls with its shadows. */
+const fixedFrame = "flex h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col bg-background";
 
 function Notice({ children, onBack }: { children: string; onBack?: () => void }) {
   return (
@@ -154,6 +158,7 @@ function CheckFlow({
   );
   const [otherOpen, setOtherOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
   const saver = useSaveCheck(context);
   const suggestions = useAnimalSuggestions(context.organizationId).data?.suggestions ?? [];
   const edit = check !== null;
@@ -173,6 +178,7 @@ function CheckFlow({
   const param = params.get("step");
   const step: Step =
     param === "animals" || param === "failed" ? param : instructionDue ? "instruction" : "choose";
+  const shadows = useScrollShadow(step === "animals" || step === "failed");
 
   const goTo = (next: "animals" | "failed") =>
     navigate({ search: `?step=${next}` }, { state: nextStepState(location.state, location) });
@@ -204,7 +210,7 @@ function CheckFlow({
     ),
   ];
 
-  const title = edit ? "Wijzig controle" : `Put ${drain.municipalId}`;
+  const title = `Put ${drain.municipalId}`;
   const street = [drain.street, drain.houseNumber].filter(Boolean).join(" ") || null;
 
   if (step === "instruction" && instruction && drain.type) {
@@ -213,11 +219,11 @@ function CheckFlow({
         <CheckTitleBar
           left={{ label: "Annuleer", onClick: saver.leave, disabled: busy }}
           title={title}
+          subtitle={street}
         />
         <DrainTypeInstruction
           type={drain.type}
           instruction={instruction}
-          onSkip={instructionDone}
           onNext={instructionDone}
         />
       </div>
@@ -230,10 +236,19 @@ function CheckFlow({
         <CheckTitleBar
           left={{ label: "Annuleer", onClick: saver.leave, disabled: busy }}
           title={title}
+          subtitle={street}
+          {...(check
+            ? {
+                right: {
+                  label: "Verwijder",
+                  onClick: () => setConfirmRemove(true),
+                  disabled: busy,
+                  destructive: true,
+                },
+              }
+            : {})}
         />
         <CheckChoice
-          municipalId={drain.municipalId}
-          street={street}
           lastCheck={lastCheckLine(drain, now)}
           {...(check ? { current: check.outcome } : {})}
           busy={busy}
@@ -242,19 +257,6 @@ function CheckFlow({
           onEmpty={() => choose("empty")}
           onFailed={() => choose("failed")}
         />
-        {check ? (
-          <div className="mt-auto p-4">
-            <Button
-              type="button"
-              variant="destructive"
-              size="lg"
-              className="h-14 w-full text-lg"
-              onClick={() => setConfirmRemove(true)}
-            >
-              Verwijder controle
-            </Button>
-          </div>
-        ) : null}
         <ConfirmDialog
           open={confirmRemove}
           title="Verwijder controle"
@@ -271,43 +273,66 @@ function CheckFlow({
 
   const outcome = step === "animals" ? "animals" : "failed";
   return (
-    <div className={frame}>
+    <div className={fixedFrame}>
       <CheckTitleBar
         left={{ label: "Terug", onClick: goBack, disabled: busy }}
-        title={outcome === "animals" ? "Dieren" : "Niet gelukt"}
+        title={title}
+        subtitle={street}
         right={{
           label: "Bewaar",
-          onClick: () => void submit(outcome),
-          disabled: busy || !isComplete(draft, outcome),
+          onClick: () => {
+            // Nothing counted: ask whether the drain was empty instead of refusing the tap.
+            if (outcome === "animals" && !isComplete(draft, outcome)) setConfirmEmpty(true);
+            else void submit(outcome);
+          },
+          disabled: busy || (outcome === "failed" && !isComplete(draft, outcome)),
           pending: busy,
         }}
       />
-      {outcome === "animals" ? (
-        <AnimalGrid
-          tiles={draft.tiles}
-          onChange={(key, counts) => dispatch({ type: "count", key, ...counts })}
-          onOpenOther={() => setOtherOpen(true)}
-        />
-      ) : (
-        <FailureReasons
-          reason={draft.reason}
-          text={draft.text}
-          onChange={({ reason, text }) => dispatch({ type: "reason", reason, text })}
-        />
-      )}
-      <div className="flex flex-col gap-2 p-4">
-        <Label htmlFor="check-note" className="text-base">
-          Opmerking (optioneel)
-        </Label>
-        <textarea
-          id="check-note"
-          maxLength={NOTE_MAX_LENGTH}
-          rows={3}
-          value={draft.note}
-          onChange={(event) => dispatch({ type: "note", note: event.target.value })}
-          className="w-full rounded-lg border bg-background p-3 text-base"
-        />
+      <div className="relative min-h-0 flex-1">
+        <div ref={shadows.top} aria-hidden="true" className={scrollShadowClass.top} />
+        <div ref={shadows.bottom} aria-hidden="true" className={scrollShadowClass.bottom} />
+        <div ref={shadows.scroller} className="h-full overflow-y-auto">
+          <div ref={shadows.content}>
+            {outcome === "animals" ? (
+              <AnimalGrid
+                tiles={draft.tiles}
+                onChange={(key, counts) => dispatch({ type: "count", key, ...counts })}
+                onOpenOther={() => setOtherOpen(true)}
+              />
+            ) : (
+              <FailureReasons
+                reason={draft.reason}
+                text={draft.text}
+                onChange={({ reason, text }) => dispatch({ type: "reason", reason, text })}
+              />
+            )}
+            <div className="flex flex-col gap-2 p-4">
+              <Label htmlFor="check-note" className="text-base">
+                Opmerking (optioneel)
+              </Label>
+              <textarea
+                id="check-note"
+                maxLength={NOTE_MAX_LENGTH}
+                rows={3}
+                value={draft.note}
+                onChange={(event) => dispatch({ type: "note", note: event.target.value })}
+                className="w-full rounded-lg border bg-background p-3 text-base"
+              />
+            </div>
+          </div>
+        </div>
       </div>
+      <ConfirmDialog
+        open={confirmEmpty}
+        title="Geen dieren geteld"
+        text="Je hebt geen dieren geteld. Was de put leeg?"
+        confirmLabel="Put was leeg"
+        cancelLabel="Terug"
+        pending={saver.pending === "empty"}
+        onConfirm={() => choose("empty")}
+        onCancel={() => setConfirmEmpty(false)}
+      />
       {otherOpen ? (
         <OtherAnimalSheet
           entries={otherEntries}

@@ -1,27 +1,30 @@
-import { DrainSheet, RoundDrainList, RoundHeader } from "@padvinder/ui";
+import { RoundDrainList, RoundHeader, scrollShadowClass, useScrollShadow } from "@padvinder/ui";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { knownChecks } from "../../lib/known-checks";
 import { useSafetyGate } from "../../safety/safety-gate";
 import { useRoundContext } from "./round-layout";
 import { RoundMap } from "./round-map";
 
 /**
  * The round: the title bar with Stop ronde, the map in the upper 40 % of the screen and the list
- * in walking order under it. A drain tapped on the map opens its sheet, also a drain that is not
- * on the route; its check belongs to this round.
+ * in walking order under it. The next drain is highlighted on both; nothing else is selected. A tap
+ * on a drain, on the map or in the list, makes its marker and its row grow briefly and back. The
+ * map shows only the route's drains.
  */
 export function RoundScreen() {
-  const { roundId, detail, view, position, appDrain, items } = useRoundContext();
+  const { roundId, detail, view, position } = useRoundContext();
   const navigate = useNavigate();
   const { requireClearance } = useSafetyGate();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // A new object on each tap, so the same drain pulses again.
+  const [pulse, setPulse] = useState<{ drainId: string } | null>(null);
+  const tap = (drainId: string) => setPulse({ drainId });
+  // The list casts shadows at its top (under the map) and its bottom while there is more to see.
+  const { scroller, content, top, bottom } = useScrollShadow();
   const now = new Date();
 
   const check = (drainId: string) =>
     requireClearance(() => void navigate(`/round/${roundId}/check/${drainId}`));
   const edit = (checkId: string) => void navigate(`/round/${roundId}/checks/${checkId}/edit`);
-  const selected = selectedId === null ? null : appDrain(selectedId);
 
   return (
     <div className="relative flex h-[calc(100dvh-var(--connection-bar-height,0px))] flex-col">
@@ -37,36 +40,28 @@ export function RoundScreen() {
           detail={detail}
           nextDrainId={view.nextDrainId}
           position={position}
-          selectedDrainId={selected === null ? null : selected.id}
-          onSelectDrain={(drainId) => {
-            // Without the app's map (it did not load) there is no sheet: straight to the check.
-            if (appDrain(drainId) === null) check(drainId);
-            else setSelectedId(drainId);
-          }}
+          pulse={pulse}
+          onTapDrain={tap}
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <RoundDrainList
-          rows={view.rows}
-          nextDrainId={view.nextDrainId}
-          now={now}
-          onCheck={check}
-          onEdit={edit}
-        />
+      <div className="relative min-h-0 flex-1">
+        <div ref={top} aria-hidden="true" className={scrollShadowClass.top} />
+        <div ref={bottom} aria-hidden="true" className={scrollShadowClass.bottom} />
+        <div ref={scroller} className="h-full overflow-x-hidden overflow-y-auto">
+          <div ref={content}>
+            <RoundDrainList
+              rows={view.rows}
+              nextDrainId={view.nextDrainId}
+              color={detail.transect.color}
+              pulse={pulse}
+              onTap={tap}
+              now={now}
+              onCheck={check}
+              onEdit={edit}
+            />
+          </div>
+        </div>
       </div>
-      {selected !== null ? (
-        <DrainSheet
-          drain={selected}
-          now={now}
-          ownChecks={knownChecks(selected.ownChecks, items, now).filter(
-            (known) => known.drainId === selected.id,
-          )}
-          onCheck={() => check(selected.id)}
-          onEditCheck={edit}
-          onClose={() => setSelectedId(null)}
-          placement="bottom"
-        />
-      ) : null}
     </div>
   );
 }
