@@ -1,9 +1,11 @@
-import type { BaseTransportOptions, Transport } from "@sentry/core";
+import type { BaseTransportOptions, CheckIn, MonitorConfig, Transport } from "@sentry/core";
 import * as Sentry from "@sentry/node";
 import { relative } from "node:path";
 import { scrubBreadcrumb, scrubEvent } from "./scrub-event";
 import { sentryHttpModule } from "./sentry-request";
 import type { MonitoringSettings } from "./settings";
+
+export type { CheckIn, MonitorConfig };
 
 export type TransportFactory = (options: BaseTransportOptions) => Transport;
 
@@ -208,4 +210,9 @@ export async function closeMonitoring(timeoutMs = SHUTDOWN_LIMIT_MS): Promise<vo
   } catch {
     // Sentry never fails a shutdown.
   }
+}
+
+/** Sends a Sentry Crons check-in and returns its ID; a no-op that still returns an ID when Sentry is off. */
+export function captureMonitorCheckIn(checkIn: CheckIn, config?: MonitorConfig): string {
+  return Sentry.captureCheckIn(checkIn, config);
 }

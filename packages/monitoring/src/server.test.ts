@@ -7,6 +7,7 @@ import { createLogger, DATABASE_ERROR_MESSAGE, QUERY_ERROR_MESSAGE } from "@padv
 import * as Sentry from "@sentry/node";
 import { afterEach, expect, test } from "vitest";
 import {
+  captureMonitorCheckIn,
   closeMonitoring,
   flushMonitoring,
   onSentrySendFailure,
@@ -17,6 +18,7 @@ import {
   tracesSampler,
   withSpan,
 } from "./server";
+import { itemsOfType } from "./fake-sentry";
 import { createTestTransport, startFakeSentry, startIpv6OnlyFakeSentry } from "./testing";
 
 const settings = {
@@ -327,4 +329,32 @@ test("the SDK reaches a Sentry on IPv4 by host name", async () => {
 
 test("onSentrySendFailure does nothing while Sentry is off", () => {
   expect(() => onSentrySendFailure(() => {})).not.toThrow();
+});
+
+test("captureMonitorCheckIn sends a check_in with the monitor config", async () => {
+  const t = createTestTransport();
+  startServerMonitoring({ service: "worker", settings, transport: t.transport });
+  const id = captureMonitorCheckIn(
+    { monitorSlug: "database-backup", status: "in_progress" },
+    {
+      schedule: { type: "crontab", value: "0 3 * * *" },
+      timezone: "Europe/Amsterdam",
+      checkinMargin: 45,
+      maxRuntime: 20,
+    },
+  );
+  captureMonitorCheckIn({ checkInId: id, monitorSlug: "database-backup", status: "ok" });
+  await flushMonitoring();
+  const checkIns = itemsOfType(t.envelopes(), "check_in") as unknown as Array<
+    Record<string, unknown> & { monitor_config?: Record<string, unknown> }
+  >;
+  expect(id).toMatch(/^[0-9a-f]{32}$/);
+  expect(checkIns).toHaveLength(2);
+  expect(checkIns[0]).toMatchObject({
+    monitor_slug: "database-backup",
+    status: "in_progress",
+    check_in_id: id,
+    monitor_config: { checkin_margin: 45, max_runtime: 20, timezone: "Europe/Amsterdam" },
+  });
+  expect(checkIns[1]).toMatchObject({ status: "ok", check_in_id: id });
 });

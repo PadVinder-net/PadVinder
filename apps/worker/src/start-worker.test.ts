@@ -12,6 +12,7 @@ import nodemailer from "nodemailer";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type { WorkerEnv } from "./env";
+import type { BackupSettings } from "./backup/settings";
 import { startWorker } from "./start-worker";
 
 const mailSettings = {
@@ -128,4 +129,85 @@ test("with MAIL_SUBJECT_PREFIX the worker's mails start with it", async () => {
   }
   // Stopping the worker closes the mailer.
   expect(close).toHaveBeenCalled();
+}, 30_000);
+
+const backupSettings: BackupSettings = {
+  endpoint: "https://s3.example.test",
+  region: "test-region-1",
+  bucket: "backup-bucket-test",
+  accessKeyId: "key-id-test",
+  secretAccessKey: "secret-test-value",
+  ageRecipient: "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+};
+
+async function startWith(
+  backup: Parameters<typeof startWorker>[2],
+): Promise<{ stop(): Promise<void>; entries: () => Array<Record<string, unknown>> }> {
+  const { logger, entries } = createTestLogger();
+  const worker = await startWorker(
+    {
+      DATABASE_URL: t!.url,
+      LOG_LEVEL: "info",
+      GIT_COMMIT: "dev",
+      PADVINDER_ENVIRONMENT: "development",
+      OVERPASS_ENDPOINTS: [],
+      ...mailSettings,
+    },
+    logger,
+    backup,
+  );
+  return { stop: worker.stop, entries };
+}
+
+async function backupSchedules(): Promise<number> {
+  const boss = new PgBoss(t!.url);
+  await boss.start();
+  try {
+    return (await boss.getSchedules()).filter((s) => s.name === "database-backup").length;
+  } finally {
+    await boss.stop({ graceful: true, timeout: 5_000 });
+  }
+}
+
+test("with no backup settings the backup job is not registered", async () => {
+  const worker = await startWith({ status: "off" });
+  try {
+    expect(await backupSchedules()).toBe(0);
+  } finally {
+    await worker.stop();
+  }
+}, 30_000);
+
+test("with some settings it logs which are missing and starts", async () => {
+  const worker = await startWith({
+    status: "incomplete",
+    problems: ["BACKUP_S3_BUCKET is missing"],
+  });
+  try {
+    expect(worker.entries()).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        msg: "Backups are off: settings missing or invalid",
+        problems: ["BACKUP_S3_BUCKET is missing"],
+      }),
+    );
+    expect(await backupSchedules()).toBe(0);
+  } finally {
+    await worker.stop();
+  }
+}, 30_000);
+
+test("with all settings the backup job is registered and pg_dump is checked", async () => {
+  const worker = await startWith({ status: "on", settings: backupSettings });
+  try {
+    expect(await backupSchedules()).toBe(1);
+    await expect
+      .poll(() => worker.entries().some((e) => String(e.msg).startsWith("pg_dump ")), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+    expect(JSON.stringify(worker.entries())).not.toContain("secret-test-value");
+  } finally {
+    await worker.stop();
+  }
 }, 30_000);
