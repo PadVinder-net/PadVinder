@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { withoutTracing } from "@padvinder/monitoring";
 import { Encrypter } from "age-encryption";
 import { backupKeyTime, backupObjectKey, type BackupReason } from "./object-key";
 import { pgEnvFromUrl, type PgEnv } from "./pg-env";
@@ -74,26 +75,32 @@ export async function runBackup(input: {
   pgClient?: PgClient;
   now?: () => Date;
   fetch?: typeof fetch;
+  /** Aborted by the job's expiry: ends `pg_dump` and the upload, and the run throws. */
+  signal?: AbortSignal;
 }): Promise<BackupResult> {
   const started = Date.now();
   const takenAt = (input.now ?? (() => new Date()))();
   const key = backupObjectKey(input.environment, takenAt, input.reason);
   const dir = await mkdtemp(join(tmpdir(), "padvinder-backup-"));
   try {
+    if (input.signal?.aborted) throw new BackupError("dump");
     const file = join(dir, "backup.dump.age");
     const { sha256Hex, md5Base64, size, stderrLength } = await dumpAndEncrypt(input, file);
     try {
-      await putObject(
-        {
-          endpoint: input.settings.endpoint,
-          region: input.settings.region,
-          bucket: input.settings.bucket,
-          accessKeyId: input.settings.accessKeyId,
-          secretAccessKey: input.settings.secretAccessKey,
-        },
-        key,
-        { path: file, size, sha256Hex, md5Base64 },
-        { fetch: input.fetch },
+      // The B2 URL must not reach a Sentry span, breadcrumb or header.
+      await withoutTracing(() =>
+        putObject(
+          {
+            endpoint: input.settings.endpoint,
+            region: input.settings.region,
+            bucket: input.settings.bucket,
+            accessKeyId: input.settings.accessKeyId,
+            secretAccessKey: input.settings.secretAccessKey,
+          },
+          key,
+          { path: file, size, sha256Hex, md5Base64 },
+          { fetch: input.fetch, signal: input.signal },
+        ),
       );
     } catch (error) {
       if (error instanceof S3Error) {
@@ -129,6 +136,13 @@ async function dumpAndEncrypt(
     env: command.env,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  let aborted = false;
+  const abort = () => {
+    aborted = true;
+    child.kill("SIGTERM");
+  };
+  if (input.signal?.aborted) abort();
+  else input.signal?.addEventListener("abort", abort, { once: true });
   let stderrLength = 0;
   child.stderr.on("data", (chunk: Buffer) => {
     stderrLength += chunk.length;
@@ -173,6 +187,9 @@ async function dumpAndEncrypt(
     },
   );
   const [exitCode, encrypted] = await Promise.all([exit, encryptOutcome]);
+  input.signal?.removeEventListener("abort", abort);
+  if (aborted)
+    throw new BackupError(encryptFailed ? "encrypt" : "dump", { exitCode, stderrLength });
   if (encryptFailed) throw new BackupError("encrypt", { exitCode, stderrLength });
   if (exitCode !== 0) throw new BackupError("dump", { exitCode, stderrLength });
   if (encrypted !== null) throw new BackupError("encrypt", { exitCode, stderrLength });

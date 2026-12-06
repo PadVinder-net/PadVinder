@@ -6,7 +6,7 @@ import { PgBoss } from "pg-boss";
 import type { WorkerEnv } from "./env";
 import { registerDrainImportJobs } from "./jobs/drain-import";
 import type { readBackupSettings } from "./backup/settings";
-import { checkPgDump, registerDatabaseBackupJob } from "./jobs/database-backup";
+import { BACKUP_QUEUE, checkPgDump, registerDatabaseBackupJob } from "./jobs/database-backup";
 import { registerHeartbeatJob } from "./jobs/heartbeat";
 import { registerMailJob } from "./jobs/mail";
 import { createOverpassClient } from "./jobs/overpass-client";
@@ -53,6 +53,10 @@ export async function startWorker(
     });
     await registerRoundClosingJob(boss, { db, logger });
     // A backup setting never stops the worker: mails and round closing go on without the job.
+    if (backup.status !== "on") {
+      // A schedule from an earlier start would keep queueing jobs that nothing works.
+      await boss.unschedule(BACKUP_QUEUE).catch(() => undefined);
+    }
     if (backup.status === "incomplete") {
       logger.error({ problems: backup.problems }, "Backups are off: settings missing or invalid");
     } else if (backup.status === "on") {

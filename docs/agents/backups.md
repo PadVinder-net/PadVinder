@@ -25,6 +25,10 @@ Six settings: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BAC
 - `pg_dump` and `pg_restore` run from the database's own image through `dockerPgClient` (`@padvinder/db/testing`), with `createEmptyPostgisDatabase` and `restoreDumpInto`; no client on the machine. The S3 side is `startFakeS3`, with made-up values (`backup-bucket-test`, `https://s3.example.test`).
 - One test runs `age --decrypt`; it skips without `age` on the path, except in CI.
 
+## Sentry monitor
+
+The monitor's maximum run time is 20 minutes (the design value). A first attempt that fails slowly (for example the 5-minute upload timeout) plus the 15-minute retry delay can exceed it, so Sentry may report a timeout even when the retry succeeds.
+
 ## Never log
 
 A password, a key or key ID, the bucket name, the endpoint's region, the `age` recipient, `DATABASE_URL`, `pg_dump`'s stderr or any row of data. Allowed: the step that failed, an exit code, an S3 status and B2 error code, the object key's time part, sizes and durations ([monitoring.md](monitoring.md) for the rest).

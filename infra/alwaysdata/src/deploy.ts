@@ -253,8 +253,9 @@ export async function deploy(options: DeployOptions): Promise<void> {
 
   if (options.backup.run) {
     log("Backing up the database before the migrations");
+    let backupOutput = "";
     try {
-      await remote.exec(commands.backup(dir, name));
+      backupOutput = (await remote.exec(commands.backup(dir, name))).stdout;
     } catch (error) {
       const cleanup = await removeNewRelease();
       const what = /\bexit code 124\b/.test(errorMessage(error))
@@ -264,7 +265,8 @@ export async function deploy(options: DeployOptions): Promise<void> {
         `Backup before the migrations of ${sha7} ${what}, so the deploy stopped: ${unchanged}.${cleanup}\n${errorMessage(error)}`,
       );
     }
-    log("Backup: done");
+    // The remote shell may print a greeting too: take backup.js's own line.
+    log(`Backup: ${/^Backup made: .+$/m.exec(backupOutput)?.[0].trim() ?? "done"}`);
   } else {
     log(`Backup: skipped (${options.backup.why})`);
   }

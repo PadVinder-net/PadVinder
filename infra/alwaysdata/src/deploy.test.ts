@@ -68,7 +68,10 @@ const fakeRemote: Remote = {
             `Remote command \`${command}\` failed with exit code ${server.failBackup.code}: ${server.failBackup.message}`,
           );
         }
-        return { stdout: "", stderr: "" };
+        return {
+          stdout: "welcome from a chatty shell\nBackup made: 20270312T020000Z, 1234 bytes\n",
+          stderr: "",
+        };
       case "migrate":
         if (server.failMigration) {
           // Like the SSH remote: env values are hidden in the error as secrets.
@@ -627,9 +630,7 @@ test("production backs up after the upload and before the migrations", async () 
   expect(backup?.command).toContain(
     "NODEJS_VERSION=24 timeout 900 node --env-file=release.env --env-file=../../.env worker/dist/backup.js --reason deploy",
   );
-  expect(logLines.some((line) => line.startsWith("Backup") && !line.includes("skipped"))).toBe(
-    true,
-  );
+  expect(logLines).toContain("Backup: Backup made: 20270312T020000Z, 1234 bytes");
 });
 
 test("a failed backup stops the deploy before the migrations and removes the new release", async () => {

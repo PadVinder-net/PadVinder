@@ -105,6 +105,7 @@ export async function registerDatabaseBackupJob(boss: PgBoss, deps: BackupJobDep
             environment: deps.environment,
             reason: "nightly",
             settings: deps.settings,
+            signal: job.signal,
           }),
         );
         jobLogger.info(

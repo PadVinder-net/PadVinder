@@ -191,6 +191,15 @@ export function runJobInSpan<T>(
   });
 }
 
+/**
+ * Runs `fn` with tracing suppressed: no span, no fetch breadcrumb and no trace headers for what
+ * it requests. For a request whose URL must not reach Sentry (the backup upload's bucket).
+ */
+export function withoutTracing<T>(fn: () => Promise<T>): Promise<T> {
+  if (!enabled) return fn();
+  return Sentry.suppressTracing(fn);
+}
+
 /** Sends what is queued, waiting at most `timeoutMs`. Never rejects. */
 export async function flushMonitoring(timeoutMs = SHUTDOWN_LIMIT_MS): Promise<void> {
   if (!enabled) return;

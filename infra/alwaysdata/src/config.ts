@@ -83,7 +83,11 @@ export function isAgeRecipient(value: string): boolean {
   return /^age1[02-9ac-hj-np-z]{58}$/.test(value);
 }
 
-/** Whether a value is an https origin: no user, path, query or fragment (the worker's rule). */
+/**
+ * Whether a value is an https origin: no user, path, query or fragment. The worker's endpoint rule
+ * in apps/worker/src/backup/settings.ts; keep the two in step (this one is stricter: it also
+ * refuses a trailing `?`).
+ */
 function isHttpsOrigin(value: string): boolean {
   try {
     const url = new URL(value);

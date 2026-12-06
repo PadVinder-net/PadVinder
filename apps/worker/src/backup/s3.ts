@@ -44,7 +44,7 @@ export async function putObject(
   target: S3Target,
   key: string,
   file: { path: string; size: number; sha256Hex: string; md5Base64: string },
-  options: { fetch?: typeof fetch; timeoutMs?: number } = {},
+  options: { fetch?: typeof fetch; timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<void> {
   const encodedKey = key.split("/").map(encodeURIComponent).join("/");
   const url = `${target.endpoint.replace(/\/$/, "")}/${encodeURIComponent(target.bucket)}/${encodedKey}`;
@@ -69,7 +69,10 @@ export async function putObject(
       headers: signed.headers,
       body: Readable.toWeb(createReadStream(file.path)) as unknown as BodyInit,
       duplex: "half",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 300_000),
+      signal: AbortSignal.any([
+        AbortSignal.timeout(options.timeoutMs ?? 300_000),
+        ...(options.signal ? [options.signal] : []),
+      ]),
     } as RequestInit);
   } catch {
     throw new S3Error(null, null);

@@ -211,3 +211,15 @@ test("with all settings the backup job is registered and pg_dump is checked", as
     await worker.stop();
   }
 }, 30_000);
+
+test("a restart with backups off removes the leftover backup schedule", async () => {
+  const first = await startWith({ status: "on", settings: backupSettings });
+  await first.stop();
+  expect(await backupSchedules()).toBe(1);
+  const second = await startWith({ status: "off" });
+  try {
+    expect(await backupSchedules()).toBe(0);
+  } finally {
+    await second.stop();
+  }
+}, 60_000);

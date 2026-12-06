@@ -16,6 +16,7 @@ export {
   runJobInSpan,
   setMonitoringUser,
   startServerMonitoring,
+  withoutTracing,
   withSpan,
   type CheckIn,
   type MonitorConfig,

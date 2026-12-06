@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 // Sentry must start before `pg`, `fastify` and the rest are loaded, or they are not instrumented.
 // main.ts of the API and the worker imports only @padvinder/monitoring and loads the program
 // with `await import("./run")`. The bundle hoists every static import to the top of its chunk,
-// so this builds both apps with their own tsdown config and checks what dist/main.js loads
+// so this builds both apps with their own tsdown config and checks what each entry (`main.js`, and the worker's `backup.js`) loads
 // before its first line runs: its static imports, and those of every chunk they reach.
 
 const root = join(import.meta.dirname, "..");
@@ -26,7 +26,7 @@ function staticImports(code: string): string[] {
   return [...code.matchAll(pattern)].map((match) => match[1]!);
 }
 
-/** Every package `main.js` loads statically, through its own chunks. */
+/** Every package an entry loads statically, through its own chunks. */
 async function packagesLoadedBy(dir: string, entry: string): Promise<Set<string>> {
   const packages = new Set<string>();
   const seen = new Set<string>();

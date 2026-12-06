@@ -176,3 +176,27 @@ test("localPgClient passes only PATH, HOME, LANG and the pg variables", () => {
   expect(command.env.PGPASSWORD).toBe("secret-pw");
   expect(command.args.join(" ")).not.toContain("secret-pw");
 });
+
+test("an aborted run ends a hung pg_dump, uploads nothing and removes its directory", async () => {
+  s3.objects().clear();
+  const before = await tempDirs();
+  const marker = `padvinder-hang-${Date.now()}`;
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 200);
+  const started = Date.now();
+  const error = await run({
+    signal: controller.signal,
+    pgClient: (_program, _args, pgEnv) => ({
+      file: process.execPath,
+      args: ["-e", "setTimeout(() => {}, 600000)", marker],
+      env: { PATH: process.env.PATH ?? "", ...pgEnv },
+    }),
+  }).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(BackupError);
+  expect((error as BackupError).step).toBe("dump");
+  expect(Date.now() - started).toBeLessThan(10_000);
+  expect(Date.now() - started).toBeGreaterThanOrEqual(150);
+  expect(spawnSync("pgrep", ["-f", marker]).status).toBe(1);
+  expect(s3.objects().size).toBe(0);
+  expect(await tempDirs()).toEqual(before);
+}, 30_000);
