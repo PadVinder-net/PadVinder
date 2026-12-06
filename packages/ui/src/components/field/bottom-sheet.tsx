@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useRef, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { scrollShadowClass, useScrollShadow } from "../scroll-shadow/use-scroll-shadow";
 import { useVisualViewport } from "./use-visual-viewport";
 
 /** The space a filling sheet leaves above itself, so the page behind stays in view. */
@@ -55,6 +56,9 @@ export function BottomSheet({ title, onClose, header, fill = false, children }: 
             "fixed inset-x-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl bg-background px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] text-foreground shadow-[0_-2px_12px_rgba(0,0,0,0.2)] outline-none",
             visible ? null : "bottom-0",
             fill && !visible ? "h-[85dvh]" : null,
+            // White below the sheet too: Safari's toolbar and the bar above the keyboard are
+            // see-through, and would show the page under the sheet (the maintainer, 6 December 2026).
+            "after:absolute after:inset-x-0 after:top-full after:h-[100lvh] after:bg-background",
           )}
         >
           <div
@@ -84,11 +88,29 @@ export function BottomSheet({ title, onClose, header, fill = false, children }: 
             </DialogPrimitive.Close>
           </div>
           {header === undefined ? null : <div className="shrink-0 px-2.5">{header}</div>}
-          <div className={cn("min-h-0 overflow-y-auto px-2.5", fill ? "flex-1" : null)}>
-            {children}
-          </div>
+          <SheetScroller fill={fill}>{children}</SheetScroller>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/**
+ * The sheet's scrolling part, edge to edge so its scroll shadows span the sheet. A component of
+ * its own: Radix mounts the portal's content a render later, and the shadows need its elements.
+ */
+function SheetScroller({ fill, children }: { fill: boolean; children: ReactNode }) {
+  const shadows = useScrollShadow();
+  return (
+    <div className={cn("relative -mx-3 flex min-h-0 flex-col", fill ? "flex-1" : null)}>
+      <div ref={shadows.top} aria-hidden="true" className={scrollShadowClass.top} />
+      <div ref={shadows.bottom} aria-hidden="true" className={scrollShadowClass.bottom} />
+      <div
+        ref={shadows.scroller}
+        className={cn("min-h-0 overflow-y-auto px-5.5", fill ? "flex-1" : null)}
+      >
+        <div ref={shadows.content}>{children}</div>
+      </div>
+    </div>
   );
 }

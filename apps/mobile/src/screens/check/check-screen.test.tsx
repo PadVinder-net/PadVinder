@@ -324,7 +324,7 @@ test("an other animal added from the sheet becomes a tile with the general pictu
   // The sheet also offers Onbekend and the organization's other names.
   await u.click(screen.getByRole("button", { name: "Ander dier…" }));
   expect(await screen.findByRole("button", { name: "Voeg Onbekend toe" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Voeg muis toe" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Voeg Muis toe" })).toBeInTheDocument();
 });
 
 test("the sheet does not offer an official species as an other animal", async () => {

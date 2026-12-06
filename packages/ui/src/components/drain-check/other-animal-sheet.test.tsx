@@ -26,15 +26,15 @@ test("does not focus its search field", () => {
   expect(screen.getByPlaceholderText("Zoek een dier")).not.toHaveFocus();
 });
 
-test("lists Onbekend first, then the others in the given order", () => {
+test("lists Onbekend first, then the others in the given order, capitalized", () => {
   open();
   const names = screen.getAllByRole("button", { name: /^Voeg .* toe$/ }).map((b) => b.textContent);
-  expect(names).toEqual(["Onbekend+", "muis+", "egel+"]);
+  expect(names).toEqual(["Onbekend+", "Muis+", "Egel+"]);
 });
 
 test("picking an entry reports it", async () => {
   const onPick = open();
-  await userEvent.click(screen.getByRole("button", { name: "Voeg egel toe" }));
+  await userEvent.click(screen.getByRole("button", { name: "Voeg Egel toe" }));
   expect(onPick).toHaveBeenCalledWith(entries[2]);
 });
 
@@ -55,7 +55,7 @@ test("no offer when the text matches an entry after normalizing", async () => {
   open();
   await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), " MUIS ");
   expect(screen.queryByText(/toevoegen als ander dier/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Voeg muis toe" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Voeg Muis toe" })).toBeVisible();
 });
 
 test("no offer for the name of an official species, after normalizing", async () => {
@@ -83,4 +83,28 @@ test("the offer sits right under the search field, above the list", async () => 
   const list = screen.getByRole("list");
   expect(field.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(offer.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("Return picks the typed animal when it is listed", async () => {
+  const onPick = open();
+  await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), " EGEL {Enter}");
+  expect(onPick).toHaveBeenCalledWith(entries[2]);
+});
+
+test("Return adds the typed animal when it is not listed", async () => {
+  const onPick = open();
+  await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), "Grote muis{Enter}");
+  expect(onPick).toHaveBeenCalledWith({
+    kind: "other",
+    otherName: "grote muis",
+    label: "grote muis",
+  });
+});
+
+test("Return does nothing for an official species or an empty field", async () => {
+  const onPick = open();
+  const field = screen.getByPlaceholderText("Zoek een dier");
+  await userEvent.type(field, "{Enter}");
+  await userEvent.type(field, "gewone pad{Enter}");
+  expect(onPick).not.toHaveBeenCalled();
 });

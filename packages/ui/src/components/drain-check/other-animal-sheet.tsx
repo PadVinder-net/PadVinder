@@ -1,5 +1,6 @@
 import { normalizeOtherAnimalName, otherAnimalNameSchema } from "@padvinder/contracts";
 import { useState } from "react";
+import { capitalizeFirst } from "../../lib/text";
 import { BottomSheet } from "../field/bottom-sheet";
 
 export type OtherAnimalEntry = {
@@ -40,6 +41,8 @@ export function OtherAnimalSheet({
     (name) => normalizeOtherAnimalName(name) === typed,
   );
   const offer = typed !== "" && !known && parsed.success ? parsed.data : null;
+  const exact = ordered.find((entry) => normalizeOtherAnimalName(entry.label) === typed);
+  const addOffer = (name: string) => onPick({ kind: "other", otherName: name, label: name });
 
   return (
     <BottomSheet
@@ -48,19 +51,43 @@ export function OtherAnimalSheet({
       fill
       header={
         <>
-          <input
-            type="search"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Zoek een dier"
-            aria-label="Zoek een dier"
-            className="mb-2 h-12 w-full rounded-lg border bg-background px-3 text-lg"
-          />
+          {/* Return picks the typed animal, or adds it when it is not listed yet. */}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (exact) onPick(exact);
+              else if (offer !== null) addOffer(offer);
+            }}
+            className="relative mb-2"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-4-4" />
+            </svg>
+            <input
+              type="search"
+              enterKeyHint="enter"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Zoek een dier"
+              aria-label="Zoek een dier"
+              className="h-12 w-full rounded-lg border bg-background pr-3 pl-10 text-lg"
+            />
+          </form>
           {/* Right under the field, so the keyboard never hides it. */}
           {offer !== null && (
             <button
               type="button"
-              onClick={() => onPick({ kind: "other", otherName: offer, label: offer })}
+              onClick={() => addOffer(offer)}
               className={`${rowClass} border-b font-semibold`}
             >
               {`'${offer}' toevoegen als ander dier`}
@@ -74,13 +101,11 @@ export function OtherAnimalSheet({
           <li key={`${entry.kind}:${entry.otherName ?? ""}`}>
             <button
               type="button"
-              aria-label={`Voeg ${entry.label} toe`}
+              aria-label={`Voeg ${capitalizeFirst(entry.label)} toe`}
               onClick={() => onPick(entry)}
               className={rowClass}
             >
-              <span className={entry.kind === "unknown" ? "font-semibold" : undefined}>
-                {entry.label}
-              </span>
+              <span>{capitalizeFirst(entry.label)}</span>
               <span aria-hidden className="text-2xl">
                 +
               </span>

@@ -64,3 +64,17 @@ test("a sheet that does not fill follows its content and ignores the visible box
     fake.restore();
   }
 });
+
+test("the scroll shadows start hidden when everything fits", () => {
+  render(
+    <BottomSheet title="Ander dier" onClose={vi.fn()}>
+      <p>lijst</p>
+    </BottomSheet>,
+  );
+  const sheet = screen.getByRole("dialog", { name: "Ander dier" });
+  // Radix mounts the content a render later: the shadows must still be measured.
+  expect(sheet.querySelector<HTMLElement>(".scroll-shadow-down")!.style.transform).toBe(
+    "scaleY(0)",
+  );
+  expect(sheet.querySelector<HTMLElement>(".scroll-shadow-up")!.style.transform).toBe("scaleY(0)");
+});
