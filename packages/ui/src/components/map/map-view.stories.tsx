@@ -9,6 +9,7 @@ import {
   mapFixtureImportChanges,
   mapFixtureImportLegend,
   mapFixtureLegend,
+  mapFixtureRoundDrains,
   mapFixtureTransects,
 } from "./fixtures";
 import type { MapBounds, MapInitialView } from "./map-types";
@@ -86,6 +87,15 @@ export const HoveredAndSelected: Story = {
 
 export const HoveredTransect: Story = {
   args: { ...drainsArgs, hovered: { kind: "transect", id: "transect-station" } },
+};
+
+export const RoundMap: Story = {
+  args: {
+    view: fit(mapBounds({ drains: mapFixtureRoundDrains, transects: mapFixtureTransects })),
+    ariaLabel: "Kaart van de ronde",
+    drains: mapFixtureRoundDrains,
+    transects: mapFixtureTransects.slice(0, 1),
+  },
 };
 
 const editorWaypoints = [

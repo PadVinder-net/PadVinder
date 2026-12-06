@@ -47,6 +47,9 @@ export type FieldQueueValue = {
   waiting: FieldQueueItem[];
   refused: FieldQueueItem[];
   online: boolean;
+  /** True once the store's items were read the first time (or the store failed): before that,
+   *  `items` is empty without meaning that nothing waits. */
+  loaded: boolean;
   enqueue(item: FieldQueueItem): Promise<void>;
   remove(itemId: string): Promise<void>;
 };
@@ -59,6 +62,7 @@ const FieldQueueContext = createContext<FieldQueueValue>({
   waiting: [],
   refused: [],
   online: true,
+  loaded: true,
   enqueue: missingProvider,
   remove: missingProvider,
 });
@@ -81,6 +85,7 @@ export function FieldQueueProvider({
 }) {
   const queryClient = useQueryClient();
   const [items, setItems] = useState<FieldQueueItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const queue = useRef<Promise<FieldQueue> | null>(null);
   // A failure of the queue goes to Sentry as the error alone: never an item or its body.
   const kick = () =>
@@ -93,9 +98,14 @@ export function FieldQueueProvider({
     const opened = openFieldQueueStore().then((store) => {
       const refresh = () => {
         const mine = ++version;
-        store.list(accountId).then((list) => {
-          if (!closed && mine === version) setItems(list);
-        }, captureHandledError);
+        store
+          .list(accountId)
+          .then((list) => {
+            if (!closed && mine === version) setItems(list);
+          }, captureHandledError)
+          .finally(() => {
+            if (!closed) setLoaded(true);
+          });
       };
       const created = createFieldQueue({
         store,
@@ -122,7 +132,10 @@ export function FieldQueueProvider({
       return created;
     });
     // Without a store nothing is sent; `enqueue` and `remove` still reject to their caller.
-    queue.current.catch(captureHandledError);
+    queue.current.catch((err: unknown) => {
+      captureHandledError(err);
+      if (!closed) setLoaded(true);
+    });
 
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
@@ -158,6 +171,7 @@ export function FieldQueueProvider({
       waiting: items.filter((item) => item.state === "waiting"),
       refused: items.filter((item) => item.state === "refused"),
       online,
+      loaded,
       async enqueue(item) {
         if (item.accountId !== accountId) throw new Error("The item belongs to another account");
         if (!queue.current) throw new Error("The field queue is closed");
@@ -168,7 +182,7 @@ export function FieldQueueProvider({
         await (await queue.current).remove(itemId);
       },
     }),
-    [items, online, accountId],
+    [items, online, loaded, accountId],
   );
   return <FieldQueueContext.Provider value={value}>{children}</FieldQueueContext.Provider>;
 }

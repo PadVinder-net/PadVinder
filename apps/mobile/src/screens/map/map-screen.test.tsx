@@ -1,7 +1,8 @@
-import type { AppMap } from "@padvinder/contracts";
+import { seasonOf, type AppMap } from "@padvinder/contracts";
 import {
   appMapDrainsFixture,
   appMapFixture,
+  appMapOwnCheck,
   appMapRondjeNoord,
   appMapTransectsFixture,
   appMapTwoOrganizationsFixture,
@@ -13,6 +14,7 @@ import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing"
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { forgetMapSelection } from "./use-map-selection";
 import { errorResponse, renderApp } from "../../testing/render-app";
 import { stubCenter, stubEaseTo, stubListener } from "../../testing/map-view-stub";
 import { startBounds } from "./map-data";
@@ -43,6 +45,7 @@ const failure = (code: number) => ({ code }) as GeolocationPositionError;
 
 beforeEach(() => {
   localStorage.clear();
+  forgetMapSelection();
   stubEaseTo.mockClear();
   watchPosition = vi.fn((success: Success, error: Failure) => {
     onPosition = success;
@@ -464,9 +467,9 @@ test("leaving the tab removes the dot", async () => {
 
   await act(() => router.navigate("/map"));
   const map = await findMap();
+  // The first fix marked location as allowed, so the tab asks again by itself; no dot until a fix.
   expect(map).toHaveAttribute("data-location", "none");
-  expect(locationButton()).toHaveAttribute("aria-pressed", "false");
-  expect(watchPosition).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(2));
 });
 
 test("storage that throws shows the intro on every tap that starts asking, never while the dot shows or waits", async () => {
@@ -510,4 +513,92 @@ test("storage that throws shows the intro on every tap that starts asking, never
     getItem.mockRestore();
     setItem.mockRestore();
   }
+});
+
+test("with location allowed before, the watch starts on mount without the intro", async () => {
+  localStorage.setItem("padvinder.location-allowed", "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  const map = await findMap();
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1));
+  act(() => onPosition(fix(6.9, 52.2, 9)));
+  await waitFor(() => expect(map).toHaveAttribute("data-location", "shown"));
+  expect(intro()).toBeNull();
+});
+
+test("without the key the watch does not start on mount", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  expect(watchPosition).not.toHaveBeenCalled();
+});
+
+test("with location allowed, the watch starts again when the page becomes visible", async () => {
+  localStorage.setItem("padvinder.location-allowed", "1");
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  renderApp("/app/map");
+  await findMap();
+  await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1));
+  const setVisibility = (state: "hidden" | "visible") => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  try {
+    setVisibility("hidden");
+    expect(clearWatch).toHaveBeenCalledWith(7);
+    setVisibility("visible");
+    await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(2));
+  } finally {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  }
+});
+
+const clearedMe = {
+  ...meFixture,
+  safetyClearance: { season: seasonOf(new Date()), passedAt: new Date().toISOString() },
+};
+
+test("Controleer in a drain sheet opens the check of that drain", async () => {
+  mockFetch({ "/api/me": clearedMe, "/api/map": appMapFixture });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  const sheet = await screen.findByRole("region", { name: "Put VBS-001" });
+  await userEvent.click(within(sheet).getByRole("button", { name: "Controleer" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/app/check/${drain1!.id}`));
+});
+
+test("without a clearance Controleer shows the safety test sheet first", async () => {
+  mockFetch({ "/api/me": meFixture, "/api/map": appMapFixture });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  const sheet = await screen.findByRole("region", { name: "Put VBS-001" });
+  await userEvent.click(within(sheet).getByRole("button", { name: "Controleer" }));
+  expect(await screen.findByText(/Doe eerst de veiligheidstoets/)).toBeVisible();
+  expect(router.state.location.pathname).toBe("/app/map");
+});
+
+test("the pencil of the person's own check opens the edit screen", async () => {
+  const map: AppMap = {
+    organizations: appMapFixture.organizations.map((organization) => ({
+      ...organization,
+      drains: organization.drains.map((drain) =>
+        drain.id === drain1!.id ? { ...drain, ownChecks: [appMapOwnCheck] } : drain,
+      ),
+    })),
+  };
+  mockFetch({ "/api/me": clearedMe, "/api/map": map });
+  const { router } = renderApp("/app/map");
+  await findMap();
+  await userEvent.click(screen.getByRole("button", { name: `Put ${drain1!.id}` }));
+  const sheet = await screen.findByRole("region", { name: "Put VBS-001" });
+  await userEvent.click(
+    within(sheet).getByRole("button", { name: "Wijzig je controle van put VBS-001" }),
+  );
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/app/checks/${appMapOwnCheck.id}/edit`),
+  );
 });

@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   MAP_HIT_LAYER_IDS,
   MAP_LAYER_IDS,
+  MAP_PULSE_GROW_PX,
   MAP_SOURCE_IDS,
   MAP_TAP_BOX_PX,
   drainLayers,
@@ -219,4 +220,12 @@ describe("pickTapTarget", () => {
   test("the tap box is 44 CSS pixels", () => {
     expect(MAP_TAP_BOX_PX).toBe(44);
   });
+});
+
+test("a drain's circle grows with its feature state pulse", () => {
+  const circle = drainLayers().find((layer) => layer.id === MAP_LAYER_IDS.drainsCircle)!;
+  const radius = (circle.paint as Record<string, unknown>)["circle-radius"];
+  expect(JSON.stringify(radius)).toContain(
+    JSON.stringify(["*", ["number", ["feature-state", "pulse"], 0], MAP_PULSE_GROW_PX]),
+  );
 });

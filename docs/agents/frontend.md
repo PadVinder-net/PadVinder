@@ -53,9 +53,12 @@ Check these before designing a feature that depends on a device capability.
 | Links open in the app | Yes, if installed                                                           | No, they open in Safari. Only a push notification opens the installed PWA                                                  |
 | Install               | Own button triggers the system prompt                                       | Manually through the share menu; the app explains with pictures                                                            |
 | Session after install | Kept                                                                        | Separate storage: the user logs in again                                                                                   |
+| On-screen keyboard    | Shrinks the visible part of the page                                        | Covers the page without resizing it: an element fixed to the bottom ends up behind the keyboard                            |
 | Location permission   | After a tap. Blocked a while after three dismissals; precise or approximate | Safari's setting is "Ask" by default; how an installed app remembers the answer is undocumented. Not tried on a real phone |
 
 Service worker, camera and push need HTTPS, also in local development.
+
+A sheet whose content changes while the person types (the search in "Ander dier") takes `fill` on `BottomSheet`: it keeps one height, and `useVisualViewport` (`packages/ui/src/components/field/use-visual-viewport.ts`) hangs it above the keyboard. Put what the person needs while typing in its `header`, which never scrolls away.
 
 ## Mobile app path
 
@@ -72,3 +75,9 @@ The one source is `packages/ui/assets/icon.svg`, the brand icon; do not redraw i
 ## shadcn/ui
 
 After every `shadcn add`, rewrite `import { cn } from "cn"` to `../../lib/utils` and remove the `cn` npm package. No `@/` imports: Vite does not resolve them. The generated Button is 36 px high; use the large size for touch targets.
+
+`Collapsible` (`packages/ui/src/components/ui/collapsible.tsx`) slides open and closed with the keyframes `collapsible-down` and `collapsible-up` in `packages/ui/src/styles.css`, on Radix's measured height, and without motion when the phone asks for less.
+
+## Scroll shadow
+
+A panel or edge on top of a scrolling area casts a shadow on it while there is more to scroll to towards it; the shadow retracts with the last 24 px of scrolling and is gone at the end, and there is none when everything fits (the maintainer, 4 December 2026). Use `useScrollShadow` (`packages/ui/src/components/scroll-shadow/use-scroll-shadow.ts`): attach `scroller`, `content` and the `top` or `bottom` shadow element, styled with `scrollShadowClass` (`top` and `bottom` inside a `relative` wrapper of the area, `aboveFooter` on a footer panel under it). The fade is eased: `--scroll-shadow-alpha` and `--scroll-shadow-stops` in `styles.css`. Used by the safety test, the round's list, Dieren and Niet gelukt, and the round's summary; issue #87 brings it to the other places.

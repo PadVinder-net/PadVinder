@@ -20,11 +20,24 @@ vi.mock("./hooks/use-service-worker", () => ({
   useServiceWorker: () => ({ needRefresh: false, checking: false, applyUpdate: vi.fn() }),
 }));
 
+vi.mock("./safety/safety-gate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./safety/safety-gate")>()),
+  useSafetyGate: () => ({ current: true, requireClearance: vi.fn(), openTest: vi.fn() }),
+}));
+
 function renderAt(path: string) {
+  // The tabs ask for a running round, to open it again; Vanavond lists the routes.
+  mockFetch({
+    "/api/me/running-round": { round: null },
+    "/api/me": meFixture,
+    "/api/map": { organizations: [] },
+  });
   render(
-    <RouterProvider
-      router={createMemoryRouter(routes, { basename: appBasename, initialEntries: [path] })}
-    />,
+    <QueryClientProvider client={createTestQueryClient()}>
+      <RouterProvider
+        router={createMemoryRouter(routes, { basename: appBasename, initialEntries: [path] })}
+      />
+    </QueryClientProvider>,
   );
 }
 

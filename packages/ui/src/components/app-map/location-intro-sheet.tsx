@@ -13,7 +13,7 @@ export function LocationIntroSheet({ onAccept, onDecline, onHeight }: LocationIn
     <MapSheet title="Mijn locatie" onClose={onDecline} onHeight={onHeight}>
       <div className="flex flex-col gap-3 pb-2">
         <p className="text-base">
-          PadVinder laat alleen zien waar je staat. Je locatie wordt niet bewaard.
+          PadVinder laat zien waar je staat. Je locatie wordt alleen bewaard bij een putcontrole.
         </p>
         <Button type="button" onClick={onAccept} className="h-12 text-base">
           Toon mijn locatie

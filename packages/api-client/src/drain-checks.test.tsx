@@ -11,6 +11,7 @@ import {
   listDrainsQueryKey,
 } from "./generated/@tanstack/react-query.gen";
 import {
+  forgetRunningRound,
   refetchDrainCheck,
   refetchRounds,
   useAnimalSuggestions,
@@ -235,4 +236,13 @@ test("usePassSafetyTest gives up after 20 seconds", async () => {
   timeout.abort(new DOMException("Timed out", "TimeoutError"));
   await expect(sent).rejects.toMatchObject({ name: "TimeoutError" });
   expect(PASS_SAFETY_TEST_TIMEOUT_MS).toBe(20_000);
+});
+
+test("forgetRunningRound empties the cached running round only when it is that round", () => {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(getRunningRoundQueryKey(), { round });
+  forgetRunningRound(queryClient, "0192f3c0-0000-7000-8000-0000000000ff");
+  expect(queryClient.getQueryData(getRunningRoundQueryKey())).toEqual({ round });
+  forgetRunningRound(queryClient, roundId);
+  expect(queryClient.getQueryData(getRunningRoundQueryKey())).toEqual({ round: null });
 });

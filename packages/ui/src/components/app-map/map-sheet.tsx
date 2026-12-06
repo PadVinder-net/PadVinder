@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { cn } from "../../lib/utils";
 
 export type MapSheetProps = {
   title: ReactNode;
@@ -10,13 +11,24 @@ export type MapSheetProps = {
   footer?: ReactNode;
   /** The sheet's height in pixels, so the map can keep its controls above it. */
   onHeight?(px: number): void;
+  /** `bottom` on a screen without a tab bar, such as the round. Defaults to above the tab bar. */
+  placement?: "aboveTabBar" | "bottom";
 };
 
 /**
- * A sheet over the lower part of the map, above the tab bar (3.5rem plus the safe area). As high as
- * its content, at most half the screen, scrolling inside.
+ * A sheet over the lower part of the map, above the tab bar (3.5rem plus the safe area), or at the
+ * bottom of the screen with `placement="bottom"`. As high as its content, at most half the screen,
+ * scrolling inside.
  */
-export function MapSheet({ title, label, onClose, children, footer, onHeight }: MapSheetProps) {
+export function MapSheet({
+  title,
+  label,
+  onClose,
+  children,
+  footer,
+  onHeight,
+  placement = "aboveTabBar",
+}: MapSheetProps) {
   const root = useRef<HTMLElement>(null);
   const report = useRef(onHeight);
   report.current = onHeight;
@@ -34,7 +46,13 @@ export function MapSheet({ title, label, onClose, children, footer, onHeight }: 
       ref={root}
       role="region"
       aria-label={name}
-      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex max-h-[50dvh] flex-col rounded-t-2xl bg-white px-3 pb-4 text-foreground shadow-[0_-2px_12px_rgba(0,0,0,0.2)]"
+      data-placement={placement}
+      className={cn(
+        "fixed inset-x-0 z-10 flex max-h-[50dvh] flex-col rounded-t-2xl bg-white px-3 text-foreground shadow-[0_-2px_12px_rgba(0,0,0,0.2)]",
+        placement === "bottom"
+          ? "bottom-0 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+          : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] pb-4",
+      )}
     >
       <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-gray-300" />
       <div className="flex shrink-0 items-start justify-between gap-2">

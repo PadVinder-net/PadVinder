@@ -10,6 +10,7 @@ export {
 } from "./components/map/base-map";
 export type {
   MapBounds,
+  MapCamera,
   MapDrain,
   MapDrainVariant,
   MapFeatureKind,
@@ -29,6 +30,8 @@ export { MapLegend } from "./components/map/map-legend";
 export type { MapLegendProps } from "./components/map/map-legend";
 export { resolveStyleUrls } from "./components/map/resolve-style-urls";
 export { MAP_MAX_FIT_ZOOM, MapView } from "./components/map/map-view";
+export { withMargin, zoomShowing } from "./components/map/confine";
+export { PULSE_MS, pulseDrain } from "./components/map/pulse";
 export type { MapRef } from "react-map-gl/maplibre";
 export type { MapViewProps } from "./components/map/map-view";
 export {
@@ -70,6 +73,7 @@ export { circlePolygon, locationFeatures } from "./components/map/location";
 export {
   mapFixtureDrains,
   mapFixtureEditorDrains,
+  mapFixtureRoundDrains,
   mapFixtureEditorTransects,
   mapFixtureImportChanges,
   mapFixtureImportLegend,
