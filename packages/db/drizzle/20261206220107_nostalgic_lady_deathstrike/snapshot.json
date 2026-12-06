@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "892de09d-d29c-4528-b8e3-52ef9c6a67bb",
+  "prevIds": [
+    "c82c2aaf-4519-4da7-89dc-f5d13c2c3bf2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "data_restores"
+      ],
+      "writes": [
+        "s|tbl|public.data_restores",
+        "n|tbl|public.data_restores",
+        "e|tbl|public.data_restores",
+        "n|rel|public.data_restores",
+        "n|type|public.data_restores",
+        "n|rel|public.data_restores_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "data_restores",
+        "data_restores_restored_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.data_restores_restored_at_idx",
+        "n|idx|public.data_restores_restored_at_idx",
+        "e|idx|public.data_restores_restored_at_idx",
+        "n|rel|public.data_restores_restored_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.data_restores",
+        "n|sch|public",
+        "n|col|public.data_restores.restored_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "data_restores",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_restores",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_restores",
+        "name": "restored_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_restores",
+        "name": "backup_taken_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_restores",
+        "name": "data_restores_restored_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "restored_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_restores",
+        "name": "data_restores_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

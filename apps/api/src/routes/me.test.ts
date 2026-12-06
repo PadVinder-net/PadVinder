@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   grantCoordinator,
   grantPlatformAdmin,
+  markRestored,
   membershipRequests,
   passkeys,
   safetyClearances,
@@ -56,6 +57,7 @@ test("returns the logged-in user", async () => {
     membershipRequest: null,
     adminConfirmedUntil: null,
     safetyClearance: null,
+    dataRestore: null,
   });
 });
 
@@ -409,4 +411,22 @@ test("passing the test shows in me at once", async () => {
     season: seasonOf(new Date(passedAt)),
     passedAt,
   });
+});
+
+test("every role sees dataRestore: null, then the newest restore, in the raw JSON", async () => {
+  const roles = [cast.members.volunteer, cast.members.coordinator, cast.members.platformAdmin];
+  for (const member of roles) {
+    const res = await ctx.app.inject({ url: "/api/me", headers: member.headers });
+    expect(res.body).toContain('"dataRestore":null');
+  }
+  const { id } = await markRestored(ctx.t.db, {
+    backupTakenAt: new Date("2027-03-12T02:00:00Z"),
+    now: new Date("2027-03-12T09:00:00Z"),
+  });
+  for (const member of roles) {
+    const res = await ctx.app.inject({ url: "/api/me", headers: member.headers });
+    expect(res.body).toContain(
+      `"dataRestore":{"id":"${id}","backupTakenAt":"2027-03-12T02:00:00.000Z"}`,
+    );
+  }
 });

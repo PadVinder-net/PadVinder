@@ -11,6 +11,7 @@ import {
   currentSafetyClearance,
   deleteAccount,
   getMeRoles,
+  latestDataRestore,
   updateUserProfile,
   type Db,
   type UserProfile,
@@ -65,6 +66,7 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       userId: actor.userId,
       season: seasonOf(actor.now),
     });
+    const dataRestore = await latestDataRestore(db);
     return {
       user: { ...user, isPlatformAdmin: actor.isPlatformAdmin, hasPasskey },
       ...roles,
@@ -73,6 +75,10 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       safetyClearance: clearance && {
         season: clearance.season,
         passedAt: clearance.passedAt.toISOString(),
+      },
+      dataRestore: dataRestore && {
+        id: dataRestore.id,
+        backupTakenAt: dataRestore.backupTakenAt.toISOString(),
       },
     };
   }

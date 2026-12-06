@@ -10,6 +10,7 @@ import {
   getDrainImportErrorLog,
   grantPlatformAdmin,
   listOrganizations,
+  markRestored,
   normalizeEmail,
   revokeCoordinator,
   revokeOrganizationAdmin,
@@ -63,6 +64,8 @@ const helpLines = [
   "  revoke-coordinator --email <address> --working-group <id>",
   "  drain-import-error-log --id <id>                  Prints the log of the run that failed a drain",
   "                                                    import, or 'no error log'; fails for an unknown ID",
+  "  mark-restored --backup-taken-at <time>            Records that the database was restored from a backup taken at that time",
+  "                                                    (ISO 8601 with an offset); phones then resend what they sent since. Prints the new ID",
   "",
   "An organization always has an admin, and an active working group a coordinator: the last one",
   "cannot be revoked. list marks data from before that rule with [no admin] or [no coordinator].",
@@ -177,6 +180,26 @@ const commands: Record<string, Handler> = {
         return 1;
       }
       out(log === null ? "no error log" : log.trimEnd());
+    },
+  },
+  "mark-restored": {
+    options: ["backup-taken-at"],
+    async run(v, { db, out, err }) {
+      const text = v["backup-taken-at"]!;
+      const parsed = z.iso.datetime({ offset: true }).safeParse(text);
+      const backupTakenAt = parsed.success ? new Date(text) : null;
+      if (backupTakenAt === null || Number.isNaN(backupTakenAt.getTime())) {
+        err(
+          "mark-restored: --backup-taken-at must be a time in ISO 8601 with an offset, such as 2027-03-12T02:00:00Z.",
+        );
+        return 1;
+      }
+      const now = new Date();
+      if (backupTakenAt > now) {
+        err("mark-restored: --backup-taken-at is in the future.");
+        return 1;
+      }
+      out((await markRestored(db, { backupTakenAt, now })).id);
     },
   },
   "revoke-coordinator": {

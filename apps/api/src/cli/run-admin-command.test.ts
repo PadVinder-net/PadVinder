@@ -1,8 +1,9 @@
 import { gzipSync } from "node:zlib";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   createOrganization,
+  latestDataRestore,
   drainImports,
   organizationAdmins,
   organizations,
@@ -23,6 +24,7 @@ beforeEach(async () => {
   err = [];
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await t?.drop();
 });
 
@@ -388,4 +390,33 @@ test("drain-import-error-log prints the log, says when there is none, and fails 
   expect(await run("drain-import-error-log", "--id", "nope")).toBe(1);
   expect(await run("--help")).toBe(0);
   expect(out.join("\n")).toContain("drain-import-error-log --id <id>");
+});
+
+test("mark-restored records a restore and prints its ID", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-12T09:00:00Z") });
+  expect(await run("mark-restored", "--backup-taken-at", "2027-03-12T02:00:00Z")).toBe(0);
+  expect(out).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/)]);
+  expect(await latestDataRestore(t!.db)).toEqual({
+    id: out[0],
+    backupTakenAt: new Date("2027-03-12T02:00:00Z"),
+  });
+  vi.useRealTimers();
+});
+
+test.each(["yesterday", "2027-03-12T02:00:00", "2027-03-12"])(
+  "mark-restored refuses %s",
+  async (time) => {
+    expect(await run("mark-restored", "--backup-taken-at", time)).toBe(1);
+    expect(err).toEqual([
+      "mark-restored: --backup-taken-at must be a time in ISO 8601 with an offset, such as 2027-03-12T02:00:00Z.",
+    ]);
+    expect(await latestDataRestore(t!.db)).toBeNull();
+  },
+);
+
+test("mark-restored refuses a time in the future", async () => {
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  expect(await run("mark-restored", "--backup-taken-at", future)).toBe(1);
+  expect(err).toEqual(["mark-restored: --backup-taken-at is in the future."]);
+  expect(await latestDataRestore(t!.db)).toBeNull();
 });

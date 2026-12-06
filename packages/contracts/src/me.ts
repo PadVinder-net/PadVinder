@@ -38,6 +38,13 @@ export const meResponseSchema = z
     safetyClearance: z
       .object({ season: z.number().int(), passedAt: z.iso.datetime({ offset: true }) })
       .nullable(),
+    /**
+     * The newest restore of the database from a backup, for every role: phones resend what they
+     * sent after `backupTakenAt`. Null when there never was one.
+     */
+    dataRestore: z
+      .object({ id: z.string(), backupTakenAt: z.iso.datetime({ offset: true }) })
+      .nullable(),
   })
   .meta({ id: "MeResponse" });
 export type MeResponse = z.infer<typeof meResponseSchema>;
