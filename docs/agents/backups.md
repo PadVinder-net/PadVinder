@@ -6,8 +6,8 @@ Design: `docs/superpowers/specs/2026-12-05-export-and-backup-design.md` ("The ba
 
 ## What and where
 
-- The worker dumps its database with `pg_dump` (custom format, zstd), encrypts the output with `age` and uploads it to Backblaze B2 over the S3 API. Each environment has its own prefix in one bucket.
-- Object key: `<environment>/<YYYYMMDDTHHMMSSZ>-<reason>.dump.age`, with reason `nightly`, `deploy` or `manual` and the UTC time the run started (`apps/worker/src/backup/object-key.ts`).
+- The worker dumps its database with `pg_dump` (custom format, zstd), encrypts the output with `age` and uploads it to Backblaze B2 over the S3 API. Only production is backed up, under the prefix `production/` in the bucket; staging's database has no backup (the maintainer's decision, 6 December 2026).
+- Object key: `production/<YYYYMMDDTHHMMSSZ>-<reason>.dump.age`, with reason `nightly`, `deploy` or `manual` and the UTC time the run started (`apps/worker/src/backup/object-key.ts`).
 - Encryption is X25519 only: `isAgeRecipient` refuses anything but `age1` plus 58 characters, so every backup opens with the `age` program.
 
 ## Code
@@ -18,7 +18,7 @@ Design: `docs/superpowers/specs/2026-12-05-export-and-backup-design.md` ("The ba
 
 ## Settings
 
-Six settings: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_AGE_RECIPIENT`. Provisioning writes them. With none, the job is off (development, CI). With some, the worker logs an `error` naming the missing ones and goes on with mails and round closing: a backup setting never stops the worker.
+Six settings: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_AGE_RECIPIENT`. Provisioning writes them to production's env file only; staging has no backup settings, so its worker runs without the job, as in development and CI. With some, the worker logs an `error` naming the missing ones and goes on with mails and round closing: a backup setting never stops the worker.
 
 ## Tests
 

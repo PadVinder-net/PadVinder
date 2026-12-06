@@ -35,14 +35,6 @@ test("loadInfraConfig reads every variable and derives the SSH host and user", (
       sentryDsn: "https://0123456789abcdef@o123456.ingest.de.sentry.io/7654321",
       sentryBrowserDsn: "https://fedcba9876543210@o123456.ingest.de.sentry.io/1234567",
     },
-    backup: {
-      endpoint: "https://s3.example.test",
-      region: "eu-test-001",
-      bucket: "backup-bucket-test",
-      accessKeyId: "keyid0123456789",
-      secretAccessKey: "secretaccesskey0123456789",
-      ageRecipient: complete.BACKUP_AGE_RECIPIENT,
-    },
     ssh: {
       host: "ssh-acme.alwaysdata.net",
       user: "acme",
@@ -50,6 +42,28 @@ test("loadInfraConfig reads every variable and derives the SSH host and user", (
       knownHostsFile: "/tmp/known_hosts",
     },
   });
+});
+
+test("loadInfraConfig reads the six backup settings in production only", () => {
+  expect(loadInfraConfig(complete, "production").backup).toEqual({
+    endpoint: "https://s3.example.test",
+    region: "eu-test-001",
+    bucket: "backup-bucket-test",
+    accessKeyId: "keyid0123456789",
+    secretAccessKey: "secretaccesskey0123456789",
+    ageRecipient: complete.BACKUP_AGE_RECIPIENT,
+  });
+  // Staging is not backed up: the settings are not needed, and not read when set.
+  const withoutBackup = Object.fromEntries(
+    Object.entries(complete).filter(([name]) => !name.startsWith("BACKUP_")),
+  );
+  expect(loadInfraConfig(withoutBackup, "staging").backup).toBeUndefined();
+  expect(loadInfraConfig({ ...complete, BACKUP_AGE_RECIPIENT: "bad" }, "staging").backup).toBe(
+    undefined,
+  );
+  expect(() => loadInfraConfig(withoutBackup, "production")).toThrow(
+    "Set these environment variables: BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY, BACKUP_AGE_RECIPIENT",
+  );
 });
 
 test("loadInfraConfig names every missing variable without values", () => {
@@ -146,7 +160,7 @@ test("loadInfraConfig names a missing env file secret alone, so the message says
     "BACKUP_S3_SECRET_ACCESS_KEY",
     "BACKUP_AGE_RECIPIENT",
   ]) {
-    expect(() => loadInfraConfig({ ...complete, [name]: undefined }, "staging")).toThrow(
+    expect(() => loadInfraConfig({ ...complete, [name]: undefined }, "production")).toThrow(
       `Set these environment variables: ${name}`,
     );
   }
@@ -194,7 +208,7 @@ test("loadInfraConfig refuses secrets the env file cannot carry, naming the vari
       const value = bad.padEnd(40, "x");
       let message = "";
       try {
-        loadInfraConfig({ ...complete, [name]: value }, "staging");
+        loadInfraConfig({ ...complete, [name]: value }, "production");
       } catch (error) {
         message = (error as Error).message;
       }
@@ -299,7 +313,7 @@ test("loadInfraConfig refuses a BACKUP_AGE_RECIPIENT that is not an X25519 age r
   ]) {
     let message = "";
     try {
-      loadInfraConfig({ ...complete, BACKUP_AGE_RECIPIENT: bad }, "staging");
+      loadInfraConfig({ ...complete, BACKUP_AGE_RECIPIENT: bad }, "production");
     } catch (error) {
       message = (error as Error).message;
     }
@@ -317,7 +331,7 @@ test("loadInfraConfig refuses a BACKUP_S3_ENDPOINT that is not an https origin, 
   ]) {
     let message = "";
     try {
-      loadInfraConfig({ ...complete, BACKUP_S3_ENDPOINT: bad }, "staging");
+      loadInfraConfig({ ...complete, BACKUP_S3_ENDPOINT: bad }, "production");
     } catch (error) {
       message = (error as Error).message;
     }

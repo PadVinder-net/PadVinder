@@ -208,7 +208,7 @@ Shared packages export TypeScript source, with no build step. The api and worker
 | Files and photos       | Local disk behind a storage interface with a disk driver and an S3 driver; access through the API with temporary links                                                                                                               | Proposed     |
 | Email                  | Alwaysdata's own SMTP, with a mailbox on the account. Lettermint or Brevo if delivery fails                                                                                                                                          | Verify first |
 | Secrets                | GitHub Actions Secrets, set as environment variables on the services                                                                                                                                                                 | Proposed     |
-| Extra backups          | Nightly encrypted `pg_dump` of each environment to Backblaze B2 (EU), all year, kept 35 days under Object Lock; one before every production deploy                                                                                   | Decided      |
+| Extra backups          | Nightly encrypted `pg_dump` of the production database to Backblaze B2 (EU), all year, kept 35 days under Object Lock; one before every production deploy                                                                            | Decided      |
 
 ## Constraints behind these choices
 

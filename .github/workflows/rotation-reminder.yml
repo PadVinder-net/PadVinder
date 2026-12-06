@@ -41,7 +41,7 @@ jobs:
           - [ ] `DATABASE_PASSWORD` of staging (Provision with `rotate-password`, then restart the services)
           - [ ] `DATABASE_PASSWORD` of production (the same)
           - [ ] `SMTP_PASSWORD`: new mailbox password in the panel and in both environments, Provision both, restart both
-          - [ ] `BACKUP_S3_SECRET_ACCESS_KEY` of staging and of production, and the read key of `backup-test` (new keys in B2, set the secrets, Provision both, restart both, delete the old keys)
+          - [ ] `BACKUP_S3_SECRET_ACCESS_KEY` of production (its server key) and the read key of `backup-test` (new keys in B2, set the production secrets, Provision production, restart production, delete the old keys)
           - [ ] A deploy or a Provision plan works with the new secrets
           - [ ] Check whether later slices added secrets that need a row in the schedule
 

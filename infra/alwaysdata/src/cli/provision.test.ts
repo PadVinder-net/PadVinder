@@ -40,7 +40,6 @@ const config: InfraConfig = {
   databasePassword: password,
   login,
   monitoring,
-  backup,
   ssh: {
     host: "ssh-acmecorp.alwaysdata.net",
     user: "acmecorp",
@@ -188,7 +187,6 @@ test("with --apply it creates the resources, then writes the env file and the re
           databasePassword: password,
           login,
           monitoring,
-          backup,
         }),
         0o600,
       ],
@@ -219,7 +217,6 @@ test("a restart is asked for only when the env file changed or the password was 
     databasePassword: password,
     login,
     monitoring,
-    backup,
   });
   remoteFiles.set("padvinder/staging/.env", envFile.replace("LOG_LEVEL=info", "LOG_LEVEL=debug"));
   output = [];
@@ -263,7 +260,6 @@ test("--apply refuses a password that differs from the env file's, unless --rota
     databasePassword: oldPassword,
     login,
     monitoring,
-    backup,
   });
   remoteFiles.set("padvinder/staging/.env", oldEnvFile);
   calls = [];
@@ -292,7 +288,6 @@ test("--apply refuses a password that differs from the env file's, unless --rota
       databasePassword: password,
       login,
       monitoring,
-      backup,
     }),
   );
   expect(output.join("\n")).toMatch(restartNotice);
@@ -309,7 +304,6 @@ test("a password mismatch stops before any change through the API", async () => 
       databasePassword: "old-secret",
       login,
       monitoring,
-      backup,
     }),
   );
   // Something else to apply, too.
@@ -665,7 +659,7 @@ test("the CLI exits 2 with usage on an unknown flag and 1 on missing variables",
   );
   expect(rotateOnly.status).toBe(2);
   expect(rotateOnly.stderr).toMatch(/--rotate-password changes the password: pass --apply too/);
-  const missing = spawnSync(process.execPath, [script, "--environment", "staging"], {
+  const missing = spawnSync(process.execPath, [script, "--environment", "production"], {
     env,
     encoding: "utf8",
   });
@@ -717,11 +711,10 @@ test("without the Sentry DSN it fails before reading or changing anything", asyn
   expect(calls).toEqual([]);
 });
 
-test("without the backup settings it fails before reading or changing anything", async () => {
-  const { backup: _, ...withoutBackup } = config;
+test("production without the backup settings fails before reading or changing anything", async () => {
   const code = await runProvision({
-    args: args({ apply: true }),
-    config: withoutBackup,
+    args: args({ environment: "production", apply: true }),
+    config: { ...config, environment: "production" },
     api,
     remote: () => fakeRemote,
     print: (line) => output.push(line),
@@ -732,7 +725,7 @@ test("without the backup settings it fails before reading or changing anything",
   expect(calls).toEqual([]);
 });
 
-test("the backup settings in an error show as ***, and both environments write them", async () => {
+test("production writes the backup settings, which show as *** in an error; staging's env file has none", async () => {
   const failing: Remote = {
     ...fakeRemote,
     writeFile: async (_path, content) => {
@@ -740,8 +733,8 @@ test("the backup settings in an error show as ***, and both environments write t
     },
   };
   await runProvision({
-    args: args({ apply: true }),
-    config,
+    args: args({ environment: "production", apply: true }),
+    config: { ...config, environment: "production", backup },
     api,
     remote: () => failing,
     print: (line) => output.push(line),
@@ -750,13 +743,24 @@ test("the backup settings in an error show as ***, and both environments write t
   expect(text).toMatch(/BACKUP_S3_BUCKET=\*\*\*/);
   expect(text).toMatch(/BACKUP_S3_SECRET_ACCESS_KEY=\*\*\*/);
   expectNoSecrets(text);
-  for (const env of ["staging", "production"] as const) {
-    remoteFiles.clear();
-    expect(await run(args({ environment: env, apply: true }))).toBe(0);
-    const written = remoteFiles.get(`padvinder/${env}/.env`);
-    expect(written).toContain(`BACKUP_S3_BUCKET=${backup.bucket}\n`);
-    expect(written).toContain(`BACKUP_AGE_RECIPIENT=${backup.ageRecipient}\n`);
-  }
+
+  remoteFiles.clear();
+  expect(
+    await runProvision({
+      args: args({ environment: "production", apply: true }),
+      config: { ...config, environment: "production", backup },
+      api,
+      remote: () => fakeRemote,
+      print: (line) => output.push(line),
+    }),
+  ).toBe(0);
+  const production = remoteFiles.get("padvinder/production/.env");
+  expect(production).toContain(`BACKUP_S3_BUCKET=${backup.bucket}\n`);
+  expect(production).toContain(`BACKUP_AGE_RECIPIENT=${backup.ageRecipient}\n`);
+
+  remoteFiles.clear();
+  expect(await run(args({ apply: true }))).toBe(0);
+  expect(remoteFiles.get("padvinder/staging/.env")).not.toContain("BACKUP_");
 });
 
 test("a new login secret rewrites the env file and asks for a restart, without rotate-password", async () => {
@@ -767,7 +771,6 @@ test("a new login secret rewrites the env file and asks for a restart, without r
     databasePassword: password,
     login: { ...login, authSecret: "old-auth-secret-old-auth-secret-000000" },
     monitoring,
-    backup,
   });
   remoteFiles.set("padvinder/staging/.env", oldEnvFile);
   expect(await run(args({ apply: true }))).toBe(0);
@@ -792,7 +795,6 @@ test("an env file from before login gets the login lines, with the same database
     databasePassword: password,
     login,
     monitoring,
-    backup,
   });
   const beforeLogin = full
     .split("\n")

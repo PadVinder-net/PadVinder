@@ -41,7 +41,6 @@ test("renderEnvFile encodes the password in DATABASE_URL", () => {
     databasePassword: "p@ss/w+rd",
     login,
     monitoring,
-    backup,
   });
   expect(content).toContain(
     "DATABASE_URL=postgres://acme_staging:p%40ss%2Fw%2Brd@postgresql-acme.alwaysdata.net:5432/acme_staging\n",
@@ -86,6 +85,20 @@ test("renderEnvFile writes one KEY=value per line after a header comment", () =>
   expect(content.endsWith("\n")).toBe(true);
 });
 
+test("renderEnvFile writes the BACKUP_ lines only with backup settings", () => {
+  const input = {
+    account: "acme",
+    env: "production",
+    databasePassword: "x",
+    login,
+    monitoring,
+  } as const;
+  expect(renderEnvFile(input)).not.toContain("BACKUP_");
+  expect(renderEnvFile({ ...input, backup }).split("\n")).toContain(
+    "BACKUP_S3_BUCKET=backup-bucket-test",
+  );
+});
+
 test("renderEnvFile uses the staging port and origin", () => {
   const content = renderEnvFile({
     account: "acme",
@@ -93,7 +106,6 @@ test("renderEnvFile uses the staging port and origin", () => {
     databasePassword: "x",
     login,
     monitoring,
-    backup,
   });
   expect(content).toContain("API_PORT=8301\n");
   expect(content).toContain("ALLOWED_ORIGINS=https://staging.padvinder.net\n");
@@ -108,7 +120,6 @@ test("staging's env file holds MAIL_SUBJECT_PREFIX=[STAGING]; production's has n
     databasePassword: "x",
     login,
     monitoring,
-    backup,
   });
   const production = renderEnvFile({
     account: "acme",
@@ -129,7 +140,6 @@ test("renderEnvFile never sets LOGIN_RATE_LIMITS: the API's default (on) must ho
     databasePassword: "x",
     login,
     monitoring,
-    backup,
   });
   expect(content).not.toContain("LOGIN_RATE_LIMITS");
 });
@@ -179,7 +189,7 @@ test("the API accepts the env file as Node reads it, in every environment", () =
       databasePassword: "p@ss/w+rd #1",
       login: awkward,
       monitoring: { sentryDsn: dsn, sentryBrowserDsn: dsn },
-      backup: awkwardBackup,
+      ...(env === "production" ? { backup: awkwardBackup } : {}),
     });
     const parsed = parseWithNode(content);
     expect(parsed.AUTH_SECRET).toBe(awkward.authSecret);
@@ -188,12 +198,16 @@ test("the API accepts the env file as Node reads it, in every environment", () =
     expect(parsed.MAIL_FROM).toBe("PadVinder <noreply@padvinder.net>");
     expect(parsed.SENTRY_DSN).toBe(dsn);
     expect(parsed.SENTRY_BROWSER_DSN).toBe(dsn);
-    expect(parsed.BACKUP_S3_ENDPOINT).toBe(awkwardBackup.endpoint);
-    expect(parsed.BACKUP_S3_REGION).toBe(awkwardBackup.region);
-    expect(parsed.BACKUP_S3_BUCKET).toBe(awkwardBackup.bucket);
-    expect(parsed.BACKUP_S3_ACCESS_KEY_ID).toBe(awkwardBackup.accessKeyId);
-    expect(parsed.BACKUP_S3_SECRET_ACCESS_KEY).toBe(awkwardBackup.secretAccessKey);
-    expect(parsed.BACKUP_AGE_RECIPIENT).toBe(awkwardBackup.ageRecipient);
+    if (env === "production") {
+      expect(parsed.BACKUP_S3_ENDPOINT).toBe(awkwardBackup.endpoint);
+      expect(parsed.BACKUP_S3_REGION).toBe(awkwardBackup.region);
+      expect(parsed.BACKUP_S3_BUCKET).toBe(awkwardBackup.bucket);
+      expect(parsed.BACKUP_S3_ACCESS_KEY_ID).toBe(awkwardBackup.accessKeyId);
+      expect(parsed.BACKUP_S3_SECRET_ACCESS_KEY).toBe(awkwardBackup.secretAccessKey);
+      expect(parsed.BACKUP_AGE_RECIPIENT).toBe(awkwardBackup.ageRecipient);
+    } else {
+      expect(parsed.BACKUP_S3_BUCKET).toBeUndefined();
+    }
     expect(parsed.PADVINDER_ENVIRONMENT).toBe(env);
 
     const apiEnv = loadApiEnv({ ...parsed, GIT_COMMIT: "abc1234" });

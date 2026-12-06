@@ -2,7 +2,7 @@
 // Usage: pnpm infra:provision --environment <staging|production> [--apply [--rotate-password]]
 //        pnpm infra:provision --environment <staging|production> --inspect
 // Reads ALWAYSDATA_ACCOUNT, ALWAYSDATA_API_KEY, DATABASE_PASSWORD, AUTH_SECRET, SMTP_USER,
-// SMTP_PASSWORD, SENTRY_DSN, SENTRY_BROWSER_DSN, the six BACKUP_ settings, SSH_KNOWN_HOSTS_FILE, and
+// SMTP_PASSWORD, SENTRY_DSN, SENTRY_BROWSER_DSN, the six BACKUP_ settings (production only), SSH_KNOWN_HOSTS_FILE, and
 // DEPLOY_SSH_AGENT_SOCK or DEPLOY_SSH_KEY_FILE from the environment (--inspect only the first two). Its output may
 // land in a public log: every line goes through redactForLog(): secrets are hidden, IP
 // addresses show as <ip> and the account name as <account>.
@@ -273,7 +273,9 @@ export async function runProvision(input: {
     const monitoring = config.monitoring;
     if (monitoring === undefined) throw new Error("SENTRY_DSN and SENTRY_BROWSER_DSN are not set");
     const backup = config.backup;
-    if (backup === undefined) throw new Error("the BACKUP_ settings are not set");
+    if (backup === undefined && args.environment === "production") {
+      throw new Error("the BACKUP_ settings are not set");
+    }
     const env = args.environment;
     // Read-only, and before anything is written: the services must name the main SSH user.
     const mainSshUserId = await findMainSshUserId(api, config.account);

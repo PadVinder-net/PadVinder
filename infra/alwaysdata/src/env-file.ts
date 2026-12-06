@@ -37,7 +37,7 @@ export type BackupSecrets = {
 /**
  * The server's env file `padvinder/<env>/.env`, read by the API and the worker after the
  * release's own `release.env`. Holds the database password, the login secrets, the Sentry
- * DSNs and the backup settings: write it with mode 600. `PADVINDER_ENVIRONMENT` names the environment in Sentry. The
+ * DSNs and, in production only, the backup settings: write it with mode 600. `PADVINDER_ENVIRONMENT` names the environment in Sentry. The
  * secrets are written unquoted, so loadInfraConfig() only lets through values that Node's
  * --env-file reads back unchanged. `LOGIN_RATE_LIMITS` stays unset: the API's default (on) is
  * the only setting allowed on a public origin.
@@ -48,7 +48,8 @@ export function renderEnvFile(input: {
   databasePassword: string;
   login: LoginSecrets;
   monitoring: MonitoringSecrets;
-  backup: BackupSecrets;
+  /** Production only: staging's database is not backed up, so its env file has no BACKUP_ line. */
+  backup?: BackupSecrets;
 }): string {
   const { account, env, databasePassword, login, monitoring, backup } = input;
   const environment = environments[env];
@@ -65,12 +66,16 @@ export function renderEnvFile(input: {
     `PADVINDER_ENVIRONMENT=${env}`,
     `SENTRY_DSN=${monitoring.sentryDsn}`,
     `SENTRY_BROWSER_DSN=${monitoring.sentryBrowserDsn}`,
-    `BACKUP_S3_ENDPOINT=${backup.endpoint}`,
-    `BACKUP_S3_REGION=${backup.region}`,
-    `BACKUP_S3_BUCKET=${backup.bucket}`,
-    `BACKUP_S3_ACCESS_KEY_ID=${backup.accessKeyId}`,
-    `BACKUP_S3_SECRET_ACCESS_KEY=${backup.secretAccessKey}`,
-    `BACKUP_AGE_RECIPIENT=${backup.ageRecipient}`,
+    ...(backup
+      ? [
+          `BACKUP_S3_ENDPOINT=${backup.endpoint}`,
+          `BACKUP_S3_REGION=${backup.region}`,
+          `BACKUP_S3_BUCKET=${backup.bucket}`,
+          `BACKUP_S3_ACCESS_KEY_ID=${backup.accessKeyId}`,
+          `BACKUP_S3_SECRET_ACCESS_KEY=${backup.secretAccessKey}`,
+          `BACKUP_AGE_RECIPIENT=${backup.ageRecipient}`,
+        ]
+      : []),
     `PUBLIC_ORIGIN=${environment.publicOrigin}`,
     `AUTH_SECRET=${login.authSecret}`,
     `SMTP_HOST=${smtpHost(account)}`,
