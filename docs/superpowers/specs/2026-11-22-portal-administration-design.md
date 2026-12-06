@@ -223,7 +223,7 @@ One page, `/membership-requests`, lists the open requests of every working group
 - **On a tablet or a laptop** the app's address sends the browser on to the portal: `/membership-requests?request=<id>`, with the modal.
 - The other way round, the portal's `/membership-requests` opened on a phone sends the browser to the app's list or request screen.
 
-Why the app's address and not the portal's: on Android an installed app opens straight from the mail only when the link belongs to the app. On an iPhone a link from a mail opens Safari, not the installed app, and nothing a website does can change that; Safari has its own login, so the coordinator logs in there once. Since iOS 26 Safari is reported to sometimes offer "Open in …" for a link that belongs to an installed web app; an app address gives it that chance. What an iPhone really does with this link is added to the checks on real phones. The dependable way into the installed app on an iPhone is a push notification, which part 3 brings.
+Why the app's address and not the portal's: on Android an installed app opens straight from the mail only when the link belongs to the app. On an iPhone a link from a mail opens Safari, not the installed app, and nothing a website does can change that; Safari has its own login, so the coordinator logs in there once. Since iOS 26 Safari is reported to sometimes offer "Open in …" for a link that belongs to an installed web app; an app address gives it that chance. What an iPhone really does with this link is added to the checks on real phones. The dependable way into the installed app on an iPhone is a push notification, which comes in v1.1, just before slice 7.
 
 ### Mails
 
@@ -297,7 +297,7 @@ The three new mails go through the worker; the login code, the request mail and 
 - A job holds IDs only (which kind of mail, and which membership, admin row, or person and working group). The worker loads the address and the names when it sends, so the queue holds no personal data. A mail whose person or membership is gone by then is dropped.
 - The worker sends one mail at a time with at least 2 seconds between them, so a pasted list does not leave as a burst. A failed send is retried 5 times with growing pauses, then logged (without address or name) and dropped. _(Numbers are the author's call.)_
 - The mailer, the HTML helpers and the mail texts move from `apps/api` to a shared package, `packages/mail`, used by the API and the worker. The worker gets the SMTP settings and `PUBLIC_ORIGIN`.
-- Part 3 (push) builds its notification pipeline on this queue.
+- Push (v1.1, just before slice 7) builds its notification pipeline on this queue.
 
 ### The audit log
 
@@ -406,7 +406,7 @@ Recorded here so they are not lost; none is built in this part.
 - **Species picked per organization, and pictures of species:** slice 6, with the count screen.
 - **Other animals** (a dead mouse, beetles): free text is hard to analyze. Revisit when the drain check is designed (slice 4); one option is entries in this same list with a category.
 - **How the NDFF names the green frog group:** check when the export to RAVON is designed.
-- **Part 3 (push)** takes over the mail queue for its notifications.
+- **Push (v1.1, just before slice 7)** takes over the mail queue for its notifications.
 
 ## Order of work
 
