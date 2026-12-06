@@ -2,6 +2,7 @@ import { serverMajorVersion } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
 import type { CheckIn } from "@padvinder/monitoring";
+import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { BackupError, type PgClient } from "../backup/run-backup";
@@ -143,6 +144,39 @@ test("a failed run logs error with the step and is retried once", async () => {
   expect(delay).toBeGreaterThan(890_000);
   expect(delay).toBeLessThan(910_000);
   expect(text()).not.toContain("backup-bucket-test");
+});
+
+test("on production a failed first attempt sends only in_progress, a failed retry sends error", async () => {
+  const { logger } = createTestLogger();
+  const r = recorder();
+  let runs = 0;
+  await registerDatabaseBackupJob(boss, {
+    databaseUrl: t!.url,
+    environment: "production",
+    settings,
+    logger,
+    checkIn: r.checkIn,
+    run: async () => {
+      runs += 1;
+      throw new BackupError("dump", { exitCode: 1 });
+    },
+  });
+  const id = await boss.send(BACKUP_QUEUE);
+  await expect
+    .poll(async () => (await boss.getJobById(BACKUP_QUEUE, id!))?.state, { timeout: 10_000 })
+    .toBe("retry");
+  expect(r.calls.map((c) => c.checkIn.status)).toEqual(["in_progress"]);
+
+  const client = new pg.Client({ connectionString: t!.url });
+  await client.connect();
+  try {
+    await client.query("update pgboss.job set start_after = now() where id = $1", [id]);
+  } finally {
+    await client.end();
+  }
+  await expect.poll(() => runs, { timeout: 15_000 }).toBe(2);
+  await expect.poll(() => r.calls.length, { timeout: 10_000 }).toBe(2);
+  expect(r.calls[1]!.checkIn).toMatchObject({ checkInId: "id-1", status: "error" });
 });
 
 function recorder() {
