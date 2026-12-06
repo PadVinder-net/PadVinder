@@ -7,7 +7,12 @@ import { expect, test } from "vitest";
 import { loadApiEnv } from "../../../apps/api/src/env.ts";
 import { loadWorkerEnv } from "../../../apps/worker/src/env.ts";
 import { readMonitoringSettings } from "../../../packages/monitoring/src/settings.ts";
-import { renderEnvFile, type LoginSecrets, type MonitoringSecrets } from "./env-file.ts";
+import {
+  renderEnvFile,
+  type BackupSecrets,
+  type LoginSecrets,
+  type MonitoringSecrets,
+} from "./env-file.ts";
 import { environmentNames, environments } from "./environments.ts";
 
 const login: LoginSecrets = {
@@ -20,6 +25,15 @@ const monitoring: MonitoringSecrets = {
   sentryBrowserDsn: "https://fedcba9876543210@o123456.ingest.de.sentry.io/1234567",
 };
 
+const backup: BackupSecrets = {
+  endpoint: "https://s3.example.test",
+  region: "eu-test-001",
+  bucket: "backup-bucket-test",
+  accessKeyId: "keyid0123456789",
+  secretAccessKey: "fake-secret-access-key",
+  ageRecipient: "age1qpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9x8gf2tvdw0s3jn54khce",
+};
+
 test("renderEnvFile encodes the password in DATABASE_URL", () => {
   const content = renderEnvFile({
     account: "acme",
@@ -27,6 +41,7 @@ test("renderEnvFile encodes the password in DATABASE_URL", () => {
     databasePassword: "p@ss/w+rd",
     login,
     monitoring,
+    backup,
   });
   expect(content).toContain(
     "DATABASE_URL=postgres://acme_staging:p%40ss%2Fw%2Brd@postgresql-acme.alwaysdata.net:5432/acme_staging\n",
@@ -41,6 +56,7 @@ test("renderEnvFile writes one KEY=value per line after a header comment", () =>
     databasePassword: "secret",
     login,
     monitoring,
+    backup,
   });
   const lines = content.trimEnd().split("\n");
   expect(lines[0]).toMatch(/^# .*provisioning/i);
@@ -53,6 +69,12 @@ test("renderEnvFile writes one KEY=value per line after a header comment", () =>
     "PADVINDER_ENVIRONMENT=production",
     "SENTRY_DSN=https://0123456789abcdef@o123456.ingest.de.sentry.io/7654321",
     "SENTRY_BROWSER_DSN=https://fedcba9876543210@o123456.ingest.de.sentry.io/1234567",
+    "BACKUP_S3_ENDPOINT=https://s3.example.test",
+    "BACKUP_S3_REGION=eu-test-001",
+    "BACKUP_S3_BUCKET=backup-bucket-test",
+    "BACKUP_S3_ACCESS_KEY_ID=keyid0123456789",
+    "BACKUP_S3_SECRET_ACCESS_KEY=fake-secret-access-key",
+    `BACKUP_AGE_RECIPIENT=${backup.ageRecipient}`,
     "PUBLIC_ORIGIN=https://padvinder.net",
     `AUTH_SECRET=${"a".repeat(64)}`,
     "SMTP_HOST=smtp-acme.alwaysdata.net",
@@ -71,6 +93,7 @@ test("renderEnvFile uses the staging port and origin", () => {
     databasePassword: "x",
     login,
     monitoring,
+    backup,
   });
   expect(content).toContain("API_PORT=8301\n");
   expect(content).toContain("ALLOWED_ORIGINS=https://staging.padvinder.net\n");
@@ -85,6 +108,7 @@ test("staging's env file holds MAIL_SUBJECT_PREFIX=[STAGING]; production's has n
     databasePassword: "x",
     login,
     monitoring,
+    backup,
   });
   const production = renderEnvFile({
     account: "acme",
@@ -92,6 +116,7 @@ test("staging's env file holds MAIL_SUBJECT_PREFIX=[STAGING]; production's has n
     databasePassword: "x",
     login,
     monitoring,
+    backup,
   });
   expect(staging.split("\n")).toContain("MAIL_SUBJECT_PREFIX=[STAGING]");
   expect(production).not.toContain("MAIL_SUBJECT_PREFIX");
@@ -104,6 +129,7 @@ test("renderEnvFile never sets LOGIN_RATE_LIMITS: the API's default (on) must ho
     databasePassword: "x",
     login,
     monitoring,
+    backup,
   });
   expect(content).not.toContain("LOGIN_RATE_LIMITS");
 });
@@ -141,6 +167,11 @@ test("the API accepts the env file as Node reads it, in every environment", () =
       smtpPassword: "p=ss$w0rd!%&()*+,-./:;<=>?@[]^_{|}~",
     };
     // A DSN's key is letters, digits and _ (parseDsn); the other secrets carry the awkward ones.
+    const awkwardBackup: BackupSecrets = {
+      ...backup,
+      accessKeyId: "K001AbCd/ef+gh",
+      secretAccessKey: "Ab1!$%&()*+,-./:;<=>?@[]^_{|}~".padEnd(31, "z"),
+    };
     const dsn = "https://0123456789abcdef_AB@o1.ingest.de.sentry.io:443/2";
     const content = renderEnvFile({
       account: "acme",
@@ -148,6 +179,7 @@ test("the API accepts the env file as Node reads it, in every environment", () =
       databasePassword: "p@ss/w+rd #1",
       login: awkward,
       monitoring: { sentryDsn: dsn, sentryBrowserDsn: dsn },
+      backup: awkwardBackup,
     });
     const parsed = parseWithNode(content);
     expect(parsed.AUTH_SECRET).toBe(awkward.authSecret);
@@ -156,6 +188,12 @@ test("the API accepts the env file as Node reads it, in every environment", () =
     expect(parsed.MAIL_FROM).toBe("PadVinder <noreply@padvinder.net>");
     expect(parsed.SENTRY_DSN).toBe(dsn);
     expect(parsed.SENTRY_BROWSER_DSN).toBe(dsn);
+    expect(parsed.BACKUP_S3_ENDPOINT).toBe(awkwardBackup.endpoint);
+    expect(parsed.BACKUP_S3_REGION).toBe(awkwardBackup.region);
+    expect(parsed.BACKUP_S3_BUCKET).toBe(awkwardBackup.bucket);
+    expect(parsed.BACKUP_S3_ACCESS_KEY_ID).toBe(awkwardBackup.accessKeyId);
+    expect(parsed.BACKUP_S3_SECRET_ACCESS_KEY).toBe(awkwardBackup.secretAccessKey);
+    expect(parsed.BACKUP_AGE_RECIPIENT).toBe(awkwardBackup.ageRecipient);
     expect(parsed.PADVINDER_ENVIRONMENT).toBe(env);
 
     const apiEnv = loadApiEnv({ ...parsed, GIT_COMMIT: "abc1234" });

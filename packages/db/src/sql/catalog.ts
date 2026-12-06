@@ -110,3 +110,11 @@ export async function backendPid(db: Db): Promise<number> {
 export async function terminateBackend(db: Db, pid: number): Promise<void> {
   await db.execute(sql`select pg_terminate_backend(${pid})`);
 }
+
+/** The server's major version, such as 18, from `current_setting('server_version_num')`. */
+export async function serverMajorVersion(db: Db): Promise<number> {
+  const { rows } = await db.execute<{ major: number }>(
+    sql`select (current_setting('server_version_num')::int / 10000) as major`,
+  );
+  return rows[0]!.major;
+}
