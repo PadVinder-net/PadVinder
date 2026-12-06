@@ -200,6 +200,12 @@ export function loadInfraConfig(
           "BACKUP_S3_ENDPOINT must be an https address without a path, like https://s3.<region>.backblazeb2.com, or the backup does not start",
         );
       }
+      // The worker's rule for the bucket (apps/worker/src/backup/settings.ts); keep the two in step.
+      if (!/^[A-Za-z0-9][A-Za-z0-9-]{4,61}[A-Za-z0-9]$/.test(value("BACKUP_S3_BUCKET"))) {
+        throw new Error(
+          "BACKUP_S3_BUCKET must be the bucket's name: 6 to 63 letters, digits and hyphens, not starting or ending with a hyphen, or the backup does not start",
+        );
+      }
       if (!isAgeRecipient(value("BACKUP_AGE_RECIPIENT"))) {
         throw new Error(
           "BACKUP_AGE_RECIPIENT must be the age1... line of an X25519 key made with age-keygen (not age-keygen -pq), or the backup does not start",

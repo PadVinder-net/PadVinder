@@ -39,6 +39,11 @@ describe("readBackupSettings", () => {
     expect(BACKUP_SETTING_NAMES).toEqual(Object.keys(valid));
   });
 
+  it("a bucket name with upper case is valid, as B2 allows it", () => {
+    const result = readBackupSettings({ ...valid, BACKUP_S3_BUCKET: "Backup-Bucket-Test" });
+    expect(result.status).toBe("on");
+  });
+
   it("some set is incomplete and names the missing ones", () => {
     const { BACKUP_S3_REGION: _r, BACKUP_AGE_RECIPIENT: _a, ...rest } = valid;
     expect(readBackupSettings(rest)).toEqual({
