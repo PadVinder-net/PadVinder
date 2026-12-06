@@ -16,6 +16,8 @@ export type DeployOptions = {
   remote: Remote;
   /** Base URL of the site, such as `https://staging.padvinder.net`. */
   healthUrl: string;
+  /** Whether to back the database up before the migrations; `why` is logged when not. */
+  backup: { run: true } | { run: false; why: string };
   now?: () => Date;
   /** How many of the newest releases to keep, besides `current`'s target. Default 5. */
   keepReleases?: number;
@@ -66,6 +68,9 @@ function releaseOfTarget(target: string, env: EnvironmentName): string {
   return name;
 }
 
+/** How long the backup before the migrations may run before `timeout` stops it. */
+export const backupTimeoutSeconds = 900;
+
 /** How long the migrations may run on the server before `timeout` stops them. */
 export const migrateTimeoutSeconds = 600;
 
@@ -84,6 +89,12 @@ const commands = {
       `  printf '${marker}current=%s\\n' "$(readlink -- ${dir}/current)"`,
       `  if [ -f ${dir}/current/release.env ]; then printf '${marker}commit=%s\\n' "$(sed -n 's/^GIT_COMMIT=//p' ${dir}/current/release.env)"; fi`,
       `elif [ -e ${dir}/current ]; then echo "${dir}/current is not a symbolic link." >&2; exit 1; fi`,
+    ].join("\n"),
+  /** Same shape as `migrate`: stopped after `backupTimeoutSeconds`, exit code 124. */
+  backup: (dir: string, name: string) =>
+    [
+      `# deploy: backup ${name}`,
+      `cd -- ${dir}/releases/${name} && NODEJS_VERSION=24 timeout ${backupTimeoutSeconds} node --env-file=release.env --env-file=../../.env worker/dist/backup.js --reason deploy`,
     ].join("\n"),
   /**
    * Stopped after `migrateTimeoutSeconds`; `timeout` then exits with 124. `NODEJS_VERSION`
@@ -164,7 +175,7 @@ export async function pruneReleases(options: {
 }
 
 /**
- * Deploys a release to an environment: upload, migrate, switch `current`, restart, check the
+ * Deploys a release to an environment: upload, back up (production), migrate, switch `current`, restart, check the
  * health, prune. A failed migration changes nothing that runs; a failed restart or health
  * check switches back to the previous release.
  */
@@ -238,6 +249,24 @@ export async function deploy(options: DeployOptions): Promise<void> {
     throw new Error(
       `Upload of ${sha7} failed, so the deploy stopped: ${unchanged}.${cleanup}\n${errorMessage(error)}`,
     );
+  }
+
+  if (options.backup.run) {
+    log("Backing up the database before the migrations");
+    try {
+      await remote.exec(commands.backup(dir, name));
+    } catch (error) {
+      const cleanup = await removeNewRelease();
+      const what = /\bexit code 124\b/.test(errorMessage(error))
+        ? `did not finish within ${backupTimeoutSeconds / 60} minutes and was stopped`
+        : "failed";
+      throw new Error(
+        `Backup before the migrations of ${sha7} ${what}, so the deploy stopped: ${unchanged}.${cleanup}\n${errorMessage(error)}`,
+      );
+    }
+    log("Backup: done");
+  } else {
+    log(`Backup: skipped (${options.backup.why})`);
   }
 
   log("Running the database migrations of the new release");

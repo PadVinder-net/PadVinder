@@ -142,6 +142,37 @@ test("a tarball without release/ is refused", async () => {
   expect(fake.requests).toEqual([]);
 });
 
+test("--skip-backup parses, and only production backs up", async () => {
+  const base = ["--environment", "production", "--tarball", "x", "--commit", commit];
+  expect(parseDeployArgs(base).skipBackup).toBeFalsy();
+  expect(parseDeployArgs([...base, "--skip-backup"]).skipBackup).toBe(true);
+  expect(() => parseDeployArgs([...base, "--skip-backup=yes"])).toThrow(/Usage/);
+
+  const tarball = await makeTarball(commit);
+  const backupOf = async (deployArgs: DeployArgs) => {
+    const seen: unknown[] = [];
+    await runDeploy({
+      args: deployArgs,
+      config,
+      api,
+      remote: () => remote,
+      print: () => {},
+      health: { timeoutMs: 10, intervalMs: 5 },
+      deployRelease: async (options) => void seen.push(options.backup),
+    });
+    return seen[0];
+  };
+  expect(await backupOf(args(tarball))).toEqual({
+    run: false,
+    why: "staging deploys without a backup",
+  });
+  expect(await backupOf(args(tarball, { environment: "production" }))).toEqual({ run: true });
+  expect(await backupOf(args(tarball, { environment: "production", skipBackup: true }))).toEqual({
+    run: false,
+    why: "--skip-backup",
+  });
+});
+
 test("parseDeployArgs reads the flags and rejects anything else", () => {
   expect(
     parseDeployArgs(["--environment", "production", "--tarball", "x.tar.gz", "--commit", commit]),
