@@ -14,3 +14,7 @@ playwright-report
 **/__screenshots__/**/*-win32.png
 release/
 padvinder-release.tar.gz
+
+# Decrypted or encrypted database dumps never belong in git
+*.dump
+*.dump.age
