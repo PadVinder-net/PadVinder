@@ -152,7 +152,8 @@ function connection(target: RestoreTarget): {
   };
 }
 
-async function count(target: RestoreTarget, query: string): Promise<number> {
+/** The rows of `query` as `psql -tA` prints them, one string per row. Stderr is never kept. */
+export async function queryRows(target: RestoreTarget, query: string): Promise<string[]> {
   const { prefix, connect, env } = connection(target);
   const image = target.kind === "url" ? [POSTGIS_IMAGE] : [];
   const stdout = await dockerOrThrow(
@@ -160,19 +161,25 @@ async function count(target: RestoreTarget, query: string): Promise<number> {
     [...prefix, ...image, "psql", ...connect, "-X", "-tA", "-v", "ON_ERROR_STOP=1", "-c", query],
     { env },
   );
-  const value = Number(stdout.trim());
-  if (!Number.isInteger(value)) throw new Error("psql gave no count");
+  return stdout.split("\n").filter((line) => line !== "");
+}
+
+/** The single integer `query` answers. */
+export async function queryCount(target: RestoreTarget, query: string): Promise<number> {
+  const rows = await queryRows(target, query);
+  const value = Number(rows[0]);
+  if (rows.length !== 1 || !Number.isInteger(value)) throw new Error("psql gave no count");
   return value;
 }
 
 /** Relations outside the system schemas that are not part of an extension. */
 export function relationsOutsideExtensions(target: RestoreTarget): Promise<number> {
-  return count(target, RELATIONS_OUTSIDE_EXTENSIONS);
+  return queryCount(target, RELATIONS_OUTSIDE_EXTENSIONS);
 }
 
 /** Tables outside the system schemas that are not part of an extension. */
 export function restoredTableCount(target: RestoreTarget): Promise<number> {
-  return count(target, TABLES_OUTSIDE_EXTENSIONS);
+  return queryCount(target, TABLES_OUTSIDE_EXTENSIONS);
 }
 
 /**
