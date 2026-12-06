@@ -36,8 +36,11 @@ export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) 
           <Label htmlFor="login-email" className={labelClass}>
             E-mailadres
           </Label>
+          {/* On an iPhone the keyboard opens only after a tap, so there the field only shows the
+              cursor; it does open after "Ander e-mailadres", on Android and on a laptop. */}
           <Input
             id="login-email"
+            autoFocus
             name="email"
             type="email"
             autoComplete="email"
