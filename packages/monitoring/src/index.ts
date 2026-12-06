@@ -8,6 +8,7 @@ export {
 export { buildFeedbackEnvelope, type FeedbackInput } from "./feedback";
 export { scrubBreadcrumb, scrubEvent } from "./scrub-event";
 export {
+  captureMonitorCheckIn,
   closeMonitoring,
   flushMonitoring,
   onSentrySendFailure,
@@ -15,7 +16,10 @@ export {
   runJobInSpan,
   setMonitoringUser,
   startServerMonitoring,
+  withoutTracing,
   withSpan,
+  type CheckIn,
+  type MonitorConfig,
   type SentrySendFailure,
   type TransportFactory,
 } from "./server";

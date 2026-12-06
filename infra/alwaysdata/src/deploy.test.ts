@@ -24,6 +24,8 @@ type FakeServer = {
   current?: string;
   /** The migrate command fails with this exit code and message. */
   failMigration?: { code: number; message: string };
+  /** The backup command fails with this exit code and message. */
+  failBackup?: { code: number; message: string };
 };
 
 let fake: FakeAlwaysdata;
@@ -60,6 +62,16 @@ const fakeRemote: Remote = {
         }
         return { stdout: `${lines.join("\n")}\n`, stderr: "" };
       }
+      case "backup":
+        if (server.failBackup) {
+          throw new Error(
+            `Remote command \`${command}\` failed with exit code ${server.failBackup.code}: ${server.failBackup.message}`,
+          );
+        }
+        return {
+          stdout: "welcome from a chatty shell\nBackup made: 20270312T020000Z, 1234 bytes\n",
+          stderr: "",
+        };
       case "migrate":
         if (server.failMigration) {
           // Like the SSH remote: env values are hidden in the error as secrets.
@@ -141,6 +153,7 @@ const options = (overrides: Partial<DeployOptions> = {}): DeployOptions => ({
   api: recordingApi(),
   remote: fakeRemote,
   healthUrl: "https://staging.example",
+  backup: { run: false, why: "staging deploys without a backup" },
   now: () => clock,
   log: (line) => logLines.push(line),
   health: { timeoutMs: 50, intervalMs: 5, fetch: fakeHealthFetch },
@@ -173,6 +186,7 @@ beforeEach(async () => {
     { id: 21, annotation: "padvinder-api (staging)", is_disabled: false },
     { id: 22, annotation: "padvinder-worker (staging)", is_disabled: true },
     { id: 11, annotation: "padvinder-api (production)", is_disabled: false },
+    { id: 12, annotation: "padvinder-worker (production)", is_disabled: false },
   ]);
   server = {
     envFile: true,
@@ -597,4 +611,52 @@ test("refuses a current link that points outside the releases", async () => {
   server.current = "/srv/elsewhere";
   await expect(deploy(options())).rejects.toThrow(/current points at "\/srv\/elsewhere"/);
   expect(timeline).toEqual(["list service", `prepare ${newRelease}`]);
+});
+
+const productionOptions = (overrides: Partial<DeployOptions> = {}) =>
+  options({ env: "production", backup: { run: true }, ...overrides });
+
+test("production backs up after the upload and before the migrations", async () => {
+  server.releases = new Map([[oldRelease, oldCommit]]);
+  await deploy(productionOptions());
+  const steps = timeline.map((step) => step.split(" ")[0]);
+  expect(steps.indexOf("upload")).toBeLessThan(steps.indexOf("backup"));
+  expect(steps.indexOf("backup")).toBe(steps.indexOf("migrate") - 1);
+  expect(timeline).toContain(`backup ${newRelease}`);
+
+  const backup = execCalls.find((call) => call.command.startsWith("# deploy: backup"));
+  expect(backup?.env).toBeUndefined();
+  expect(backup?.command).toContain(`cd -- padvinder/production/releases/${newRelease}`);
+  expect(backup?.command).toContain(
+    "NODEJS_VERSION=24 timeout 900 node --env-file=release.env --env-file=../../.env worker/dist/backup.js --reason deploy",
+  );
+  expect(logLines).toContain("Backup: Backup made: 20270312T020000Z, 1234 bytes");
+});
+
+test("a failed backup stops the deploy before the migrations and removes the new release", async () => {
+  server.failBackup = { code: 1, message: "Set these environment variables: BACKUP_S3_BUCKET" };
+  const error = await failureOf(deploy(productionOptions()));
+  expect(error.message).toMatch(
+    /^Backup before the migrations of bbbbbbb failed, so the deploy stopped: current still points at .* and no service was restarted\./,
+  );
+  expect(error.message).toContain("Set these environment variables");
+  expect(timeline.map((step) => step.split(" ")[0])).not.toContain("migrate");
+  expect(timeline.at(-1)).toBe(`remove ${newRelease}`);
+  expect([...server.releases.keys()]).toEqual([oldRelease]);
+  expect(server.current).toBe(`releases/${oldRelease}`);
+  expect(fake.requests.filter((r) => r.method !== "GET")).toEqual([]);
+});
+
+test("a backup stopped by timeout says it did not finish within 15 minutes", async () => {
+  server.failBackup = { code: 124, message: "" };
+  const error = await failureOf(deploy(productionOptions()));
+  expect(error.message).toMatch(
+    /^Backup before the migrations of bbbbbbb did not finish within 15 minutes and was stopped, so the deploy stopped: current still points at/,
+  );
+});
+
+test("backup run false runs no backup and says why", async () => {
+  await deploy(options({ backup: { run: false, why: "--skip-backup" } }));
+  expect(timeline.map((step) => step.split(" ")[0])).not.toContain("backup");
+  expect(logLines).toContain("Backup: skipped (--skip-backup)");
 });

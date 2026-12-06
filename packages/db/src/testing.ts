@@ -156,6 +156,30 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   };
 }
 
+/** A new database holding only PostGIS, not cloned from the migrated template. */
+export async function createEmptyPostgisDatabase(): Promise<{
+  url: string;
+  drop(): Promise<void>;
+}> {
+  const name = newTestDatabaseName();
+  await withAdmin((admin) => admin.query(`create database ${quoteIdentifier(name)}`));
+  const url = urlForDatabase(name);
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 2_000 });
+  await client.connect();
+  try {
+    await client.query("create extension postgis");
+  } finally {
+    await client.end();
+  }
+  return {
+    url,
+    drop: () =>
+      withAdmin(async (admin) => {
+        await admin.query(`drop database if exists ${quoteIdentifier(name)} with (force)`);
+      }),
+  };
+}
+
 export type StallingProxy = {
   /** The database URL with host and port pointing at the proxy. */
   url: string;
@@ -247,6 +271,8 @@ export async function holdLock(
   };
 }
 export * from "./drains-testing";
+
+export * from "./pg-client-testing";
 
 export * from "./transects-testing";
 

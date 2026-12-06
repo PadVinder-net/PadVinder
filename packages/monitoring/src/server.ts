@@ -1,9 +1,11 @@
-import type { BaseTransportOptions, Transport } from "@sentry/core";
+import type { BaseTransportOptions, CheckIn, MonitorConfig, Transport } from "@sentry/core";
 import * as Sentry from "@sentry/node";
 import { relative } from "node:path";
 import { scrubBreadcrumb, scrubEvent } from "./scrub-event";
 import { sentryHttpModule } from "./sentry-request";
 import type { MonitoringSettings } from "./settings";
+
+export type { CheckIn, MonitorConfig };
 
 export type TransportFactory = (options: BaseTransportOptions) => Transport;
 
@@ -189,6 +191,15 @@ export function runJobInSpan<T>(
   });
 }
 
+/**
+ * Runs `fn` with tracing suppressed: no span, no fetch breadcrumb and no trace headers for what
+ * it requests. For a request whose URL must not reach Sentry (the backup upload's bucket).
+ */
+export function withoutTracing<T>(fn: () => Promise<T>): Promise<T> {
+  if (!enabled) return fn();
+  return Sentry.suppressTracing(fn);
+}
+
 /** Sends what is queued, waiting at most `timeoutMs`. Never rejects. */
 export async function flushMonitoring(timeoutMs = SHUTDOWN_LIMIT_MS): Promise<void> {
   if (!enabled) return;
@@ -208,4 +219,9 @@ export async function closeMonitoring(timeoutMs = SHUTDOWN_LIMIT_MS): Promise<vo
   } catch {
     // Sentry never fails a shutdown.
   }
+}
+
+/** Sends a Sentry Crons check-in and returns its ID; a no-op that still returns an ID when Sentry is off. */
+export function captureMonitorCheckIn(checkIn: CheckIn, config?: MonitorConfig): string {
+  return Sentry.captureCheckIn(checkIn, config);
 }

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 // Sentry must start before `pg`, `fastify` and the rest are loaded, or they are not instrumented.
 // main.ts of the API and the worker imports only @padvinder/monitoring and loads the program
 // with `await import("./run")`. The bundle hoists every static import to the top of its chunk,
-// so this builds both apps with their own tsdown config and checks what dist/main.js loads
+// so this builds both apps with their own tsdown config and checks what each entry (`main.js`, and the worker's `backup.js`) loads
 // before its first line runs: its static imports, and those of every chunk they reach.
 
 const root = join(import.meta.dirname, "..");
@@ -26,8 +26,8 @@ function staticImports(code: string): string[] {
   return [...code.matchAll(pattern)].map((match) => match[1]!);
 }
 
-/** Every package `main.js` loads statically, through its own chunks. */
-async function packagesLoadedBy(dir: string): Promise<Set<string>> {
+/** Every package an entry loads statically, through its own chunks. */
+async function packagesLoadedBy(dir: string, entry: string): Promise<Set<string>> {
   const packages = new Set<string>();
   const seen = new Set<string>();
   const visit = async (file: string) => {
@@ -38,7 +38,7 @@ async function packagesLoadedBy(dir: string): Promise<Set<string>> {
       else packages.add(specifier);
     }
   };
-  await visit("main.js");
+  await visit(entry);
   return packages;
 }
 
@@ -80,9 +80,13 @@ describe.each(["api", "worker"])("the %s bundle", (app) => {
   }, 60_000);
   afterAll(() => rm(out, { recursive: true, force: true }));
 
-  test("main.js loads Sentry, and nothing it must instrument, before its first line", async () => {
-    const packages = await packagesLoadedBy(out);
-    expect(packages).toContain("@sentry/node");
-    expect([...packages].filter(isLoadedAfterSentry)).toEqual([]);
-  });
+  const entries = app === "worker" ? ["main.js", "backup.js"] : ["main.js"];
+  test.each(entries)(
+    "%s loads Sentry, and nothing it must instrument, before its first line",
+    async (entry) => {
+      const packages = await packagesLoadedBy(out, entry);
+      expect(packages).toContain("@sentry/node");
+      expect([...packages].filter(isLoadedAfterSentry)).toEqual([]);
+    },
+  );
 });

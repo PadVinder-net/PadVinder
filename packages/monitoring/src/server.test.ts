@@ -7,6 +7,7 @@ import { createLogger, DATABASE_ERROR_MESSAGE, QUERY_ERROR_MESSAGE } from "@padv
 import * as Sentry from "@sentry/node";
 import { afterEach, expect, test } from "vitest";
 import {
+  captureMonitorCheckIn,
   closeMonitoring,
   flushMonitoring,
   onSentrySendFailure,
@@ -15,8 +16,10 @@ import {
   setMonitoringUser,
   startServerMonitoring,
   tracesSampler,
+  withoutTracing,
   withSpan,
 } from "./server";
+import { itemsOfType } from "./fake-sentry";
 import { createTestTransport, startFakeSentry, startIpv6OnlyFakeSentry } from "./testing";
 
 const settings = {
@@ -327,4 +330,67 @@ test("the SDK reaches a Sentry on IPv4 by host name", async () => {
 
 test("onSentrySendFailure does nothing while Sentry is off", () => {
   expect(() => onSentrySendFailure(() => {})).not.toThrow();
+});
+
+test("captureMonitorCheckIn sends a check_in with the monitor config", async () => {
+  const t = createTestTransport();
+  startServerMonitoring({ service: "worker", settings, transport: t.transport });
+  const id = captureMonitorCheckIn(
+    { monitorSlug: "database-backup", status: "in_progress" },
+    {
+      schedule: { type: "crontab", value: "0 3 * * *" },
+      timezone: "Europe/Amsterdam",
+      checkinMargin: 45,
+      maxRuntime: 20,
+    },
+  );
+  captureMonitorCheckIn({ checkInId: id, monitorSlug: "database-backup", status: "ok" });
+  await flushMonitoring();
+  const checkIns = itemsOfType(t.envelopes(), "check_in") as unknown as Array<
+    Record<string, unknown> & { monitor_config?: Record<string, unknown> }
+  >;
+  expect(id).toMatch(/^[0-9a-f]{32}$/);
+  expect(checkIns).toHaveLength(2);
+  expect(checkIns[0]).toMatchObject({
+    monitor_slug: "database-backup",
+    status: "in_progress",
+    check_in_id: id,
+    monitor_config: { checkin_margin: 45, max_runtime: 20, timezone: "Europe/Amsterdam" },
+  });
+  expect(checkIns[1]).toMatchObject({ status: "ok", check_in_id: id });
+});
+
+test("withoutTracing keeps a fetch's URL out of spans and breadcrumbs", async () => {
+  const t = createTestTransport();
+  startServerMonitoring({ service: "worker", settings, transport: t.transport });
+  const seen: Record<string, string | string[] | undefined>[] = [];
+  const server = createServer((incoming, response) => {
+    seen.push(incoming.headers);
+    response.end("{}");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  // Built at run time: the source lines Sentry attaches to an event would match a literal.
+  const traced = ["traced", "marker"].join("-");
+  const hidden = ["hidden", "marker"].join("-");
+  await runJobInSpan({ name: "database-backup", id: "j-1" }, async () => {
+    await fetch(`http://127.0.0.1:${port}/${traced}`);
+    await withoutTracing(async () => {
+      await fetch(`http://127.0.0.1:${port}/${hidden}`);
+    });
+    Sentry.captureMessage("after the fetches");
+  });
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await flushMonitoring();
+  expect(seen).toHaveLength(2);
+  const sent = JSON.stringify(t.envelopes());
+  expect(sent).toContain(traced);
+  expect(sent).not.toContain(hidden);
+});
+
+test("withoutTracing passes on the result and a rejection", async () => {
+  const t = createTestTransport();
+  startServerMonitoring({ service: "worker", settings, transport: t.transport });
+  await expect(withoutTracing(async () => 5)).resolves.toBe(5);
+  await expect(withoutTracing(() => Promise.reject(new Error("no")))).rejects.toThrow("no");
 });

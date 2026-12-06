@@ -5,6 +5,8 @@ import { createQueueMail } from "@padvinder/queues";
 import { PgBoss } from "pg-boss";
 import type { WorkerEnv } from "./env";
 import { registerDrainImportJobs } from "./jobs/drain-import";
+import type { readBackupSettings } from "./backup/settings";
+import { BACKUP_QUEUE, checkPgDump, registerDatabaseBackupJob } from "./jobs/database-backup";
 import { registerHeartbeatJob } from "./jobs/heartbeat";
 import { registerMailJob } from "./jobs/mail";
 import { createOverpassClient } from "./jobs/overpass-client";
@@ -17,7 +19,11 @@ export type RunningWorker = { stop(): Promise<void> };
  * heartbeat as non-fatal (the cron writes the next one). Any other startup failure is logged,
  * cleaned up and rethrown; the caller exits 1 so the service supervisor restarts the worker.
  */
-export async function startWorker(env: WorkerEnv, logger: Logger): Promise<RunningWorker> {
+export async function startWorker(
+  env: WorkerEnv,
+  logger: Logger,
+  backup: ReturnType<typeof readBackupSettings> = { status: "off" },
+): Promise<RunningWorker> {
   const { db, pool } = createDb(env.DATABASE_URL, {
     onError: (error) => logger.error({ err: error }, "Database pool error"),
   });
@@ -46,6 +52,22 @@ export async function startWorker(env: WorkerEnv, logger: Logger): Promise<Runni
       logger,
     });
     await registerRoundClosingJob(boss, { db, logger });
+    // A backup setting never stops the worker: mails and round closing go on without the job.
+    if (backup.status !== "on") {
+      // A schedule from an earlier start would keep queueing jobs that nothing works.
+      await boss.unschedule(BACKUP_QUEUE).catch(() => undefined);
+    }
+    if (backup.status === "incomplete") {
+      logger.error({ problems: backup.problems }, "Backups are off: settings missing or invalid");
+    } else if (backup.status === "on") {
+      await registerDatabaseBackupJob(boss, {
+        databaseUrl: env.DATABASE_URL,
+        environment: env.PADVINDER_ENVIRONMENT,
+        settings: backup.settings,
+        logger,
+      });
+      void checkPgDump({ db, logger });
+    }
   } catch (error) {
     logger.error({ err: error }, "Worker failed to start");
     await stop().catch((stopError) =>

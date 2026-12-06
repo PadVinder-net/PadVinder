@@ -25,6 +25,14 @@ const monitoring = {
   sentryDsn: "https://dsnkey0123456789@o123456.ingest.de.sentry.io/7654321",
   sentryBrowserDsn: "https://browserkey012345@o123456.ingest.de.sentry.io/1234567",
 };
+const backup = {
+  endpoint: "https://s3.example.test",
+  region: "eu-test-001",
+  bucket: "backup-bucket-test",
+  accessKeyId: "keyid0123456789",
+  secretAccessKey: "secretaccesskey0123456789",
+  ageRecipient: "age1qpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9x8gf2tvdw0s3jn54khce",
+};
 const config: InfraConfig = {
   environment: "staging",
   account: "acmecorp",
@@ -133,6 +141,7 @@ const expectNoSecrets = (text: string) => {
     monitoring.sentryBrowserDsn,
     "dsnkey0123456789",
     "browserkey012345",
+    ...Object.values(backup),
   ]) {
     expect(text).not.toContain(value);
   }
@@ -650,14 +659,14 @@ test("the CLI exits 2 with usage on an unknown flag and 1 on missing variables",
   );
   expect(rotateOnly.status).toBe(2);
   expect(rotateOnly.stderr).toMatch(/--rotate-password changes the password: pass --apply too/);
-  const missing = spawnSync(process.execPath, [script, "--environment", "staging"], {
+  const missing = spawnSync(process.execPath, [script, "--environment", "production"], {
     env,
     encoding: "utf8",
   });
   expect(missing.status).toBe(1);
   expect(missing.stderr).toMatch(/ALWAYSDATA_API_KEY/);
   expect(missing.stderr).toMatch(
-    /AUTH_SECRET, SMTP_USER, SMTP_PASSWORD, SENTRY_DSN, SENTRY_BROWSER_DSN/,
+    /AUTH_SECRET, SMTP_USER, SMTP_PASSWORD, SENTRY_DSN, SENTRY_BROWSER_DSN, BACKUP_S3_ENDPOINT/,
   );
   // Inspect writes no env file, so it does without them.
   const inspect = spawnSync(process.execPath, [script, "--environment", "staging", "--inspect"], {
@@ -700,6 +709,58 @@ test("without the Sentry DSN it fails before reading or changing anything", asyn
   );
   expect(writes()).toEqual([]);
   expect(calls).toEqual([]);
+});
+
+test("production without the backup settings fails before reading or changing anything", async () => {
+  const code = await runProvision({
+    args: args({ environment: "production", apply: true }),
+    config: { ...config, environment: "production" },
+    api,
+    remote: () => fakeRemote,
+    print: (line) => output.push(line),
+  });
+  expect(code).toBe(1);
+  expect(output.join("\n")).toMatch(/Provisioning failed: the BACKUP_ settings are not set/);
+  expect(writes()).toEqual([]);
+  expect(calls).toEqual([]);
+});
+
+test("production writes the backup settings, which show as *** in an error; staging's env file has none", async () => {
+  const failing: Remote = {
+    ...fakeRemote,
+    writeFile: async (_path, content) => {
+      throw new Error(`could not write ${content}`);
+    },
+  };
+  await runProvision({
+    args: args({ environment: "production", apply: true }),
+    config: { ...config, environment: "production", backup },
+    api,
+    remote: () => failing,
+    print: (line) => output.push(line),
+  });
+  const text = output.join("\n");
+  expect(text).toMatch(/BACKUP_S3_BUCKET=\*\*\*/);
+  expect(text).toMatch(/BACKUP_S3_SECRET_ACCESS_KEY=\*\*\*/);
+  expectNoSecrets(text);
+
+  remoteFiles.clear();
+  expect(
+    await runProvision({
+      args: args({ environment: "production", apply: true }),
+      config: { ...config, environment: "production", backup },
+      api,
+      remote: () => fakeRemote,
+      print: (line) => output.push(line),
+    }),
+  ).toBe(0);
+  const production = remoteFiles.get("padvinder/production/.env");
+  expect(production).toContain(`BACKUP_S3_BUCKET=${backup.bucket}\n`);
+  expect(production).toContain(`BACKUP_AGE_RECIPIENT=${backup.ageRecipient}\n`);
+
+  remoteFiles.clear();
+  expect(await run(args({ apply: true }))).toBe(0);
+  expect(remoteFiles.get("padvinder/staging/.env")).not.toContain("BACKUP_");
 });
 
 test("a new login secret rewrites the env file and asks for a restart, without rotate-password", async () => {

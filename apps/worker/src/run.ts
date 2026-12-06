@@ -1,5 +1,6 @@
 import { createLogger, installCrashHandlers } from "@padvinder/logging";
 import { closeMonitoring, flushMonitoring, onSentrySendFailure } from "@padvinder/monitoring";
+import { readBackupSettings } from "./backup/settings";
 import { loadWorkerEnv, type WorkerEnv } from "./env";
 import { startWorker } from "./start-worker";
 
@@ -57,7 +58,7 @@ export async function run(): Promise<void> {
   process.on("SIGHUP", () => void shutdown("SIGHUP"));
 
   try {
-    worker = await startWorker(env, logger);
+    worker = await startWorker(env, logger, readBackupSettings(process.env));
     logger.info(
       { commit: env.GIT_COMMIT, environment: env.PADVINDER_ENVIRONMENT },
       "Worker started",
