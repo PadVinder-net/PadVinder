@@ -66,6 +66,7 @@ const deployCommit = (commit: string, health = { timeoutMs: 10_000, intervalMs: 
       api,
       remote: host.remote,
       healthUrl,
+      backup: { run: false, why: "staging deploys without a backup" },
       log: (line) => {
         log.push(line);
         console.log(`  deploy: ${line}`);
@@ -105,6 +106,8 @@ describe.skipIf(!hasTarball)("deploy to the fake host", () => {
       { id: 1, annotation: "padvinder-api (staging)", is_disabled: false },
       // Staging may be switched off: the deploy turns it on.
       { id: 2, annotation: "padvinder-worker (staging)", is_disabled: true },
+      { id: 3, annotation: "padvinder-api (production)", is_disabled: false },
+      { id: 4, annotation: "padvinder-worker (production)", is_disabled: false },
     ]);
     api = createAlwaysdataApi({
       apiKey: "test-key",
@@ -228,5 +231,49 @@ describe.skipIf(!hasTarball)("deploy to the fake host", () => {
     await pruneReleases({ env: "staging", remote: host.remote, keepReleases: 1, log: () => {} });
     expect(await releases()).toEqual(before.filter((name) => name !== first));
     expect(await currentTarget()).toBe(`releases/${second}`);
+  }, 300_000);
+
+  test("a production deploy without the backup settings stops before the migrations", async () => {
+    const productionDir = "padvinder/production";
+    const productionDatabase = `${databaseName}_backup`;
+    await psql(adminUrl, `create database "${productionDatabase}"`);
+    try {
+      const url = new URL(databaseUrl);
+      url.pathname = `/${productionDatabase}`;
+      await host.remote.writeFile(
+        `${productionDir}/.env`,
+        `DATABASE_URL=${url.toString()}\nPADVINDER_ENVIRONMENT=production\n`,
+        0o600,
+      );
+      await setCommit(commits[0]);
+      const error = await deploy({
+        env: "production",
+        commit: commits[0],
+        releaseDir,
+        api,
+        remote: host.remote,
+        healthUrl,
+        backup: { run: true },
+        log: (line) => console.log(`  deploy: ${line}`),
+        health: { timeoutMs: 2_000, intervalMs: 100 },
+      }).then(
+        () => undefined,
+        (e: unknown) => e as Error,
+      );
+      expect(error?.message).toMatch(/Backup before the migrations of 1111111 failed/);
+      expect(error?.message).toContain("Set these environment variables");
+      expect(
+        (
+          await psql(
+            url.toString(),
+            "select count(*) from information_schema.schemata where schema_name = 'drizzle'",
+          )
+        ).trim(),
+      ).toBe("0");
+      expect((await host.exec(`ls -A ${productionDir}/releases`)).trim()).toBe("");
+      expect(fake.requests.filter((r) => r.path.includes("/service/3/"))).toEqual([]);
+    } finally {
+      await psql(adminUrl, `drop database if exists "${productionDatabase}" with (force)`);
+    }
   }, 300_000);
 });

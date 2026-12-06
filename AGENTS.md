@@ -34,6 +34,7 @@ Feature freeze around 1 February each year; during the migration season only fix
 | [docs/agents/frontend.md](docs/agents/frontend.md)                     | The portal's layout and navigation, the app's layout, the passkey modal in the apps, forwarding between app and portal, PWA device features |
 | [docs/agents/mail.md](docs/agents/mail.md)                             | Mails, the mail queue, the SMTP mailer                                                                                                      |
 | [docs/agents/monitoring.md](docs/agents/monitoring.md)                 | Logging, Sentry on server and browser, the tunnel, source maps, problem reports                                                             |
+| [docs/agents/backups.md](docs/agents/backups.md)                       | The nightly encrypted database backup, its settings, the backup command and the deploy's backup step                                        |
 | [docs/agents/testing.md](docs/agents/testing.md)                       | Writing or running tests: test databases, the cast, Playwright, visual tests, seed data, the map fixture                                    |
 | [docs/agents/development.md](docs/agents/development.md)               | Workspace setup, local databases and mail, the release build, CI job rules, deployment, toolchain pins                                      |
 | [docs/agents/reference-examples.md](docs/agents/reference-examples.md) | A new feature slice, a live event (SSE), an idempotent write from the field: the example to copy                                            |
@@ -207,7 +208,7 @@ Shared packages export TypeScript source, with no build step. The api and worker
 | Files and photos       | Local disk behind a storage interface with a disk driver and an S3 driver; access through the API with temporary links                                                                                                               | Proposed     |
 | Email                  | Alwaysdata's own SMTP, with a mailbox on the account. Lettermint or Brevo if delivery fails                                                                                                                                          | Verify first |
 | Secrets                | GitHub Actions Secrets, set as environment variables on the services                                                                                                                                                                 | Proposed     |
-| Extra backups          | Hourly `pg_dump` to a second location during the season                                                                                                                                                                              | Proposed     |
+| Extra backups          | Nightly encrypted `pg_dump` of the production database to Backblaze B2 (EU), all year, kept 35 days under Object Lock; one before every production deploy                                                                            | Decided      |
 
 ## Constraints behind these choices
 
@@ -375,6 +376,6 @@ Do not assume an answer to these; ask or leave a clear note. Settled: the Zod, F
 - Whether pg-boss, long-lived SSE connections and `LISTEN`/`NOTIFY` work reliably on Alwaysdata, and whether four processes fit in 1 GB. They work locally.
 - Whether the mail queue works on Alwaysdata: the worker sending over Alwaysdata's SMTP, a list of twenty at the pause without landing in spam, and the API's own pg-boss instance ("Mail from the worker" under "Verification" in `infra/alwaysdata/README.md`).
 - Whether Oxfmt sorts Tailwind classes, and whether type-aware linting is worth its cost in CI.
-- The second backup location, and whether Alwaysdata's SMTP delivers well enough; otherwise Lettermint or Brevo.
+- Whether Alwaysdata's SMTP delivers well enough; otherwise Lettermint or Brevo.
 - The format and coordinate system of the municipality's real drain data. The importer reads one GeoJSON format we make from it; its property names (`id`, `type`) may change once the real file is known (`parseDrainFile` in `packages/contracts/src/drain-file.ts` reads them in one place).
 - Accessibility requirements (possibly WCAG), and the visual identity (red, white and a little black; exact colors, logo and typography not yet set).

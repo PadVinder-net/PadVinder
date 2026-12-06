@@ -1,7 +1,7 @@
 // Deploys a release tarball to one environment: upload, migrate, switch, restart, health
 // check, and a rollback when the health check fails.
 // Usage: pnpm infra:deploy --environment <staging|production> --tarball <path> --commit <sha>
-//          [--health-url <url>]
+//          [--health-url <url>] [--skip-backup]
 // Reads ALWAYSDATA_ACCOUNT, ALWAYSDATA_API_KEY, SSH_KNOWN_HOSTS_FILE, and
 // DEPLOY_SSH_AGENT_SOCK or DEPLOY_SSH_KEY_FILE from the environment. Its output lands in a
 // public log: every line goes through redactForLog(): secrets are hidden, IP addresses show
@@ -26,14 +26,17 @@ export type DeployArgs = {
   tarball: string;
   commit: string;
   healthUrl?: string;
+  skipBackup?: boolean;
 };
 
-export const usage = `Usage: pnpm infra:deploy --environment <staging|production> --tarball <path> --commit <sha> [--health-url <url>]
+export const usage = `Usage: pnpm infra:deploy --environment <staging|production> --tarball <path> --commit <sha> [--health-url <url>] [--skip-backup]
 
   --tarball     The release, padvinder-release.tar.gz from pnpm release:build.
   --commit      The full commit the release was built from; release/release.env must name it.
   --health-url  Where to check the health of the new release. Default: https://<the
-                environment's first address>.`;
+                environment's first address>.
+  --skip-backup Production only, for an emergency when the backup storage is down: deploy
+                without the backup before the migrations. Staging never backs up.`;
 
 export class UsageError extends Error {
   constructor(problem: string) {
@@ -47,6 +50,7 @@ const parseOptions = {
   tarball: { type: "string" },
   commit: { type: "string" },
   "health-url": { type: "string" },
+  "skip-backup": { type: "boolean" },
 } as const;
 
 export function parseDeployArgs(argv: string[]): DeployArgs {
@@ -80,6 +84,7 @@ export function parseDeployArgs(argv: string[]): DeployArgs {
     }
     args.healthUrl = healthUrl;
   }
+  if (values["skip-backup"]) args.skipBackup = true;
   return args;
 }
 
@@ -91,6 +96,8 @@ export async function runDeploy(input: {
   remote: () => Remote;
   print: (line: string) => void;
   health?: DeployOptions["health"];
+  /** Replaced in tests to see what the CLI passes on. */
+  deployRelease?: typeof deploy;
 }): Promise<number> {
   const { args, config } = input;
   const print = (text: string) => input.print(redactForLog(text, [config.apiKey], config.account));
@@ -101,13 +108,20 @@ export async function runDeploy(input: {
     if (!existsSync(join(releaseDir, "release.env"))) {
       throw new Error(`${args.tarball} holds no release/ directory with a release.env`);
     }
-    await deploy({
+    const backup: DeployOptions["backup"] =
+      args.environment !== "production"
+        ? { run: false, why: "staging deploys without a backup" }
+        : args.skipBackup
+          ? { run: false, why: "--skip-backup" }
+          : { run: true };
+    await (input.deployRelease ?? deploy)({
       env: args.environment,
       commit: args.commit,
       releaseDir,
       api: input.api,
       remote: input.remote(),
       healthUrl: args.healthUrl ?? `https://${environments[args.environment].addresses[0]}`,
+      backup,
       log: print,
       health: input.health,
     });

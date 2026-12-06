@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isHttpsDsn, loadInfraConfig, senderDiffersFromMailbox } from "./config.ts";
+import { isAgeRecipient, isHttpsDsn, loadInfraConfig, senderDiffersFromMailbox } from "./config.ts";
 
 const complete = {
   ALWAYSDATA_ACCOUNT: "acme",
@@ -10,6 +10,12 @@ const complete = {
   SMTP_PASSWORD: "smtp-password-value",
   SENTRY_DSN: "https://0123456789abcdef@o123456.ingest.de.sentry.io/7654321",
   SENTRY_BROWSER_DSN: "https://fedcba9876543210@o123456.ingest.de.sentry.io/1234567",
+  BACKUP_S3_ENDPOINT: "https://s3.example.test",
+  BACKUP_S3_REGION: "eu-test-001",
+  BACKUP_S3_BUCKET: "backup-bucket-test",
+  BACKUP_S3_ACCESS_KEY_ID: "keyid0123456789",
+  BACKUP_S3_SECRET_ACCESS_KEY: "secretaccesskey0123456789",
+  BACKUP_AGE_RECIPIENT: "age1qpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9x8gf2tvdw0s3jn54khce",
   DEPLOY_SSH_AGENT_SOCK: "/tmp/ssh-agent.sock",
   SSH_KNOWN_HOSTS_FILE: "/tmp/known_hosts",
 };
@@ -38,6 +44,28 @@ test("loadInfraConfig reads every variable and derives the SSH host and user", (
   });
 });
 
+test("loadInfraConfig reads the six backup settings in production only", () => {
+  expect(loadInfraConfig(complete, "production").backup).toEqual({
+    endpoint: "https://s3.example.test",
+    region: "eu-test-001",
+    bucket: "backup-bucket-test",
+    accessKeyId: "keyid0123456789",
+    secretAccessKey: "secretaccesskey0123456789",
+    ageRecipient: complete.BACKUP_AGE_RECIPIENT,
+  });
+  // Staging is not backed up: the settings are not needed, and not read when set.
+  const withoutBackup = Object.fromEntries(
+    Object.entries(complete).filter(([name]) => !name.startsWith("BACKUP_")),
+  );
+  expect(loadInfraConfig(withoutBackup, "staging").backup).toBeUndefined();
+  expect(loadInfraConfig({ ...complete, BACKUP_AGE_RECIPIENT: "bad" }, "staging").backup).toBe(
+    undefined,
+  );
+  expect(() => loadInfraConfig(withoutBackup, "production")).toThrow(
+    "Set these environment variables: BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY, BACKUP_AGE_RECIPIENT",
+  );
+});
+
 test("loadInfraConfig names every missing variable without values", () => {
   const source = { ALWAYSDATA_API_KEY: "api-key-value", DATABASE_PASSWORD: "" };
   let message = "";
@@ -54,6 +82,12 @@ test("loadInfraConfig names every missing variable without values", () => {
     "SMTP_PASSWORD",
     "SENTRY_DSN",
     "SENTRY_BROWSER_DSN",
+    "BACKUP_S3_ENDPOINT",
+    "BACKUP_S3_REGION",
+    "BACKUP_S3_BUCKET",
+    "BACKUP_S3_ACCESS_KEY_ID",
+    "BACKUP_S3_SECRET_ACCESS_KEY",
+    "BACKUP_AGE_RECIPIENT",
     "DEPLOY_SSH_AGENT_SOCK or DEPLOY_SSH_KEY_FILE",
     "SSH_KNOWN_HOSTS_FILE",
   ]) {
@@ -119,8 +153,14 @@ test("loadInfraConfig names a missing env file secret alone, so the message says
     "SMTP_PASSWORD",
     "SENTRY_DSN",
     "SENTRY_BROWSER_DSN",
+    "BACKUP_S3_ENDPOINT",
+    "BACKUP_S3_REGION",
+    "BACKUP_S3_BUCKET",
+    "BACKUP_S3_ACCESS_KEY_ID",
+    "BACKUP_S3_SECRET_ACCESS_KEY",
+    "BACKUP_AGE_RECIPIENT",
   ]) {
-    expect(() => loadInfraConfig({ ...complete, [name]: undefined }, "staging")).toThrow(
+    expect(() => loadInfraConfig({ ...complete, [name]: undefined }, "production")).toThrow(
       `Set these environment variables: ${name}`,
     );
   }
@@ -157,12 +197,18 @@ test("loadInfraConfig refuses secrets the env file cannot carry, naming the vari
     "SMTP_PASSWORD",
     "SENTRY_DSN",
     "SENTRY_BROWSER_DSN",
+    "BACKUP_S3_ENDPOINT",
+    "BACKUP_S3_REGION",
+    "BACKUP_S3_BUCKET",
+    "BACKUP_S3_ACCESS_KEY_ID",
+    "BACKUP_S3_SECRET_ACCESS_KEY",
+    "BACKUP_AGE_RECIPIENT",
   ]) {
     for (const bad of unsafe) {
       const value = bad.padEnd(40, "x");
       let message = "";
       try {
-        loadInfraConfig({ ...complete, [name]: value }, "staging");
+        loadInfraConfig({ ...complete, [name]: value }, "production");
       } catch (error) {
         message = (error as Error).message;
       }
@@ -256,4 +302,47 @@ test("isHttpsDsn: the rule of parseDsn in packages/monitoring, https only", () =
   ]) {
     expect(isHttpsDsn(bad)).toBe(false);
   }
+});
+
+test("loadInfraConfig refuses a BACKUP_AGE_RECIPIENT that is not an X25519 age recipient, without its value", () => {
+  for (const bad of [
+    "age1pq1" + "q".repeat(80),
+    "ssh-ed25519AAAA",
+    "age1short",
+    "AGE1" + "q".repeat(58),
+  ]) {
+    let message = "";
+    try {
+      loadInfraConfig({ ...complete, BACKUP_AGE_RECIPIENT: bad }, "production");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/^BACKUP_AGE_RECIPIENT must be/);
+    expect(message).not.toContain(bad);
+  }
+});
+
+test("loadInfraConfig refuses a BACKUP_S3_ENDPOINT that is not an https origin, without its value", () => {
+  for (const bad of [
+    "http://s3.example.test",
+    "https://s3.example.test/bucket",
+    "s3.example.test",
+    "https://s3.example.test/?a=b",
+  ]) {
+    let message = "";
+    try {
+      loadInfraConfig({ ...complete, BACKUP_S3_ENDPOINT: bad }, "production");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/^BACKUP_S3_ENDPOINT must be/);
+    expect(message).not.toContain(bad);
+  }
+});
+
+test("isAgeRecipient: the rule of the worker's isAgeRecipient, X25519 only", () => {
+  expect(isAgeRecipient(complete.BACKUP_AGE_RECIPIENT)).toBe(true);
+  expect(isAgeRecipient("age1pq1" + "q".repeat(80))).toBe(false);
+  expect(isAgeRecipient(complete.BACKUP_AGE_RECIPIENT + "q")).toBe(false);
+  expect(isAgeRecipient("age1" + "b".repeat(58))).toBe(false);
 });

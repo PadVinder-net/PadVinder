@@ -1,4 +1,4 @@
-import type { LoginSecrets, MonitoringSecrets } from "./env-file.ts";
+import type { BackupSecrets, LoginSecrets, MonitoringSecrets } from "./env-file.ts";
 import {
   mailFromAddress,
   smtpHost,
@@ -18,6 +18,8 @@ export type InfraConfig = {
   login?: LoginSecrets;
   /** Only when requested, like the database password. */
   monitoring?: MonitoringSecrets;
+  /** Only when requested, like the database password. */
+  backup?: BackupSecrets;
   /** Only when requested. */
   ssh?: { host: string; user: string; identity: SshIdentity; knownHostsFile: string };
 };
@@ -31,6 +33,15 @@ const envFileSecretNames = [
   "SMTP_PASSWORD",
   "SENTRY_DSN",
   "SENTRY_BROWSER_DSN",
+] as const;
+/** The backup settings, required in production only: staging's database is not backed up. */
+const backupSecretNames = [
+  "BACKUP_S3_ENDPOINT",
+  "BACKUP_S3_REGION",
+  "BACKUP_S3_BUCKET",
+  "BACKUP_S3_ACCESS_KEY_ID",
+  "BACKUP_S3_SECRET_ACCESS_KEY",
+  "BACKUP_AGE_RECIPIENT",
 ] as const;
 /** The API refuses a shorter AUTH_SECRET (apps/api/src/env.ts). */
 const authSecretMinLength = 32;
@@ -67,6 +78,38 @@ export function isHttpsDsn(value: string): boolean {
 }
 
 /**
+ * Whether a value is an X25519 `age` recipient. The same rule as `isAgeRecipient` in
+ * apps/worker/src/backup/settings.ts, which the worker applies at start; duplicated because this
+ * code runs with plain node and cannot load that package. Keep the two in step.
+ */
+export function isAgeRecipient(value: string): boolean {
+  return /^age1[02-9ac-hj-np-z]{58}$/.test(value);
+}
+
+/**
+ * Whether a value is an https origin: no user, path, query or fragment. The worker's endpoint rule
+ * in apps/worker/src/backup/settings.ts; keep the two in step (this one is stricter: it also
+ * refuses a trailing `?`).
+ */
+function isHttpsOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      url.pathname === "/" &&
+      url.search === "" &&
+      url.hash === "" &&
+      url.username === "" &&
+      url.password === "" &&
+      !value.includes("?") &&
+      !value.includes("#")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Whether SMTP_USER cannot send as `mailFrom`: Alwaysdata's SMTP server sends only as the
  * mailbox it logs in as. Another mail service may use a login that is not an address.
  */
@@ -85,15 +128,17 @@ export function loadInfraConfig(
   environment: EnvironmentName,
   options: { envFileSecrets?: boolean; ssh?: boolean } = {},
 ): InfraConfig {
-  // The database password, the login secrets and the Sentry DSN go into the env file together:
+  // The database password, the login secrets, the Sentry DSN and (production only) the backup settings go into the env file together:
   // provisioning never writes a file without them, because the API refuses to start without
   // the login secrets, and the services would run without error tracking without the DSN.
   const wantSecrets = options.envFileSecrets ?? true;
   const wantSsh = options.ssh ?? true;
+  const wantBackup = wantSecrets && environment === "production";
   const required = [
     "ALWAYSDATA_ACCOUNT",
     "ALWAYSDATA_API_KEY",
     ...(wantSecrets ? ["DATABASE_PASSWORD", ...envFileSecretNames] : []),
+    ...(wantBackup ? backupSecretNames : []),
     ...(wantSsh ? ["SSH_KNOWN_HOSTS_FILE"] : []),
   ];
   const value = (name: string) => source[name] ?? "";
@@ -119,7 +164,9 @@ export function loadInfraConfig(
 
   const config: InfraConfig = { environment, account, apiKey: value("ALWAYSDATA_API_KEY") };
   if (wantSecrets) {
-    for (const name of envFileSecretNames) {
+    for (const name of wantBackup
+      ? [...envFileSecretNames, ...backupSecretNames]
+      : envFileSecretNames) {
       const secret = value(name);
       if (!envFileValuePattern.test(secret) || envFileUnsafePattern.test(secret)) {
         throw new Error(
@@ -147,6 +194,18 @@ export function loadInfraConfig(
         "SENTRY_BROWSER_DSN must be the DSN of the browser Sentry project, https://<key>@<host>/<project ID> (Sentry: Settings, Projects, padvinder-browser, Client Keys), or the tunnel and the problem reports do not reach Sentry",
       );
     }
+    if (wantBackup) {
+      if (!isHttpsOrigin(value("BACKUP_S3_ENDPOINT"))) {
+        throw new Error(
+          "BACKUP_S3_ENDPOINT must be an https address without a path, like https://s3.<region>.backblazeb2.com, or the backup does not start",
+        );
+      }
+      if (!isAgeRecipient(value("BACKUP_AGE_RECIPIENT"))) {
+        throw new Error(
+          "BACKUP_AGE_RECIPIENT must be the age1... line of an X25519 key made with age-keygen (not age-keygen -pq), or the backup does not start",
+        );
+      }
+    }
     config.databasePassword = value("DATABASE_PASSWORD");
     config.login = {
       authSecret: value("AUTH_SECRET"),
@@ -157,6 +216,16 @@ export function loadInfraConfig(
       sentryDsn: value("SENTRY_DSN"),
       sentryBrowserDsn: value("SENTRY_BROWSER_DSN"),
     };
+    if (wantBackup) {
+      config.backup = {
+        endpoint: value("BACKUP_S3_ENDPOINT"),
+        region: value("BACKUP_S3_REGION"),
+        bucket: value("BACKUP_S3_BUCKET"),
+        accessKeyId: value("BACKUP_S3_ACCESS_KEY_ID"),
+        secretAccessKey: value("BACKUP_S3_SECRET_ACCESS_KEY"),
+        ageRecipient: value("BACKUP_AGE_RECIPIENT"),
+      };
+    }
   }
   if (wantSsh) {
     config.ssh = {

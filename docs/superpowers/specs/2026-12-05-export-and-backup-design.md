@@ -26,7 +26,7 @@ Today Alwaysdata makes one dump a day of each database, kept 7 days, in another 
 ## Non-goals
 
 - A new export screen. Organization admins have "Download putten"; "Download controles" and the research export are later (decided on 3 December 2026; slice 17). See "Export in v1".
-- Protecting staging's data. Staging gets the same nightly backup, under its own prefix, only so that measurements, the restore procedure and the drills run on the real path; it has no cron monitor and no backup before deploys.
+- Backing up staging _(the maintainer, 6 December 2026: no backup of staging)_. Only production's database is backed up; staging has no backup settings, no backup job and no backup before deploys.
 - Backing up files. There are none yet besides the env file and the releases; photos get their own backup when the storage interface gets them.
 - Continuous copying of the database (WAL archiving, a replica). Alwaysdata's managed PostgreSQL gives no replication rights.
 - A "late check": entering a check afterwards with a time in the past (the maintainer, 5 December 2026: maybe later).
@@ -72,10 +72,10 @@ The production database, all of it: every schema (the application's tables, Driz
 
 A pg-boss job in the worker, queue `database-backup`, every night at 03:00 Europe/Amsterdam, with the patterns of the other jobs (`apps/worker/src/jobs/round-closing.ts`: upserted queue and schedule, `runJobInSpan`, one logger per job).
 
-- **On only when configured.** The job is registered only when all backup settings are present (see "Settings and secrets"); with none, it is off (development, CI). Provisioning writes them for production and staging. With some but not all, the worker logs an `error` naming the missing ones (never values) and runs without the job _(author's call: the worker also sends mails and closes rounds, so a backup setting must not stop it)_.
+- **On only when configured.** The job is registered only when all backup settings are present (see "Settings and secrets"); with none, it is off (development, CI). Provisioning writes them for production only. With some but not all, the worker logs an `error` naming the missing ones (never values) and runs without the job _(author's call: the worker also sends mails and closes rounds, so a backup setting must not stop it)_.
 - **One run:** `pg_dump --format=custom --compress=zstd` of the database in `DATABASE_URL`, its output encrypted with `age` to `BACKUP_AGE_RECIPIENT`, uploaded with the S3 API to `<environment>/<UTC time>-nightly.dump.age` (for example `production/20270312T020000Z-nightly.dump.age`), the environment from `PADVINDER_ENVIRONMENT`. Compression happens in `pg_dump`, before encryption, because encrypted data does not compress.
 - **The password never in an argument.** `pg_dump` gets the connection through `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` and `PGDATABASE` in its own environment, read from `DATABASE_URL`, as the database session in "Operating notes" of `infra/alwaysdata/README.md` does: other users of a shared host can read arguments.
-- **Bounded memory.** The run streams from `pg_dump` through the encryption to the upload, or through a temporary file in the worker's own directory, removed afterwards; it never holds the whole dump in memory. Its peak is measured on staging (see "Verification").
+- **Bounded memory.** The run streams from `pg_dump` through the encryption to the upload, or through a temporary file in the worker's own directory, removed afterwards; it never holds the whole dump in memory. Its peak is measured on a production run (see "Verification").
 - **Never two at once.** A run that is still going when the next is due makes the next one skip (pg-boss singleton or a policy on the queue).
 - **Failures.** A failed run (`pg_dump` exit code, encryption, upload) logs at `error`, which becomes a Sentry issue, and is retried once after 15 minutes, then waits for the next night _(author's call)_; the maintainer can run a backup on demand. The log line holds the step that failed, the exit code and the S3 status, never `pg_dump`'s stderr (it can quote a value) or a bucket name. A successful run logs at `info` with the object key's time part, the size in bytes and the duration.
 - **Start-up check.** When backups are configured, the worker logs `pg_dump --version` at start and logs an `error` when `pg_dump` is missing or older than the server's major version.
@@ -84,16 +84,16 @@ A pg-boss job in the worker, queue `database-backup`, every night at 03:00 Europ
 
 **Before every production deploy.** The deploy runs `worker/dist/backup.js --reason deploy` from the new release, on the SSH host, after the upload and before the migrations ("What a deploy does" in `infra/alwaysdata/README.md`, between steps 2 and 3). If the backup fails, the deploy stops with nothing changed, like a failed migration. `pnpm infra:deploy` gets `--skip-backup` for an emergency fix when B2 itself is down; the Deploy workflow has no such input _(author's call: a fix with a migration is the biggest risk we cause ourselves, so the workflow never skips)_. The step is decided by the environment, not by whether settings are present: production always backs up, and a production env file without the backup settings fails the deploy before anything changes; a staging deploy skips the step and says so _(author's call: a lost setting must not silently skip the backup; staging deploys on every merge and needs no such copy)_.
 
-**Rollout order** of the first pull request (part 1 of "Order of work"): the maintainer does steps 1 to 3 of "Steps for the maintainer" before it is merged. After the merge, Deploy puts it on staging; its job is waiting for approval of production. Provision must not start while that job waits ("Operating notes" in `infra/alwaysdata/README.md`: GitHub would cancel it), so the maintainer rejects the waiting production deployment, runs Provision with `apply` for staging and for production, restarts staging's services, and then runs Deploy by hand from `main` and approves production. The production deploy then finds the settings and makes its first backup.
+**Rollout order** of the first pull request (part 1 of "Order of work"): the maintainer does steps 1 to 3 of "Steps for the maintainer" before it is merged. After the merge, Deploy puts it on staging, which skips the backup; its job is waiting for approval of production. Provision must not start while that job waits ("Operating notes" in `infra/alwaysdata/README.md`: GitHub would cancel it), so the maintainer rejects the waiting production deployment, runs Provision with `apply` for production, and then runs Deploy by hand from `main` and approves production. The production deploy then finds the settings and makes its first backup.
 
 ### Storage at Backblaze B2
 
 - **One bucket** in the EU region (Amsterdam), private, with **Object Lock on** (it can only be enabled when the bucket is made) and a **default retention of 35 days in compliance mode**: nobody, not even the account owner, can delete or overwrite an object within 35 days.
 - **A lifecycle rule** hides every object after 35 days and deletes it a day later. Objects are not deleted before their lock ends, whatever the rule says.
-- **Three application keys,** each limited to this bucket:
-  - a **server key per environment**, limited to the file name prefix `production/` or `staging/`, `writeFiles` only (plus what the S3 `PutObject` call turns out to need, never `deleteFiles`, `bypassGovernance` or `writeFileRetentions`), in that environment's env file;
+- **Two application keys,** each limited to this bucket:
+  - the **server key** of production, limited to the file name prefix `production/`, `writeFiles` only (plus what the S3 `PutObject` call turns out to need, never `deleteFiles`, `bypassGovernance` or `writeFileRetentions`), in production's env file;
   - the **read key**, `listFiles` and `readFiles` only, in the GitHub environment `backup-test` and in the vault.
-- **Size.** At an estimated 5 to 20 MB per dump, 35 nightly copies per environment plus those of deploys stay well under 2 GB: free. The builder measures the real dump size on staging and puts it in "Verification".
+- **Size.** At an estimated 5 to 20 MB per dump, 35 nightly copies plus those of deploys stay well under 2 GB: free. The builder measures the real dump size on a production run and puts it in "Verification".
 
 ### Encryption and keys
 
@@ -198,18 +198,18 @@ An organization that wants its data before slice 17 asks the maintainer, who del
 
 ### Settings and secrets
 
-**Env file of each environment** (written by provisioning, for production and staging):
+**Production's env file** (written by provisioning; staging's has none of these lines):
 
 | Variable                      | What                                                                   |
 | ----------------------------- | ---------------------------------------------------------------------- |
 | `BACKUP_S3_ENDPOINT`          | The bucket's S3 endpoint at B2 (`https://s3.<region>.backblazeb2.com`) |
 | `BACKUP_S3_REGION`            | The region part of it                                                  |
 | `BACKUP_S3_BUCKET`            | The bucket name                                                        |
-| `BACKUP_S3_ACCESS_KEY_ID`     | The environment's server key's ID                                      |
-| `BACKUP_S3_SECRET_ACCESS_KEY` | The environment's server key                                           |
+| `BACKUP_S3_ACCESS_KEY_ID`     | The server key's ID                                                    |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | The server key                                                         |
 | `BACKUP_AGE_RECIPIENT`        | The public key (`age1…`)                                               |
 
-All are GitHub secrets of the environments `production` and `staging` (the key differs per environment; the recipient is the same), so they stay out of public logs. Provisioning requires them for both and refuses an env file without them, with the same checks on characters as the other values; it checks that the recipient looks like an `age` public key. The environment `backup-test` holds `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, the read key's ID and key, and `BACKUP_AGE_IDENTITY` (the private key).
+All are GitHub secrets of the environment `production` only, so they stay out of public logs. Provisioning requires them for production and refuses an env file without them, with the same checks on characters as the other values; it checks that the recipient looks like an `age` public key. The environment `backup-test` holds `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, the read key's ID and key, and `BACKUP_AGE_IDENTITY` (the private key).
 
 **Rotation** (rows in "Rotation schedule" of `infra/alwaysdata/README.md`): the B2 keys every January, together with the others, and at once on suspicion. The `age` key pair not on a schedule: on suspicion, make a new pair, set the new recipient, Provision with `apply`, restart; keep the old private key until the last backup encrypted with it has expired (35 days).
 
@@ -231,9 +231,9 @@ Per AGENTS.md, "Tests":
 
 Before the build can be tried on production; none of them in the repository:
 
-1. **Backblaze B2:** an account on the project's own administration address, with two-factor login. The bucket in the EU region, private, Object Lock on, default retention 35 days in compliance mode, and the lifecycle rule (hide after 35 days, delete a day later). The three application keys, limited to that bucket: a server key for `production/`, one for `staging/`, and the read key. Accept the EEA data processing agreement.
+1. **Backblaze B2:** an account on the project's own administration address, with two-factor login. The bucket in the EU region, private, Object Lock on, default retention 35 days in compliance mode, and the lifecycle rule (hide after 35 days, delete a day later). The two application keys, limited to that bucket: a server key for `production/` and the read key. Accept the EEA data processing agreement.
 2. **`age` keys:** on your own machine, `age-keygen -o padvinder-backup.key`. The public key (the `age1…` line it prints) becomes `BACKUP_AGE_RECIPIENT`; the file goes into the vault, on paper to the second administrator, and into `BACKUP_AGE_IDENTITY`. Then remove the file from the machine.
-3. **GitHub:** the backup secrets in the environments `production` and `staging`; a new environment `backup-test` (branch `main` only) with its secrets.
+3. **GitHub:** the backup secrets in the environment `production` only; a new environment `backup-test` (branch `main` only) with its secrets.
 4. **Rollout** of the first pull request as in "Rollout order" under "The backup job".
 5. **Sentry:** check that an issue of the cron monitor `database-backup` mails you (the alert rules of `padvinder-server`).
 6. **Issue #1:** add the Backblaze agreement and the retention of backups.
@@ -268,6 +268,7 @@ All three before the feature freeze (about 1 February 2027).
 - **The weekly restore test can be switched off by GitHub** after 60 days without activity in the repository, as any scheduled workflow in a public repository. Sentry's cron monitor still watches the nightly backup; the yearly drill checks that the test is still enabled.
 - **Mails** that were queued at the time of the backup and sent after it may be sent again after a restore.
 - **Paper notes** from an outage do not enter PadVinder.
+- **Open:** with no staging backup, the drill and the restore try-out need another source (decided in plan 2).
 
 ## Left to the builder
 
