@@ -53,9 +53,12 @@ Check these before designing a feature that depends on a device capability.
 | Links open in the app | Yes, if installed                                                           | No, they open in Safari. Only a push notification opens the installed PWA                                                  |
 | Install               | Own button triggers the system prompt                                       | Manually through the share menu; the app explains with pictures                                                            |
 | Session after install | Kept                                                                        | Separate storage: the user logs in again                                                                                   |
+| On-screen keyboard    | Shrinks the visible part of the page                                        | Covers the page without resizing it: an element fixed to the bottom ends up behind the keyboard                            |
 | Location permission   | After a tap. Blocked a while after three dismissals; precise or approximate | Safari's setting is "Ask" by default; how an installed app remembers the answer is undocumented. Not tried on a real phone |
 
 Service worker, camera and push need HTTPS, also in local development.
+
+A sheet whose content changes while the person types (the search in "Ander dier") takes `fill` on `BottomSheet`: it keeps one height, and `useVisualViewport` (`packages/ui/src/components/field/use-visual-viewport.ts`) hangs it above the keyboard. Put what the person needs while typing in its `header`, which never scrolls away.
 
 ## Mobile app path
 

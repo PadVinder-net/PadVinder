@@ -42,15 +42,33 @@ export function OtherAnimalSheet({
   const offer = typed !== "" && !known && parsed.success ? parsed.data : null;
 
   return (
-    <BottomSheet title="Ander dier" onClose={onClose}>
-      <input
-        type="search"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        placeholder="Zoek een dier"
-        aria-label="Zoek een dier"
-        className="mb-2 h-12 w-full rounded-lg border bg-background px-3 text-lg"
-      />
+    <BottomSheet
+      title="Ander dier"
+      onClose={onClose}
+      fill
+      header={
+        <>
+          <input
+            type="search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Zoek een dier"
+            aria-label="Zoek een dier"
+            className="mb-2 h-12 w-full rounded-lg border bg-background px-3 text-lg"
+          />
+          {/* Right under the field, so the keyboard never hides it. */}
+          {offer !== null && (
+            <button
+              type="button"
+              onClick={() => onPick({ kind: "other", otherName: offer, label: offer })}
+              className={`${rowClass} border-b font-semibold`}
+            >
+              {`'${offer}' toevoegen als ander dier`}
+            </button>
+          )}
+        </>
+      }
+    >
       <ul className="flex flex-col divide-y">
         {shown.map((entry) => (
           <li key={`${entry.kind}:${entry.otherName ?? ""}`}>
@@ -69,17 +87,6 @@ export function OtherAnimalSheet({
             </button>
           </li>
         ))}
-        {offer !== null && (
-          <li>
-            <button
-              type="button"
-              onClick={() => onPick({ kind: "other", otherName: offer, label: offer })}
-              className={`${rowClass} font-semibold`}
-            >
-              {`'${offer}' toevoegen als ander dier`}
-            </button>
-          </li>
-        )}
       </ul>
     </BottomSheet>
   );

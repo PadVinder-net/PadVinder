@@ -73,3 +73,14 @@ test("no offer when the schema refuses the name", async () => {
   await userEvent.type(field, "x".repeat(51));
   expect(screen.queryByText(/toevoegen als ander dier/)).toBeNull();
 });
+
+test("the offer sits right under the search field, above the list", async () => {
+  open();
+  const field = screen.getByPlaceholderText("Zoek een dier");
+  await userEvent.type(field, "m");
+  const offer = screen.getByRole("button", { name: "'m' toevoegen als ander dier" });
+  expect(offer.closest("li")).toBeNull();
+  const list = screen.getByRole("list");
+  expect(field.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(offer.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

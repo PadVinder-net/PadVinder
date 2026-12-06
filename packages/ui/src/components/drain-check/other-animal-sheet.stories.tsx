@@ -36,3 +36,32 @@ export const WithTypedText: Story = {
     await userEvent.type(await body.findByPlaceholderText("Zoek een dier"), "Grote muis");
   },
 };
+
+/** Many other animals: the list scrolls under the field, and the sheet keeps its height. */
+export const ManyEntries: Story = {
+  args: {
+    entries: [
+      { kind: "unknown", label: "Onbekend" },
+      ...[
+        "muis",
+        "egel",
+        "spitsmuis",
+        "woelmuis",
+        "rat",
+        "mol",
+        "slak",
+        "worm",
+        "kever",
+        "spin",
+      ].map((name) => ({ kind: "other" as const, otherName: name, label: name })),
+    ],
+  },
+};
+
+export const ManyEntriesFiltered: Story = {
+  args: ManyEntries.args,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await body.findByPlaceholderText("Zoek een dier"), "mui");
+  },
+};
