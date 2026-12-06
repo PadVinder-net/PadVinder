@@ -52,20 +52,20 @@ padvinder/
 
 A release directory is the unpacked `padvinder-release.tar.gz` (see "Release" in `docs/agents/development.md`). Each deploy keeps the 5 newest releases plus whatever `current` points at, and removes the rest. Unchanged files are hard-linked from the previous release, so `node_modules` is stored once.
 
-The env file holds `DATABASE_URL` (with the password), `API_HOST=::`, `API_PORT`, `ALLOWED_ORIGINS`, `LOG_LEVEL=info`, `PADVINDER_ENVIRONMENT` (`production` or `staging`), `SENTRY_DSN` and `SENTRY_BROWSER_DSN` (see "Sentry"), and what login and mail need (the API and the worker read the same file): `PUBLIC_ORIGIN` (the address in the table above), `AUTH_SECRET`, `SMTP_HOST` (`smtp-<account>.alwaysdata.net`), `SMTP_PORT=465`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` (`PadVinder <noreply@padvinder.net>`, see "Mail"), and on staging only `MAIL_SUBJECT_PREFIX=[STAGING]`. `LOGIN_RATE_LIMITS` is never in it: the API's default is on, and it refuses `off` on an HTTPS origin. Do not edit the file on the server: the next provisioning run overwrites it.
+The env file holds `DATABASE_URL` (with the password), `API_HOST=::`, `API_PORT`, `ALLOWED_ORIGINS`, `LOG_LEVEL=info`, `PADVINDER_ENVIRONMENT` (`production` or `staging`), `SENTRY_DSN` and `SENTRY_BROWSER_DSN` (see "Sentry"), the six `BACKUP_` settings of the nightly backup (`BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_AGE_RECIPIENT`; see "Making each value"), and what login and mail need (the API and the worker read the same file): `PUBLIC_ORIGIN` (the address in the table above), `AUTH_SECRET`, `SMTP_HOST` (`smtp-<account>.alwaysdata.net`), `SMTP_PORT=465`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` (`PadVinder <noreply@padvinder.net>`, see "Mail"), and on staging only `MAIL_SUBJECT_PREFIX=[STAGING]`. `LOGIN_RATE_LIMITS` is never in it: the API's default is on, and it refuses `off` on an HTTPS origin. Do not edit the file on the server: the next provisioning run overwrites it.
 
 ## The scripts
 
-All three read their settings from environment variables with the same names as the GitHub secrets. Errors name missing variables, never their values. Provisioning (plan and apply, not `--inspect`) needs every secret of the env file and stops before it reads or changes anything when one is missing, so it never writes an env file the API refuses. It also refuses an `AUTH_SECRET` shorter than 32 characters, and a value of `AUTH_SECRET`, `SMTP_USER` or `SMTP_PASSWORD` with a space, a quote, a backtick, a backslash, `#` or a character outside printable ASCII: the env file holds them unquoted, and Node's `--env-file` would cut or change such a value. Every line they print goes through `redactForLog()`: secrets show as `***`, IP addresses as `<ip>` and the account name as `<account>`.
+All three read their settings from environment variables with the same names as the GitHub secrets. Errors name missing variables, never their values. Provisioning (plan and apply, not `--inspect`) needs every secret of the env file and stops before it reads or changes anything when one is missing, so it never writes an env file the API refuses. It also refuses an `AUTH_SECRET` shorter than 32 characters, and a value of `AUTH_SECRET`, `SMTP_USER`, `SMTP_PASSWORD` or a `BACKUP_` setting with a space, a quote, a backtick, a backslash, `#` or a character outside printable ASCII: the env file holds them unquoted, and Node's `--env-file` would cut or change such a value. Every line they print goes through `redactForLog()`: secrets show as `***`, IP addresses as `<ip>` and the account name as `<account>`.
 
-| Command                                                                                        | Needs                                                                                                                   | What it does                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm infra:provision --environment <env>`                                                     | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`, `DATABASE_PASSWORD`, `AUTH_SECRET`, `SMTP_USER`, `SMTP_PASSWORD`, SSH below | Prints the plan: which resources it would create or update. Changes nothing                                                                                    |
-| `pnpm infra:provision --environment <env> --apply [--rotate-password]`                         | same                                                                                                                    | Reads the env file over SSH, carries out the plan, then writes the env file and creates `releases/`. Never restarts anything; it says when a restart is needed |
-| `pnpm infra:provision --environment <env> --inspect`                                           | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`                                                                              | Read-only. Prints field names and value types of the account's resources, and the managed values of ours, to confirm the names in `src/resources.ts`           |
-| `pnpm infra:deploy --environment <env> --tarball padvinder-release.tar.gz --commit <full sha>` | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`, SSH below                                                                   | Deploys one release (steps below)                                                                                                                              |
-| `pnpm infra:services --environment <env> (--enable \| --disable \| --restart)`                 | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`                                                                              | Turns the two services of an environment on or off, or restarts them                                                                                           |
-| `pnpm test:fake-host`                                                                          | Docker, a release tarball for the deploy test                                                                           | Tests SSH, upload and deploy against a fake host container. In CI as the job `deploy-test`                                                                     |
+| Command                                                                                        | Needs                                                                                                                                                                                   | What it does                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm infra:provision --environment <env>`                                                     | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`, `DATABASE_PASSWORD`, `AUTH_SECRET`, `SMTP_USER`, `SMTP_PASSWORD`, `SENTRY_DSN`, `SENTRY_BROWSER_DSN`, the six `BACKUP_` settings, SSH below | Prints the plan: which resources it would create or update. Changes nothing                                                                                    |
+| `pnpm infra:provision --environment <env> --apply [--rotate-password]`                         | same                                                                                                                                                                                    | Reads the env file over SSH, carries out the plan, then writes the env file and creates `releases/`. Never restarts anything; it says when a restart is needed |
+| `pnpm infra:provision --environment <env> --inspect`                                           | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`                                                                                                                                              | Read-only. Prints field names and value types of the account's resources, and the managed values of ours, to confirm the names in `src/resources.ts`           |
+| `pnpm infra:deploy --environment <env> --tarball padvinder-release.tar.gz --commit <full sha>` | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`, SSH below                                                                                                                                   | Deploys one release (steps below)                                                                                                                              |
+| `pnpm infra:services --environment <env> (--enable \| --disable \| --restart)`                 | `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`                                                                                                                                              | Turns the two services of an environment on or off, or restarts them                                                                                           |
+| `pnpm test:fake-host`                                                                          | Docker, a release tarball for the deploy test                                                                                                                                           | Tests SSH, upload and deploy against a fake host container. In CI as the job `deploy-test`                                                                     |
 
 SSH needs `SSH_KNOWN_HOSTS_FILE` (path to a known_hosts file) and the private key, from one of two places:
 
@@ -124,22 +124,28 @@ Settings, Environments in the repository. The step by step for the environments,
 
 - [ ] Environment `staging`. Deployment branches and tags: Selected branches and tags, the branch rule `main` only.
 - [ ] Environment `production`. Required reviewers: the maintainer. "Prevent self-review" off (one maintainer would block himself). Deployment branches and tags: `main` only.
-- [ ] In each environment, these twelve secrets:
+- [ ] In each environment, these eighteen secrets:
 
-| Name                 | Kind   | Staging and production                             | How to make it                                                                                         |
-| -------------------- | ------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `ALWAYSDATA_API_KEY` | Secret | One token per environment (advised), or one shared | Alwaysdata panel, Profile, Tokens. Needs 2FA on the profile. See below                                 |
-| `DEPLOY_SSH_KEY`     | Secret | The same key in both                               | `ssh-keygen`, see below. The private key, the whole file, no passphrase                                |
-| `DATABASE_PASSWORD`  | Secret | Different per environment                          | `openssl rand -hex 32`                                                                                 |
-| `ALWAYSDATA_ACCOUNT` | Secret | The same in both                                   | The account name                                                                                       |
-| `SSH_KNOWN_HOSTS`    | Secret | The same in both                                   | `ssh-keyscan`, see below                                                                               |
-| `AUTH_SECRET`        | Secret | Different per environment                          | `openssl rand -hex 32`. Better Auth signs sessions with it                                             |
-| `SMTP_USER`          | Secret | The same in both                                   | The mailbox address, `noreply@padvinder.net` (see "Mail")                                              |
-| `SMTP_PASSWORD`      | Secret | The same in both                                   | The mailbox's password, `openssl rand -hex 32` (see "Mail")                                            |
-| `SENTRY_DSN`         | Secret | Per environment; the same value in both is fine    | The server project's DSN: Sentry, Settings, Projects, `padvinder-server`, Client Keys (see "Sentry")   |
-| `SENTRY_BROWSER_DSN` | Secret | Per environment; the same value in both is fine    | The browser project's DSN: Sentry, Settings, Projects, `padvinder-browser`, Client Keys (see "Sentry") |
-| `SENTRY_AUTH_TOKEN`  | Secret | The same in both                                   | An organization auth token, for uploading source maps (see "Sentry")                                   |
-| `SENTRY_ORG`         | Secret | The same in both                                   | The slug of the Sentry organization, for uploading source maps (see "Sentry")                          |
+| Name                          | Kind   | Staging and production                             | How to make it                                                                                         |
+| ----------------------------- | ------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `ALWAYSDATA_API_KEY`          | Secret | One token per environment (advised), or one shared | Alwaysdata panel, Profile, Tokens. Needs 2FA on the profile. See below                                 |
+| `DEPLOY_SSH_KEY`              | Secret | The same key in both                               | `ssh-keygen`, see below. The private key, the whole file, no passphrase                                |
+| `DATABASE_PASSWORD`           | Secret | Different per environment                          | `openssl rand -hex 32`                                                                                 |
+| `ALWAYSDATA_ACCOUNT`          | Secret | The same in both                                   | The account name                                                                                       |
+| `SSH_KNOWN_HOSTS`             | Secret | The same in both                                   | `ssh-keyscan`, see below                                                                               |
+| `AUTH_SECRET`                 | Secret | Different per environment                          | `openssl rand -hex 32`. Better Auth signs sessions with it                                             |
+| `SMTP_USER`                   | Secret | The same in both                                   | The mailbox address, `noreply@padvinder.net` (see "Mail")                                              |
+| `SMTP_PASSWORD`               | Secret | The same in both                                   | The mailbox's password, `openssl rand -hex 32` (see "Mail")                                            |
+| `SENTRY_DSN`                  | Secret | Per environment; the same value in both is fine    | The server project's DSN: Sentry, Settings, Projects, `padvinder-server`, Client Keys (see "Sentry")   |
+| `SENTRY_BROWSER_DSN`          | Secret | Per environment; the same value in both is fine    | The browser project's DSN: Sentry, Settings, Projects, `padvinder-browser`, Client Keys (see "Sentry") |
+| `BACKUP_S3_ENDPOINT`          | Secret | The same in both                                   | The bucket's S3 endpoint, `https://s3.<region>.backblazeb2.com` (Backblaze: Buckets)                   |
+| `BACKUP_S3_REGION`            | Secret | The same in both                                   | The region in the endpoint, like `eu-central-003`                                                      |
+| `BACKUP_S3_BUCKET`            | Secret | The same in both                                   | The bucket's name (see "Making each value")                                                            |
+| `BACKUP_S3_ACCESS_KEY_ID`     | Secret | Different per environment                          | The key ID of that environment's server key, limited to the prefix `production/` or `staging/`         |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | Secret | Different per environment                          | The application key of that server key, shown once by Backblaze                                        |
+| `BACKUP_AGE_RECIPIENT`        | Secret | The same in both                                   | The `age1...` line from `age-keygen` (public; the private key is never on a server)                    |
+| `SENTRY_AUTH_TOKEN`           | Secret | The same in both                                   | An organization auth token, for uploading source maps (see "Sentry")                                   |
+| `SENTRY_ORG`                  | Secret | The same in both                                   | The slug of the Sentry organization, for uploading source maps (see "Sentry")                          |
 
 **Why `main` only, also for staging.** Both environments live on one Alwaysdata account, and there every SSH user and every API token reaches everything: the staging token can read and change production, and the deploy key logs in as the account's main user, which runs and owns both. Whoever can run code in the `staging` environment can therefore read production's secrets and data. So the account is the security boundary, not the environment, and staging is treated as production-sensitive: only reviewed code on `main` may hold the deploy credentials. A branch cannot be tried on staging from GitHub; merge it, or the maintainer deploys it locally with the CLI (see "Running locally").
 
@@ -193,6 +199,36 @@ printf noreply@padvinder.net | gh secret set SMTP_USER --env production --repo P
 ```
 
 The mailbox address is no real secret (it is the sender of every mail), but another mail service would give a login that is one, so it is a secret from the start.
+
+**Backup bucket and keys.** In Backblaze B2 (an account on the project's administration address, two-factor login on): a private bucket in the EU region with Object Lock on at creation, default retention 35 days in compliance mode, and a lifecycle rule that hides files after 35 days and deletes them 1 day after hiding. Accept the EEA data processing agreement. Then three application keys, each limited to the bucket: a server key per environment (prefix `production/` or `staging/`, `writeFiles` only) and a read key (`listFiles`, `readFiles`) for restores. If a key's upload or list is refused, add `listAllBucketNames`; never give a key `deleteFiles`, `writeFileRetentions` or `bypassGovernance`. Backblaze shows each application key once:
+
+```sh
+gh secret set BACKUP_S3_ENDPOINT --env staging --repo PadVinder-net/PadVinder      # paste at the prompt
+gh secret set BACKUP_S3_ENDPOINT --env production --repo PadVinder-net/PadVinder
+gh secret set BACKUP_S3_REGION --env staging --repo PadVinder-net/PadVinder
+gh secret set BACKUP_S3_REGION --env production --repo PadVinder-net/PadVinder
+gh secret set BACKUP_S3_BUCKET --env staging --repo PadVinder-net/PadVinder
+gh secret set BACKUP_S3_BUCKET --env production --repo PadVinder-net/PadVinder
+gh secret set BACKUP_S3_ACCESS_KEY_ID --env staging --repo PadVinder-net/PadVinder      # the staging/ server key
+gh secret set BACKUP_S3_SECRET_ACCESS_KEY --env staging --repo PadVinder-net/PadVinder
+gh secret set BACKUP_S3_ACCESS_KEY_ID --env production --repo PadVinder-net/PadVinder   # the production/ server key
+gh secret set BACKUP_S3_SECRET_ACCESS_KEY --env production --repo PadVinder-net/PadVinder
+```
+
+Provisioning refuses an endpoint that is not an `https` address without a path.
+
+**Backup key pair.** On your own machine, in the temporary directory:
+
+```sh
+age-keygen -o padvinder-backup.key   # X25519, the default; not -pq
+```
+
+The `age1...` line it prints (also the comment `# public key:` in the file) is `BACKUP_AGE_RECIPIENT`, the same in both environments; provisioning refuses anything else. The file is the private key: put it in the password manager, give a paper copy to the second administrator, and add it as `BACKUP_AGE_IDENTITY` to the backup test's environment when that exists. Then delete the file. Without it no backup can be opened.
+
+```sh
+gh secret set BACKUP_AGE_RECIPIENT --env staging --repo PadVinder-net/PadVinder      # paste the age1... line
+gh secret set BACKUP_AGE_RECIPIENT --env production --repo PadVinder-net/PadVinder
+```
 
 **Account and known hosts.**
 
