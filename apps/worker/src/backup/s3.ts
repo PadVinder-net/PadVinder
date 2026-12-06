@@ -129,7 +129,12 @@ export async function listObjects(
     const truncated = /<IsTruncated>true<\/IsTruncated>/.test(text);
     const next = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(text)?.[1];
     if (truncated && next === undefined) throw new S3Error(response.status, null, "LIST");
-    continuationToken = truncated ? xmlText(next!) : undefined;
+    const nextToken = truncated ? xmlText(next!) : undefined;
+    // A page that hands back the token it was sent would list forever.
+    if (nextToken !== undefined && nextToken === continuationToken) {
+      throw new S3Error(response.status, null, "LIST");
+    }
+    continuationToken = nextToken;
   } while (continuationToken !== undefined);
   return objects;
 }

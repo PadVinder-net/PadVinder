@@ -130,8 +130,9 @@ async function run(): Promise<Outcome> {
   const dir = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), "padvinder-restore-test-"));
   let container: Awaited<ReturnType<typeof startRestoreContainer>> | undefined;
   try {
-    const objects = await step("list", () => listObjects(s3, `${ENVIRONMENT}/`));
-    newest = newestNightly(objects, ENVIRONMENT);
+    newest = await step("list", async () =>
+      newestNightly(await listObjects(s3, `${ENVIRONMENT}/`), ENVIRONMENT),
+    );
     if (newest === null) {
       const failures = [RESTORE_FAILURES.noRecentNightly];
       return { newest, restore, result: { ok: false, failures } };
@@ -158,7 +159,8 @@ async function run(): Promise<Outcome> {
     const target: RestoreTarget = { kind: "container", name };
     container = await step("restore", () => startRestoreContainer(name));
     restore = await step("restore", () => restoreBackup(dump, target));
-    await rm(dump, { force: true });
+    // The finally removes the directory anyway; this only frees the disk early.
+    await rm(dump, { force: true }).catch(() => undefined);
 
     const restored = restore.ok
       ? await step("read", () => readRestored(target))

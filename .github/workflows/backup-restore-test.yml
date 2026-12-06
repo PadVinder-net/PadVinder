@@ -5,8 +5,9 @@
 #
 # This repository is public, and so is this log. The script prints only the backup's time and
 # size, counts, which check failed, and PASS or FAIL. Nothing of the restored database leaves the
-# runner: no artifact, no upload, no cache. The secrets live in the environment backup-test: a
-# read-only B2 key and the age private key.
+# runner: no artifact, no upload, no cache. The setup action's pnpm-store cache holds only the
+# dependencies, nothing of the restored database. The secrets live in the environment
+# backup-test: a read-only B2 key and the age private key.
 #
 # GitHub disables a scheduled workflow after 60 days without activity in the repository; the
 # yearly drill checks that this one still runs. A failed scheduled run mails the person who last

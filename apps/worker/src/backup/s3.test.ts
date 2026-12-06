@@ -102,6 +102,25 @@ describe("listObjects", () => {
     expect(fake.requests().filter((request) => request.method === "GET")).toHaveLength(2);
   });
 
+  it("throws S3Error when a page repeats the token it was sent", async () => {
+    const page = (token: string) =>
+      `<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>production/a</Key><Size>1</Size></Contents><NextContinuationToken>${token}</NextContinuationToken></ListBucketResult>`;
+    let requests = 0;
+    const stuck: typeof fetch = async () => {
+      requests++;
+      return new Response(page("same-token"), { status: 200 });
+    };
+
+    const error = await listObjects(target(fake.endpoint), "production/", { fetch: stuck }).catch(
+      (e) => e,
+    );
+
+    expect(error).toBeInstanceOf(S3Error);
+    expect(error.message).toBe("S3 LIST failed: 200 ");
+    expect(error.message).not.toContain("backup-bucket-test");
+    expect(requests).toBe(2);
+  });
+
   it("throws S3Error on a 403, without the bucket name", async () => {
     fake.setStatus(403, "AccessDenied");
     const error = await listObjects(target(fake.endpoint), "production/").catch((e) => e);
