@@ -8,7 +8,7 @@ Slice 1 of the project plan ("Fundament") is too large for one design. It is spl
 
 1. **Accounts and access** (this document).
 2. Administration in the portal: organizations, working groups, users and roles, species.
-3. Push notifications.
+3. Push notifications. Moved to v1.1 on 6 December 2026: see "Follow-ups for the other parts".
 4. Export and backup.
 
 Transects moved out of slice 1. They need the map and line drawing, and are designed with drains and drain routes in slice 3.
@@ -31,7 +31,7 @@ The deadline is unchanged: v1 (drains) works on real phones in January 2027.
 ## Non-goals
 
 - No screens for managing organizations, working groups, users or roles. They come with part 2 (portal). Until then a command-line tool does this.
-- No push notifications (part 3). Coordinators get an email instead.
+- No push notifications (part 3, now v1.1). Coordinators get an email instead.
 - No changing of the email address, no joining a second working group in the app, no leaving a working group by yourself.
 - No view mode (slice 6), no WhatsApp link (slice 5), no safety test (slice 2).
 - No screen to read the audit log (part 2).
@@ -171,7 +171,7 @@ The code is never written to a log. Email addresses and names are not logged at 
 
 Sent by the API over SMTP through a small mailer interface, so tests inject a fake that keeps the mails in memory. Each mail has a plain-text part and a simple HTML part. The texts live in code for now; whether admins should edit them is a question for part 2.
 
-The API sends the mail without waiting for the result and logs a failure. There are no retries: the login screen has "Stuur opnieuw", and a coordinator sees open requests in the app anyway. Part 3 (push) designs the notification pipeline with retries. _(Author's call.)_
+The API sends the mail without waiting for the result and logs a failure. There are no retries: the login screen has "Stuur opnieuw", and a coordinator sees open requests in the app anyway. Push (v1.1) designs the notification pipeline with retries. _(Author's call.)_
 
 **Mails from staging are marked** (the maintainer, 25 November 2026). The subject of every mail that staging sends starts with `[STAGING] `, so nobody takes a mail from staging for one from production; both send from the same address. Production adds nothing, and neither does local development. It is a setting of the environment, `MAIL_SUBJECT_PREFIX`, which provisioning writes for staging only. The mailer applies it to every mail it sends, so no mail text can forget it. On staging the login code mail's subject is therefore `[STAGING] 123456 is je inlogcode voor PadVinder`, and the code no longer comes first: check how a phone offers the code on production.
 
@@ -473,7 +473,7 @@ Updated in the pull requests that build this: the new glossary terms, the rule o
 ## Follow-ups for the other parts
 
 - **Part 2 (portal):** a page for one membership request, and the mail to coordinators links to it. Screens that replace the command-line tool, and a screen to read the audit log. Decide whether admins can edit the mail texts.
-- **Part 3 (push):** the "Nieuwe aanmelding" push to coordinators, and a notification pipeline with retries that the mails can move to.
+- **Push (formerly part 3):** the "Nieuwe aanmelding" push to coordinators, and a notification pipeline with retries that the mails can move to. Moved to v1.1, just before slice 7, by the maintainer on 6 December 2026: the mail to coordinators already covers "Nieuwe aanmelding", and the first push that matters is "Emmer niet geteld" (slice 7, buckets). Nothing in v1 waits for push; the mails stay as they are.
 
 ## Order of work
 
