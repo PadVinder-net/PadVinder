@@ -193,7 +193,7 @@ An organization that wants its data before slice 17 asks the maintainer, who del
 
 - **What a backup holds:** everything in the production database, including names, email addresses, phone numbers and the locations of drains and checks. It is encrypted before it leaves Alwaysdata.
 - **Retention:** 35 days at B2, 7 days at Alwaysdata. A deleted account is gone from every backup within 35 days. Backups are locked and cannot be cleaned earlier, also not on request; the privacy statement says so ("Een verwijderd account staat nog tot 35 dagen in de back-ups").
-- **After a restore** account deletions made after the backup are redone (step 8 of the procedure), so a restore never brings back an account its owner deleted.
+- **After a restore** account deletions made after the backup are redone (step 9 of the procedure), so a restore never brings back an account its owner deleted.
 - **Issue #1** gets: the data processing agreement with Backblaze (its EEA DPA with standard contractual clauses), and the retention of backups as above. The maintainer updates the issue.
 
 ### Settings and secrets

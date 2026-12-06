@@ -43,7 +43,7 @@ This writes no audit entry and sends no mail: the statements go around the appli
 
 Use this when data is damaged or gone and the application offers no way back. It replaces the environment's whole database with a backup from B2 (production) or with a dump you made yourself. What only the server knew since that backup is lost ("Known limits" in `docs/superpowers/specs/2026-12-05-export-and-backup-design.md`), and phones send their recent checks again afterwards. The commands run on a trusted machine (the maintainer's laptop) and, where it says so, on the server. How to reach the host is in that host's README; for Alwaysdata, "Operating notes" in `infra/alwaysdata/README.md`.
 
-Have these ready: the read key of the B2 bucket and the `age` private key (the maintainer's password vault; the second administrator has emergency access and a sealed paper copy), and `age`, Docker and pnpm on the trusted machine.
+Have these ready: a private folder outside the checkout, made once with `mkdir -m 700 ~/padvinder-restore` (`pnpm restore:backup` is a root script, so a relative path would put a decrypted production dump inside the repository's checkout; every file below goes in that folder, by absolute path), the read key of the B2 bucket and the `age` private key (the maintainer's password vault; the second administrator has emergency access and a sealed paper copy), and `age`, Docker and pnpm on the trusted machine.
 
 1. **Decide.** Restore only when data is damaged or gone: a bad migration, data removed by mistake, the account lost. A service or database that is down at the host is not a reason. Wait, restart, and follow "An outage on a migration night".
 2. **Stop writes:** turn off the environment's API and worker (Alwaysdata: `pnpm infra:services --environment <env> --disable`). Phones keep their checks in the queue meanwhile.
@@ -52,21 +52,21 @@ Have these ready: the read key of the B2 bucket and the `age` private key (the m
 5. **Download and decrypt** on the trusted machine. Download the object with the read key: B2's web interface, or `aws s3 cp` or `b2` with the read key. Then decrypt:
 
    ```sh
-   age --decrypt --identity <key file> --output backup.dump <object>
+   age --decrypt --identity <key file> --output ~/padvinder-restore/backup.dump <object>
    ```
 
-   Keep `backup.dump` and the key file in a private folder. Remove both when you are done: the dump holds personal data.
+   Keep the key file in `~/padvinder-restore` too. Remove it and the dump when you are done: the dump holds personal data.
 
 6. **Get an empty database with PostGIS and the locale of the old one** (the host's README says how; on Alwaysdata, "Restoring a database" in "Operating notes"). The script refuses a database that is not empty: `pg_restore --clean` drops only what the backup holds, so a table that a newer migration added would stay and break step 7. Then restore, with the database user's rights (no superuser):
 
    ```sh
    read -rs RESTORE_DATABASE_URL && export RESTORE_DATABASE_URL
-   pnpm restore:backup --file backup.dump --database-url-env RESTORE_DATABASE_URL
+   pnpm restore:backup --file ~/padvinder-restore/backup.dump --database-url-env RESTORE_DATABASE_URL
    ```
 
    `RESTORE_DATABASE_URL` is the database's URL with its password, read with `read -rs` so it stays out of the shell history and out of any argument. The restore is one transaction: it lands completely or not at all. A failure prints the number of error lines, never the lines (they can hold a row of data). Fix the cause or ask for a new empty database; do not go on.
 
-7. **Migrate.** When a release caused the damage, switch back to the previous release first ("Rollback" in `infra/alwaysdata/README.md`). Then run the migrations of the release that will run, because a backup from before a migration lacks it: `node --env-file=release.env --env-file=<env file> api/dist/migrate.js migrations`. The next steps use that release's tool, so they come after the migrations.
+7. **Migrate.** When a release caused the damage, switch back to the previous release first ("Rollback" in `infra/alwaysdata/README.md`). A rollback is a deploy: it turns the services on and runs its own migrations, so turn them off again right after it (Alwaysdata: `pnpm infra:services --environment <env> --disable`) and before anything else of this step and steps 8 and 9. Then run the migrations of the release that will run, because a backup from before a migration lacks it: `node --env-file=release.env --env-file=<env file> api/dist/migrate.js migrations`. The next steps use that release's tool, so they come after the migrations.
 8. **Mark the restore,** so the phones know to send their recent checks again. Give the time of the backup, taken from its object key, in ISO 8601 with an offset (`20270312T020000Z` is `2027-03-12T02:00:00Z`):
 
    ```sh
@@ -79,7 +79,7 @@ Have these ready: the read key of the B2 bucket and the `age` private key (the m
    1. Download and decrypt the backup of step 3 as in step 5, and restore it into a local container, kept:
 
       ```sh
-      pnpm restore:backup --file damaged.dump --container <name>
+      pnpm restore:backup --file ~/padvinder-restore/damaged.dump --container <name>
       ```
 
       It prints the container's `DATABASE_URL`.
@@ -114,8 +114,8 @@ Have these ready: the read key of the B2 bucket and the `age` private key (the m
 
 Every January, before the feature freeze around 1 February, the maintainer follows this procedure once and times it. Only production is backed up, so staging has no backup to restore. The drill therefore has two halves, each timed, with no production data on staging and no new key (decided 6 December 2026):
 
-1. **The key path,** with production's newest nightly backup. Download it with the read key and decrypt it with the `age` private key on the laptop (step 5). Restore it into a local container with `pnpm restore:backup --file backup.dump --container <name>`, run the migrations and `mark-restored` against that container with the printed `DATABASE_URL` (steps 7 and 8), and check that organizations, users and species are not empty. Remove the container and the decrypted file at the end.
-2. **The host path,** on staging with staging's own data. Make a dump of staging's database on the host, in the format the backup uses (custom format, zstd, the same options as `PG_DUMP_ARGS` in `apps/worker/src/backup/run-backup.ts`; no upload) and copy it to the laptop. Then empty staging's database (step 6), restore with `pnpm restore:backup --database-url-env RESTORE_DATABASE_URL` from the laptop, run the migrations and `mark-restored` (steps 7 and 8). Alwaysdata's commands are in `infra/alwaysdata/README.md`, "Operating notes".
+1. **The key path,** with production's newest nightly backup. Download it with the read key and decrypt it with the `age` private key on the laptop (step 5). Restore it into a local container with `pnpm restore:backup --file ~/padvinder-restore/backup.dump --container <name>`. It prints a `DATABASE_URL`. On the laptop, run `DATABASE_URL=<printed URL> pnpm db:migrate` and `DATABASE_URL=<printed URL> pnpm admin mark-restored --backup-taken-at <time>` (steps 7 and 8; a `DATABASE_URL` set in the environment wins over `.env`). Check that organizations, users and species are not empty: `docker exec <name> psql -U restorer -d padvinder -tAc 'select count(*) from organizations'`, and the same for `users` and `species`. Then `docker rm -f <name>` and remove the decrypted file.
+2. **The host path,** on staging with staging's own data. Make a dump of staging's database on the host, in the format the backup uses (custom format, zstd, the same options as `PG_DUMP_ARGS` in `apps/worker/src/backup/run-backup.ts`; no upload) and copy it to `~/padvinder-restore/staging.dump` on the laptop. Stop staging's services first (step 2), then empty staging's database (step 6), restore with `pnpm restore:backup --file ~/padvinder-restore/staging.dump --database-url-env RESTORE_DATABASE_URL` from the laptop, run the migrations and `mark-restored` (steps 7 and 8), and start the services again (step 10); `/api/health` answers `ok`. Alwaysdata's commands are in `infra/alwaysdata/README.md`, "Operating notes".
 
 The drill also checks that the workflow Backup restore test is still enabled in GitHub (Actions): GitHub switches off scheduled workflows after 60 days without activity in the repository. Record the result and the two durations in "Verification" of `infra/alwaysdata/README.md`. The yearly rotation issue (`rotation-reminder.yml`) has a line for it.
 
