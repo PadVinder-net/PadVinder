@@ -8,6 +8,8 @@ import {
   deletedAccountEmail,
   DELETED_ACCOUNT_NAME,
   findAccountByEmail,
+  listAccountDeletionsSince,
+  listBlockerIds,
 } from "./accounts";
 import {
   AdminError,
@@ -1327,4 +1329,72 @@ test("a blocked deletion keeps the passkeys", async () => {
   const result = await deleteAccount(db(), { userId: user.id, now });
   expect(result.outcome).toBe("blocked");
   expect(await db().select().from(passkeys).where(eq(passkeys.userId, user.id))).toHaveLength(1);
+});
+
+test("listAccountDeletionsSince lists the subjects of later deletions, oldest first, each once", async () => {
+  const [early, late, again, other] = [uuidv7(), uuidv7(), uuidv7(), uuidv7()];
+  const entry = (subjectId: string, occurredAt: string, action = "account.deleted") => ({
+    actorKind: "system" as const,
+    organizationId: null,
+    action,
+    subjectType: "user",
+    subjectId,
+    details: {},
+    occurredAt: new Date(occurredAt),
+  });
+  await db()
+    .insert(auditLogEntries)
+    .values([
+      entry(early, "2031-01-01T10:00:00Z"),
+      entry(again, "2031-01-01T12:30:00Z"),
+      entry(late, "2031-01-01T11:00:00Z"),
+      entry(again, "2031-01-01T13:00:00Z"),
+      entry(other, "2031-01-01T14:00:00Z", "user.updated"),
+    ]);
+  expect(await listAccountDeletionsSince(db(), new Date("2031-01-01T10:00:00Z"))).toEqual([
+    late,
+    again,
+  ]);
+  expect(await listAccountDeletionsSince(db(), new Date("2031-01-01T09:00:00Z"))).toEqual([
+    early,
+    late,
+    again,
+  ]);
+  expect(await listAccountDeletionsSince(db(), new Date("2031-01-02T00:00:00Z"))).toEqual([]);
+});
+
+test("listBlockerIds names the working groups and organizations that block a deletion", async () => {
+  const fresh = await createTestDatabase();
+  try {
+    const system = { kind: "system" } as const;
+    const org = await createOrganization(
+      fresh.db,
+      { name: "Blokkade", adminEmail: "blokkade-admin@example.test", contactEmail: null },
+      system,
+    );
+    const group = await createWorkingGroup(
+      fresh.db,
+      {
+        organizationId: org.id,
+        name: "Noord",
+        city: "Voorbeeldstad",
+        coordinatorEmail: "blokkade-admin@example.test",
+      },
+      system,
+    );
+    const [row] = await fresh.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "blokkade-admin@example.test"));
+    expect(await listBlockerIds(fresh.db, row!.id)).toEqual({
+      workingGroupIds: [group.id],
+      organizationIds: [org.id],
+    });
+    expect(await listBlockerIds(fresh.db, uuidv7())).toEqual({
+      workingGroupIds: [],
+      organizationIds: [],
+    });
+  } finally {
+    await fresh.drop();
+  }
 });

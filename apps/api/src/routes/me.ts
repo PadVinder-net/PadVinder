@@ -130,6 +130,7 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       const result = await deleteAccount(db, { userId: request.actor!.userId, now: new Date() });
       switch (result.outcome) {
         case "deleted":
+          request.log.info({ userId: request.actor!.userId }, "Account deleted");
           // The sessions are gone already; the browser drops the cookie too.
           return reply.code(204).header("set-cookie", clearedSessionCookies(app)).send(null);
         case "not_found":

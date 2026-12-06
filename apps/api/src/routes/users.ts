@@ -75,6 +75,7 @@ export const userRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       });
       switch (result.outcome) {
         case "deleted":
+          request.log.info({ userId }, "Account deleted");
           // `deleteAccount` ended the sessions; its `access-changed` closes the person's open apps.
           return reply.code(204).send(null);
         case "not_found":
