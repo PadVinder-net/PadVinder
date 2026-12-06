@@ -25,6 +25,10 @@ test("the input asks the phone for an email keyboard", () => {
   expect(input).toHaveAttribute("autocomplete", "email");
   expect(input).toHaveAttribute("inputmode", "email");
 });
+test("the field has the focus when the form appears", () => {
+  render(<EmailForm onSubmit={vi.fn()} pending={false} />);
+  expect(screen.getByLabelText("E-mailadres")).toHaveFocus();
+});
 test("shows the heading, the text and a server error", () => {
   render(<EmailForm onSubmit={vi.fn()} pending={false} error="Het lukt nu niet." />);
   expect(screen.getByRole("heading", { name: "Log in bij PadVinder" })).toBeVisible();
