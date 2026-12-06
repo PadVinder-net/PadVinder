@@ -3,8 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   createOrganization,
-  latestDataRestore,
   drainImports,
+  latestDataRestore,
   organizationAdmins,
   organizations,
   users,
@@ -400,7 +400,6 @@ test("mark-restored records a restore and prints its ID", async () => {
     id: out[0],
     backupTakenAt: new Date("2027-03-12T02:00:00Z"),
   });
-  vi.useRealTimers();
 });
 
 test.each(["yesterday", "2027-03-12T02:00:00", "2027-03-12"])(
