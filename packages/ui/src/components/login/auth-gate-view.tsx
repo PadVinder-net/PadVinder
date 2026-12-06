@@ -8,6 +8,8 @@ export type AuthGateViewProps = {
   /** As `useAuthGate` in `@padvinder/api-client` computes it. */
   state: "loading" | "failed" | "login" | "name" | "choose" | "waiting" | "app";
   onRetry(): void;
+  /** The text of the retry screen; the connection message by default. */
+  failedText?: string;
   login: LoginFlowProps;
   saveName: {
     pending: boolean;
@@ -40,6 +42,7 @@ const formScreen = "mx-auto w-full max-w-md p-6";
 export function AuthGateView({
   state,
   onRetry,
+  failedText = connectionMessage,
   login,
   saveName,
   logOut,
@@ -56,7 +59,7 @@ export function AuthGateView({
     case "failed":
       return (
         <main className={statusScreen}>
-          <p className="text-lg">{connectionMessage}</p>
+          <p className="text-lg">{failedText}</p>
           <Button size="lg" className="h-14 w-full text-lg" onClick={onRetry}>
             Probeer opnieuw
           </Button>

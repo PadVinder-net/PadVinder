@@ -10,3 +10,10 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom has no layout: the round's list scrolls a row into view and makes it pulse. Tests in
+// the node environment have no `Element` at all.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.animate ??= () => ({}) as Animation;
+}

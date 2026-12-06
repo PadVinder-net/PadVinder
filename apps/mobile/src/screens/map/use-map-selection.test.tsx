@@ -1,10 +1,12 @@
 import { act, render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { expect, test } from "vitest";
-import { useMapSelection } from "./use-map-selection";
+import { beforeEach, expect, test } from "vitest";
+import { forgetMapSelection, useMapSelection } from "./use-map-selection";
 
 const drainId = "01a3f1c0-5a10-7b01-9c01-0a1b2c3d4f01";
 const transectId = "01a3f1c0-5a10-7a01-8b01-0a1b2c3d4e01";
+
+beforeEach(() => forgetMapSelection());
 
 function setup(path: string) {
   let selection!: ReturnType<typeof useMapSelection>;
@@ -12,10 +14,16 @@ function setup(path: string) {
     selection = useMapSelection();
     return null;
   }
-  const router = createMemoryRouter([{ path: "/map", element: <Probe /> }], {
-    initialEntries: ["/", path],
-    initialIndex: 1,
-  });
+  const router = createMemoryRouter(
+    [
+      { path: "/map", element: <Probe /> },
+      { path: "/", element: null },
+    ],
+    {
+      initialEntries: ["/", path],
+      initialIndex: 1,
+    },
+  );
   render(<RouterProvider router={router} />);
   return { router, current: () => selection };
 }
@@ -64,4 +72,46 @@ test("close with replace never goes back, also for a pushed sheet", async () => 
   expect(router.state.historyAction).toBe("REPLACE");
   expect(router.state.location.pathname).toBe("/map");
   expect(router.state.location.search).toBe("");
+});
+
+test("switching tabs and back keeps the open sheet, in place", async () => {
+  const { router, current } = setup("/map");
+  await act(async () => current().open({ kind: "drain", id: drainId }));
+
+  await act(async () => router.navigate("/"));
+  await act(async () => router.navigate("/map"));
+  expect(router.state.historyAction).toBe("REPLACE");
+  expect(router.state.location.search).toBe(`?drain=${drainId}`);
+  expect(current().selected).toEqual({ kind: "drain", id: drainId });
+
+  // Restored in place: closing removes the parameter instead of going back to the other tab.
+  await act(async () => current().close());
+  expect(router.state.location.pathname).toBe("/map");
+  expect(router.state.location.search).toBe("");
+});
+
+test("a sheet closed before leaving stays closed when coming back", async () => {
+  const { router, current } = setup("/map");
+  await act(async () => current().open({ kind: "transect", id: transectId }));
+  await act(async () => current().close());
+
+  await act(async () => router.navigate("/"));
+  await act(async () => router.navigate("/map"));
+  expect(router.state.location.search).toBe("");
+  expect(current().selected).toBeNull();
+});
+
+test("a link with a selection wins over the remembered one", async () => {
+  const { router, current } = setup(`/map?drain=${drainId}`);
+  await act(async () => router.navigate("/"));
+  await act(async () => router.navigate(`/map?transect=${transectId}`));
+  expect(current().selected).toEqual({ kind: "transect", id: transectId });
+});
+
+test("nothing is restored after forgetting, as on logging out", async () => {
+  const { router, current } = setup(`/map?drain=${drainId}`);
+  await act(async () => router.navigate("/"));
+  forgetMapSelection();
+  await act(async () => router.navigate("/map"));
+  expect(current().selected).toBeNull();
 });

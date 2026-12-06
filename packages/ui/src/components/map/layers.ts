@@ -52,6 +52,9 @@ const feature = (state: "hover" | "selected"): ExpressionSpecification => [
 ];
 const raised: ExpressionSpecification = ["any", feature("hover"), feature("selected")];
 
+/** How much a pulsing circle grows at its peak, in CSS pixels (`pulseDrain`). */
+export const MAP_PULSE_GROW_PX = 4;
+
 const hasRing: ExpressionSpecification = ["==", ["typeof", ["get", "ringImage"]], "string"];
 
 const circleLayers = (
@@ -64,7 +67,12 @@ const circleLayers = (
     source,
     paint: {
       "circle-color": ["get", "fill"],
-      "circle-radius": ["+", ["get", "radius"], ["case", raised, 2, 0]],
+      "circle-radius": [
+        "+",
+        ["get", "radius"],
+        ["case", raised, 2, 0],
+        ["*", ["number", ["feature-state", "pulse"], 0], MAP_PULSE_GROW_PX],
+      ],
       "circle-stroke-color": ["case", raised, MAP_COLORS.accent, ["get", "stroke"]],
       "circle-stroke-width": ["case", raised, 3, ["get", "strokeWidth"]],
     },

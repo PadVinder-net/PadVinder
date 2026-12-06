@@ -9,6 +9,8 @@ import { MAP_FIXTURE_CENTER, defaultMapStyleUrl } from "./base-map";
 import { MAP_LAYER_IDS, MAP_SOURCE_IDS } from "./layers";
 import type { MapDrain, MapPosition, MapTarget, MapTransect } from "./map-types";
 import { MapView, metersPerPixelAt, type MapViewProps } from "./map-view";
+import { confineLimits } from "./confine";
+import { pulseDrain } from "./pulse";
 import { resolveStyleUrls } from "./resolve-style-urls";
 
 // Runs in a real browser with WebGL (pnpm test:visual), never in jsdom.
@@ -545,4 +547,46 @@ test("a location draws its accuracy under the drains and its dot above them", as
   expect(ours.indexOf(MAP_LAYER_IDS.locationHalo)).toBeLessThan(
     ours.indexOf(MAP_LAYER_IDS.locationDot),
   );
+});
+
+test("confineTo keeps the view on the box: no zooming out past it, no closer than 10 m", async () => {
+  const [lng, lat] = [MAP_FIXTURE_CENTER.longitude, MAP_FIXTURE_CENTER.latitude];
+  const box: [number, number, number, number] = [lng - 0.01, lat - 0.005, lng + 0.01, lat + 0.005];
+  // The box widened to the map's shape (600 by 400): the view never leaves it.
+  const [west, south, east, north] = confineLimits(box, 600, 400).maxBounds;
+  const onLoad = vi.fn();
+  const onMoveEnd = vi.fn();
+  const { map } = await renderLayerMap({
+    view: { bounds: box, padding: 0 },
+    confineTo: box,
+    onLoad,
+    onMoveEnd,
+  });
+  expect(onLoad).toHaveBeenCalledTimes(1);
+  const fitted = map.getZoom();
+
+  map.jumpTo({ zoom: fitted - 2 });
+  expect(map.getZoom()).toBeCloseTo(fitted, 1);
+  const bounds = map.getBounds();
+  const slack = 1e-6;
+  expect(bounds.getWest()).toBeGreaterThanOrEqual(west - slack);
+  expect(bounds.getEast()).toBeLessThanOrEqual(east + slack);
+  expect(bounds.getSouth()).toBeGreaterThanOrEqual(south - slack);
+  expect(bounds.getNorth()).toBeLessThanOrEqual(north + slack);
+  // Zoomed out as far as it goes, the whole box shows.
+  expect(bounds.getWest()).toBeLessThanOrEqual(box[0] + slack);
+  expect(bounds.getEast()).toBeGreaterThanOrEqual(box[2] - slack);
+
+  map.jumpTo({ zoom: 24 });
+  expect(600 * metersPerPixelAt(map.getCenter().lat, map.getZoom())).toBeCloseTo(10, 0);
+  await expect.poll(() => onMoveEnd.mock.calls.length).toBeGreaterThan(0);
+  expect(onMoveEnd.mock.lastCall![0]).toMatchObject({ zoom: map.getZoom(), bearing: 0 });
+});
+
+test("a pulse grows the drain's circle and ends without a feature state", async () => {
+  const { map } = await renderLayerMap();
+  const target = { source: MAP_SOURCE_IDS.drains, id: testDrains[0]!.id };
+  pulseDrain(map, target.id);
+  await expect.poll(() => map.getFeatureState(target).pulse ?? 0).toBeGreaterThan(0.5);
+  await expect.poll(() => map.getFeatureState(target).pulse, { timeout: 2000 }).toBeUndefined();
 });

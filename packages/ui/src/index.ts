@@ -292,3 +292,43 @@ export {
   SafetyClearanceDone,
   type SafetyClearanceDoneProps,
 } from "./components/safety-test/safety-clearance-done";
+export { CheckTitleBar, type CheckTitleBarProps } from "./components/drain-check/check-title-bar";
+export { CheckChoice, type CheckChoiceProps } from "./components/drain-check/check-choice";
+export { CountButton, type CountButtonProps } from "./components/drain-check/count-button";
+export { SpeciesTile, type SpeciesTileProps } from "./components/drain-check/species-tile";
+export {
+  AnimalGrid,
+  type AnimalGridProps,
+  type AnimalTileModel,
+} from "./components/drain-check/animal-grid";
+export {
+  OtherAnimalSheet,
+  type OtherAnimalEntry,
+  type OtherAnimalSheetProps,
+} from "./components/drain-check/other-animal-sheet";
+export { FailureReasons, type FailureReasonsProps } from "./components/drain-check/failure-reasons";
+export {
+  DrainTypeInstruction,
+  type DrainTypeInstructionProps,
+} from "./components/drain-check/drain-type-instruction";
+export { RoundHeader, type RoundHeaderProps } from "./components/drain-check/round-header";
+export {
+  RoundDrainList,
+  type RoundDrainListProps,
+} from "./components/drain-check/round-drain-list";
+export { RoundSummary, type RoundSummaryProps } from "./components/drain-check/round-summary";
+export { TonightCard, type TonightCardProps } from "./components/drain-check/tonight-card";
+export { NoticeBar, type NoticeBarProps } from "./components/drain-check/notice-bar";
+export {
+  EditCheckButton,
+  mayChangeCheck,
+  type EditCheckButtonProps,
+} from "./components/drain-check/edit-check-button";
+export type { KnownCheck, RoundRow, RoundRowDrain, RoundSummaryModel } from "./lib/known-check";
+export { SPECIES_PICTURES, speciesPicture } from "./lib/species-pictures";
+export { DRAIN_TYPE_INSTRUCTIONS } from "./lib/drain-type-instructions";
+export {
+  SCROLL_SHADOW_PX,
+  scrollShadowClass,
+  useScrollShadow,
+} from "./components/scroll-shadow/use-scroll-shadow";
