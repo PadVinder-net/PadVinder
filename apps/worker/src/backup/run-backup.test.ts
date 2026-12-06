@@ -129,6 +129,18 @@ test("a failing pg_dump uploads nothing and leaves no file", async () => {
   expect(await tempDirs()).toEqual(before);
 }, 120_000);
 
+test("a failing encryption stops pg_dump and uploads nothing", async () => {
+  s3.objects().clear();
+  const before = await tempDirs();
+  const error = await run({ settings: { ...settings, ageRecipient: "not-a-recipient" } }).catch(
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(BackupError);
+  expect((error as BackupError).step).toBe("encrypt");
+  expect(s3.objects().size).toBe(0);
+  expect(await tempDirs()).toEqual(before);
+}, 60_000);
+
 test("a refused upload is step upload", async () => {
   s3.objects().clear();
   const before = await tempDirs();

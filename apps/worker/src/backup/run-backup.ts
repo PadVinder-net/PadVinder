@@ -162,13 +162,18 @@ async function dumpAndEncrypt(
       createWriteStream(file, { mode: 0o600 }),
     );
   })();
-  const [exitCode, encrypted] = await Promise.all([
-    exit,
-    encryptStep.then(
-      () => null,
-      (error: unknown) => error ?? new Error("encrypt failed"),
-    ),
-  ]);
+  let encryptFailed = false;
+  const encryptOutcome = encryptStep.then(
+    () => null,
+    (error: unknown) => {
+      // pg_dump blocks on a full pipe when nobody reads its output.
+      encryptFailed = true;
+      child.kill("SIGTERM");
+      return error ?? new Error("encrypt failed");
+    },
+  );
+  const [exitCode, encrypted] = await Promise.all([exit, encryptOutcome]);
+  if (encryptFailed) throw new BackupError("encrypt", { exitCode, stderrLength });
   if (exitCode !== 0) throw new BackupError("dump", { exitCode, stderrLength });
   if (encrypted !== null) throw new BackupError("encrypt", { exitCode, stderrLength });
   const written = (await stat(file)).size;
