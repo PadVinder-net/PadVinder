@@ -27,7 +27,7 @@ function staticImports(code: string): string[] {
 }
 
 /** Every package `main.js` loads statically, through its own chunks. */
-async function packagesLoadedBy(dir: string): Promise<Set<string>> {
+async function packagesLoadedBy(dir: string, entry: string): Promise<Set<string>> {
   const packages = new Set<string>();
   const seen = new Set<string>();
   const visit = async (file: string) => {
@@ -38,7 +38,7 @@ async function packagesLoadedBy(dir: string): Promise<Set<string>> {
       else packages.add(specifier);
     }
   };
-  await visit("main.js");
+  await visit(entry);
   return packages;
 }
 
@@ -80,9 +80,13 @@ describe.each(["api", "worker"])("the %s bundle", (app) => {
   }, 60_000);
   afterAll(() => rm(out, { recursive: true, force: true }));
 
-  test("main.js loads Sentry, and nothing it must instrument, before its first line", async () => {
-    const packages = await packagesLoadedBy(out);
-    expect(packages).toContain("@sentry/node");
-    expect([...packages].filter(isLoadedAfterSentry)).toEqual([]);
-  });
+  const entries = app === "worker" ? ["main.js", "backup.js"] : ["main.js"];
+  test.each(entries)(
+    "%s loads Sentry, and nothing it must instrument, before its first line",
+    async (entry) => {
+      const packages = await packagesLoadedBy(out, entry);
+      expect(packages).toContain("@sentry/node");
+      expect([...packages].filter(isLoadedAfterSentry)).toEqual([]);
+    },
+  );
 });
