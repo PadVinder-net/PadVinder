@@ -15,7 +15,7 @@ GitHub is the source of truth for what is done and what comes next: the issues o
 Milestones:
 
 - **v1, January 2027:** drains. Accounts and roles, safety test, drain register, drain routes and drain checks (slices 1–5). The 2027 season is the baseline measurement for the drain project and cannot be redone, so reliability of registration and data safety come before features.
-- **v1.1, shortly after:** counting toads on transects, buckets and fences, verification of rare species (slices 6–9).
+- **v1.1, shortly after:** counting toads on transects, buckets and fences, verification of rare species (slices 6–9). Push notifications come just before slice 7, whose "Emmer niet geteld" is the first push that matters; in v1 coordinators get a mail instead (the maintainer's decision, 6 December 2026).
 - **Later:** incidental observations, sign-ups, weather advice, historical import, reports, public results.
 
 Feature freeze around 1 February each year; during the migration season only fixes.
