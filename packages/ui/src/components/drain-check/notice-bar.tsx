@@ -1,3 +1,5 @@
+import { Button } from "../ui/button";
+
 export type NoticeBarProps = {
   title: string;
   text?: string;
@@ -12,13 +14,9 @@ export function NoticeBar({ title, text, action }: NoticeBarProps) {
         {text !== undefined && <p className="text-sm text-gray-600">{text}</p>}
       </div>
       {action !== undefined && (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="min-h-11 shrink-0 rounded-md bg-foreground px-4 text-base font-medium text-background focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
+        <Button type="button" onClick={action.onClick} className="h-11 shrink-0 text-base">
           {action.label}
-        </button>
+        </Button>
       )}
     </div>
   );
