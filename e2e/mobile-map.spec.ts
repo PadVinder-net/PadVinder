@@ -169,11 +169,11 @@ test("the connection bar pushes the map down, not under the tab bar", async ({ p
 });
 
 test("switching tabs and back keeps the drain's sheet open", async ({ page }) => {
-  await clickMapAt(page, MAP, E2E_3!);
-  const heading = page.getByRole("heading", { name: "Put E2E-3" });
+  await clickMapAt(page, MAP, E2E_1!);
+  const heading = page.getByRole("heading", { name: "Put E2E-1" });
   await expect(heading).toBeVisible();
 
-  const tabs = page.getByRole("navigation");
+  const tabs = page.getByRole("navigation", { name: "Hoofdmenu" });
   await tabs.getByRole("link", { name: "Vanavond" }).click();
   await expect(heading).toBeHidden();
   await tabs.getByRole("link", { name: "Kaart" }).click();
