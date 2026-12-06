@@ -167,3 +167,23 @@ test("the connection bar pushes the map down, not under the tab bar", async ({ p
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await context.setOffline(false);
 });
+
+test("switching tabs and back keeps the drain's sheet open", async ({ page }) => {
+  await clickMapAt(page, MAP, E2E_3!);
+  const heading = page.getByRole("heading", { name: "Put E2E-3" });
+  await expect(heading).toBeVisible();
+
+  const tabs = page.getByRole("navigation");
+  await tabs.getByRole("link", { name: "Vanavond" }).click();
+  await expect(heading).toBeHidden();
+  await tabs.getByRole("link", { name: "Kaart" }).click();
+  await expect(heading).toBeVisible();
+
+  // Closed before leaving, it stays closed when coming back.
+  await page.getByRole("button", { name: "Sluit" }).click();
+  await expect(heading).toBeHidden();
+  await tabs.getByRole("link", { name: "Vanavond" }).click();
+  await tabs.getByRole("link", { name: "Kaart" }).click();
+  await expect(page.getByRole("region", { name: MAP })).toBeVisible();
+  await expect(heading).toBeHidden();
+});

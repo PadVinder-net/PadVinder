@@ -10,6 +10,7 @@ import { AuthGateView, useBrowserMonitoringUser } from "@padvinder/ui";
 import { useMutationState } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { forgetRememberedViews } from "../screens/map/remembered-view";
+import { forgetMapSelection } from "../screens/map/use-map-selection";
 import { PasskeyConfirmationHost } from "./passkey-confirmation-host";
 import { ApplicantShell } from "./applicant-shell";
 import { FieldQueueProvider } from "../lib/field-queue/field-queue-provider";
@@ -60,7 +61,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // the app was closed: the next person on this phone does not get the last one's map view.
   const loggedOut = me.data === null;
   useEffect(() => {
-    if (loggedOut) forgetRememberedViews();
+    if (!loggedOut) return;
+    forgetRememberedViews();
+    forgetMapSelection();
   }, [loggedOut]);
   // A cold start without a connection ends on the retry screen. The query asks again by itself
   // when the app comes to the front; the browser's `online` must make it ask too, so a running

@@ -14,6 +14,7 @@ import { createTestQueryClient, mockFetch } from "@padvinder/api-client/testing"
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { forgetMapSelection } from "./use-map-selection";
 import { errorResponse, renderApp } from "../../testing/render-app";
 import { stubCenter, stubEaseTo, stubListener } from "../../testing/map-view-stub";
 import { startBounds } from "./map-data";
@@ -44,6 +45,7 @@ const failure = (code: number) => ({ code }) as GeolocationPositionError;
 
 beforeEach(() => {
   localStorage.clear();
+  forgetMapSelection();
   stubEaseTo.mockClear();
   watchPosition = vi.fn((success: Success, error: Failure) => {
     onPosition = success;
