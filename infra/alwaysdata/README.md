@@ -216,8 +216,10 @@ Provisioning refuses an endpoint that is not an `https` address without a path.
 **Backup key pair.** On your own machine, in the temporary directory:
 
 ```sh
-age-keygen -o padvinder-backup.key   # X25519, the default; not -pq
+age-keygen -pq=false -o padvinder-backup.key   # X25519; age 1.3 and newer make a post-quantum key without -pq=false
 ```
+
+Check the `age1...` line: it is 62 characters (`age1` and 58 more). A post-quantum one (`age1pq1...`, about 1960 characters) cannot be opened by the `age` 1.1.1 of Debian 12 and Ubuntu 24.04, and provisioning refuses it. Older `age-keygen` versions have no `-pq` flag and make X25519 keys without it.
 
 The `age1...` line it prints (also the comment `# public key:` in the file) is `BACKUP_AGE_RECIPIENT`; provisioning refuses anything else. The file is the private key: put it in the password manager, give a paper copy to the second administrator, and add it as `BACKUP_AGE_IDENTITY` to the backup test's environment when that exists. Then delete the file. Without it no backup can be opened.
 
@@ -470,7 +472,7 @@ The workflow `rotation-reminder.yml` opens an issue every 1 January with a check
 - **Mailbox password:** make a new one (`openssl rand -hex 32 > smtp-password` in a temporary directory), set `SMTP_PASSWORD` in both environments, change the password of `noreply@padvinder.net` in the panel (Emails, Addresses), then run Provision with `apply` for staging and for production and restart both environments' services (`pnpm infra:services --environment <env> --restart`). From the change in the panel until the restart no login mail goes out; users press "Stuur opnieuw" after it. Do it at a quiet moment.
 - **Sentry:** the auth token: make a new organization auth token in Sentry, set `SENTRY_AUTH_TOKEN` in both environments, then revoke the old one. The DSN: see its row above.
 - **Backups, B2 key:** make a new application key in B2 (the prefix `production/`, `writeFiles` only, limited to the bucket), set `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in `production`, run Provision with `apply`, restart the services (`pnpm infra:services --environment production --restart`), check the next backup (`worker/dist/backup.js --reason manual`, see "Operating notes"), then delete the old key in B2. The read key of the environment `backup-test` rotates the same way, in B2 and in GitHub.
-- **Backups, `age` pair:** the steps are in "Settings and secrets" of [the backup design](../../docs/superpowers/specs/2026-12-05-export-and-backup-design.md) ("Rotation"). Make a new pair with `age-keygen`, put the private key in the vault, on paper and in `backup-test`, set the new `BACKUP_AGE_RECIPIENT` in `production`, Provision with `apply`, restart. Keep the old private key until the last backup encrypted with it has expired: 35 days.
+- **Backups, `age` pair:** the steps are in "Settings and secrets" of [the backup design](../../docs/superpowers/specs/2026-12-05-export-and-backup-design.md) ("Rotation"). Make a new pair as in "Making each value" (`age-keygen -pq=false`), put the private key in the vault, on paper and in `backup-test`, set the new `BACKUP_AGE_RECIPIENT` in `production`, Provision with `apply`, restart. Keep the old private key until the last backup encrypted with it has expired: 35 days.
 - **Login secret:** `openssl rand -hex 32 | gh secret set AUTH_SECRET --env <env> ...`, Provision with `apply` (no `rotate-password`: that is for the database password only), then restart the services. Every user of that environment is logged out and must ask for a new code.
 
 ### Turning staging off and on

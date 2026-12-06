@@ -318,6 +318,7 @@ test("loadInfraConfig refuses a BACKUP_AGE_RECIPIENT that is not an X25519 age r
       message = (error as Error).message;
     }
     expect(message).toMatch(/^BACKUP_AGE_RECIPIENT must be/);
+    expect(message).toContain("age-keygen -pq=false");
     expect(message).not.toContain(bad);
   }
 });
