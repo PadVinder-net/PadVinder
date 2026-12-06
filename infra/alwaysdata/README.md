@@ -436,7 +436,7 @@ NODEJS_VERSION=24 node --env-file=release.env --env-file=../../.env api/dist/adm
   ```sh
   ssh <account>@ssh-<account>.alwaysdata.net
   cd padvinder/<env>/current
-  NODEJS_VERSION=24 node --env-file=release.env --env-file=../.env worker/dist/backup.js --reason manual
+  NODEJS_VERSION=24 node --env-file=release.env --env-file=../../.env worker/dist/backup.js --reason manual
   ```
 
   It exits 0 on success and 1 on a failure or a missing setting, and prints which settings are missing, never their values. A nightly run that was retried after a restart in between (a deploy at 03:00) may leave one Sentry check-in open, which times out as a false alarm. A second, hourly copy elsewhere during the season is planned, not built.

@@ -175,9 +175,9 @@ export async function pruneReleases(options: {
 }
 
 /**
- * Deploys a release to an environment: upload, back up (production), migrate, switch `current`, restart, check the
- * health, prune. A failed migration changes nothing that runs; a failed restart or health
- * check switches back to the previous release.
+ * Deploys a release to an environment: upload, back up (production), migrate, switch
+ * `current`, restart, check the health, prune. A failed backup or migration changes nothing
+ * that runs; a failed restart or health check switches back to the previous release.
  */
 export async function deploy(options: DeployOptions): Promise<void> {
   const { env, commit, api, remote } = options;
