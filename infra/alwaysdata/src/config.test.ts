@@ -340,6 +340,23 @@ test("loadInfraConfig refuses a BACKUP_S3_ENDPOINT that is not an https origin, 
   }
 });
 
+test("loadInfraConfig accepts a bucket name with upper case and refuses one the worker refuses, without its value", () => {
+  expect(
+    loadInfraConfig({ ...complete, BACKUP_S3_BUCKET: "Backup-Bucket-Test" }, "production").backup
+      ?.bucket,
+  ).toBe("Backup-Bucket-Test");
+  for (const bad of ["short", "bucket_name", "bucket.name", "-bucket-name", "bucket-name-"]) {
+    let message = "";
+    try {
+      loadInfraConfig({ ...complete, BACKUP_S3_BUCKET: bad }, "production");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/^BACKUP_S3_BUCKET must be/);
+    expect(message).not.toContain(bad);
+  }
+});
+
 test("isAgeRecipient: the rule of the worker's isAgeRecipient, X25519 only", () => {
   expect(isAgeRecipient(complete.BACKUP_AGE_RECIPIENT)).toBe(true);
   expect(isAgeRecipient("age1pq1" + "q".repeat(80))).toBe(false);

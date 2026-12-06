@@ -43,7 +43,9 @@ const printable = (value: string) => /^[\x21-\x7e]+$/.test(value);
 const VALID: Record<(typeof BACKUP_SETTING_NAMES)[number], (value: string) => boolean> = {
   BACKUP_S3_ENDPOINT: isHttpsOrigin,
   BACKUP_S3_REGION: (v) => /^[a-z0-9-]+$/.test(v),
-  BACKUP_S3_BUCKET: (v) => /^[a-z0-9][a-z0-9-]{4,61}[a-z0-9]$/.test(v),
+  // B2 allows upper case in bucket names, unlike AWS (found by the maintainer, 6 December 2026).
+  // Repeated in infra/alwaysdata/src/config.ts; keep the two in step.
+  BACKUP_S3_BUCKET: (v) => /^[A-Za-z0-9][A-Za-z0-9-]{4,61}[A-Za-z0-9]$/.test(v),
   BACKUP_S3_ACCESS_KEY_ID: printable,
   BACKUP_S3_SECRET_ACCESS_KEY: printable,
   BACKUP_AGE_RECIPIENT: isAgeRecipient,

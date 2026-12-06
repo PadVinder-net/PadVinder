@@ -43,14 +43,27 @@ export async function runBackupCommand(
   const databaseUrl = env.DATABASE_URL || undefined;
   const parsed = readBackupSettings(env);
   const missing: string[] = [];
+  const invalid: string[] = [];
   if (!databaseUrl) missing.push("DATABASE_URL");
   if (!environment) missing.push("PADVINDER_ENVIRONMENT");
   if (parsed.status === "off") missing.push(...BACKUP_SETTING_NAMES);
   else if (parsed.status === "incomplete") {
-    missing.push(...parsed.problems.map((problem) => problem.split(":")[0]!));
+    for (const problem of parsed.problems) {
+      const [name, kind] = problem.split(": ");
+      (kind === "invalid" ? invalid : missing).push(name!);
+    }
   }
-  if (missing.length > 0 || parsed.status !== "on" || !databaseUrl || !environment) {
-    deps.err(`Set these environment variables: ${missing.join(", ")}`);
+  if (missing.length > 0) deps.err(`Set these environment variables: ${missing.join(", ")}`);
+  if (invalid.length > 0) {
+    deps.err(`These environment variables have a value that is not valid: ${invalid.join(", ")}`);
+  }
+  if (
+    missing.length > 0 ||
+    invalid.length > 0 ||
+    parsed.status !== "on" ||
+    !databaseUrl ||
+    !environment
+  ) {
     return 1;
   }
 

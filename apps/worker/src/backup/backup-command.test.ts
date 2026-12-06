@@ -54,8 +54,10 @@ test("missing settings name the variables, never a value", async () => {
   );
   expect(code).toBe(1);
   const text = h.err.join("\n");
-  expect(text).toContain("BACKUP_S3_BUCKET");
-  expect(text).toContain("BACKUP_AGE_RECIPIENT");
+  expect(h.err).toEqual([
+    "Set these environment variables: BACKUP_S3_BUCKET",
+    "These environment variables have a value that is not valid: BACKUP_AGE_RECIPIENT",
+  ]);
   expect(text).not.toContain(SECRET);
   expect(text).not.toContain("age1pq1hybrid");
   expect(h.run).not.toHaveBeenCalled();
