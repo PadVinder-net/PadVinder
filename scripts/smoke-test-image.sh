@@ -58,6 +58,18 @@ docker run --name "$admin" "${common[@]}" "$image" \
   node --env-file=release.env api/dist/admin.js list \
   || fail "the admin tool failed"
 
+# Backups need the PostgreSQL client. The backup bundle must load; settings are off here, so it exits 1.
+echo "Checking the PostgreSQL client and the backup job"
+dump_version="$(docker run --rm "$image" pg_dump --version 2>/dev/null || true)"
+dump_major="$(sed -n 's/^pg_dump (PostgreSQL) \([0-9]*\).*/\1/p' <<<"$dump_version")"
+[[ -n "$dump_major" && "$dump_major" -ge 18 ]] || fail "pg_dump is missing or older than 18"
+set +e
+backup_out="$(docker run --rm "$image" node worker/dist/backup.js --reason manual 2>&1)"
+backup_code=$?
+set -e
+[[ "$backup_code" -eq 1 && "$backup_out" == *"Set these environment variables"* ]] \
+  || fail "worker/dist/backup.js did not exit 1 with the missing settings message (exit $backup_code)"
+
 echo "Starting the worker and the API"
 # The allowed origin must name the published port, so pick a free port up front.
 port="$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
