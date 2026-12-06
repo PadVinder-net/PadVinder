@@ -90,7 +90,10 @@ export function OtherAnimalSheet({
               onClick={() => addOffer(offer)}
               className={`${rowClass} border-b font-semibold`}
             >
-              {`'${offer}' toevoegen als ander dier`}
+              <span>{`'${offer}' toevoegen als ander dier`}</span>
+              <span aria-hidden className="text-2xl font-normal">
+                +
+              </span>
             </button>
           )}
         </>

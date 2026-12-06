@@ -43,6 +43,7 @@ test("a typed name that is not listed is offered once, normalized", async () => 
   await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), "  Grote  MUIS ");
   const offer = screen.getAllByRole("button", { name: "'grote muis' toevoegen als ander dier" });
   expect(offer).toHaveLength(1);
+  expect(offer[0]).toHaveTextContent(/\+$/);
   await userEvent.click(offer[0]!);
   expect(onPick).toHaveBeenCalledWith({
     kind: "other",
