@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { startFakeS3 } from "../apps/worker/src/backup/fake-s3.ts";
@@ -18,6 +20,8 @@ let t: TestDatabase | undefined;
 let s3: Awaited<ReturnType<typeof startFakeS3>> | undefined;
 let identity: string;
 let settings: BackupSettings;
+let ownTmp: string | undefined;
+const sharedTmpdir = process.env.TMPDIR;
 
 function makeIdentity(): { identity: string; recipient: string } {
   const made = spawnSync("age-keygen", [], { encoding: "utf8" });
@@ -29,6 +33,10 @@ function makeIdentity(): { identity: string; recipient: string } {
 
 beforeAll(async () => {
   if (!hasAge) return;
+  // runBackup makes its folder in tmpdir(); run-backup.test.ts asserts that no such folder is
+  // left there, so this file's backups go to a folder of their own.
+  ownTmp = await mkdtemp(join(tmpdir(), "backup-restore-test-"));
+  process.env.TMPDIR = ownTmp;
   t = await createTestDatabase();
   await seed(t.db);
   s3 = await startFakeS3();
@@ -47,6 +55,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await s3?.close();
   await t?.drop();
+  if (sharedTmpdir === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = sharedTmpdir;
+  if (ownTmp) await rm(ownTmp, { recursive: true, force: true });
 });
 
 beforeEach((context) => {
