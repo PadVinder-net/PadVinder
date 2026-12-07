@@ -1,5 +1,5 @@
 import { serverMajorVersion } from "@padvinder/db";
-import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
+import { createTestDatabase, dockerPgClient, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
 import type { CheckIn } from "@padvinder/monitoring";
 import pg from "pg";
@@ -265,6 +265,40 @@ test("checkPgDump logs an error when pg_dump is older than the server", async ()
   await checkPgDump({ db: t!.db, logger, pgClient: printing("pg_dump (PostgreSQL) 15.14") });
   expect(entries()).toContainEqual(
     expect.objectContaining({ level: "error", msg: "pg_dump is older than the database server" }),
+  );
+});
+
+test("checkPgDump logs an error, without stderr, when pg_dump cannot compress the backup", async () => {
+  const { logger, entries } = createTestLogger();
+  const major = await serverMajorVersion(t!.db);
+  const stderr =
+    "pg_dump: error: invalid compression specification: this build does not support compression with GZIP";
+  await checkPgDump({
+    db: t!.db,
+    logger,
+    pgClient: (_program, args) => ({
+      file: process.execPath,
+      args: [
+        "-e",
+        args.includes("--version")
+          ? `console.log("pg_dump (PostgreSQL) ${major}.4")`
+          : `console.error(${JSON.stringify(stderr)}); process.exit(1)`,
+      ],
+      env: {},
+    }),
+  });
+  expect(entries()).toContainEqual(
+    expect.objectContaining({ level: "error", msg: "pg_dump cannot compress the backup" }),
+  );
+  expect(entries().some((entry) => entry.level === "info")).toBe(false);
+  expect(JSON.stringify(entries())).not.toContain("does not support");
+});
+
+test("checkPgDump accepts a real pg_dump 18 with the backup's options", async () => {
+  const { logger, entries } = createTestLogger();
+  await checkPgDump({ db: t!.db, logger, pgClient: dockerPgClient });
+  expect(entries()).toContainEqual(
+    expect.objectContaining({ level: "info", msg: "pg_dump found" }),
   );
 });
 
