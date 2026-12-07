@@ -208,7 +208,7 @@ export function loadInfraConfig(
       }
       if (!isAgeRecipient(value("BACKUP_AGE_RECIPIENT"))) {
         throw new Error(
-          "BACKUP_AGE_RECIPIENT must be the age1... line of an X25519 key made with age-keygen (not age-keygen -pq), or the backup does not start",
+          "BACKUP_AGE_RECIPIENT must be the age1... line of an X25519 key made with age-keygen -pq=false (62 characters; a post-quantum age1pq1... key is refused), or the backup does not start",
         );
       }
     }
