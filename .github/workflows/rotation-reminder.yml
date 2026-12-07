@@ -43,6 +43,8 @@ jobs:
           - [ ] `SMTP_PASSWORD`: new mailbox password in the panel and in both environments, Provision both, restart both
           - [ ] `BACKUP_S3_SECRET_ACCESS_KEY` of production (its server key) and the read key of `backup-test` (new keys in B2, set the production secrets, Provision production, restart production, delete the old keys)
           - [ ] A deploy or a Provision plan works with the new secrets
+          - [ ] The yearly restore drill on staging (`docs/emergency-procedures.md`), with its duration
+          - [ ] The workflow Backup restore test is still enabled (Actions)
           - [ ] Check whether later slices added secrets that need a row in the schedule
 
           Rotate at once, outside the schedule, after a leak, a lost laptop that held a key, or when someone loses access.

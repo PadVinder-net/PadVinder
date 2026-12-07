@@ -38,6 +38,7 @@ export const auditActions = [
   "transect.updated",
   "transect.deactivated",
   "transect.activated",
+  "data.restored",
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
@@ -51,6 +52,7 @@ export const auditActionGroups = [
   "species",
   "drains",
   "transect",
+  "data",
 ] as const;
 export type AuditActionGroup = (typeof auditActionGroups)[number];
 export const auditActionGroupSchema = z.enum(auditActionGroups).meta({ id: "AuditActionGroup" });
@@ -65,6 +67,7 @@ export const auditActionPrefixes: Record<AuditActionGroup, readonly string[]> = 
   species: ["species."],
   drains: ["drain_import.", "drain."],
   transect: ["transect."],
+  data: ["data."],
 };
 
 export const AUDIT_LOG_PAGE_SIZE = 50;

@@ -17,6 +17,7 @@ export * from "./schema";
 export * from "./seed";
 export * from "./users";
 export * from "./audit-log";
+export * from "./data-restores";
 export * from "./audit-log-entries";
 export * from "./me";
 export * from "./members";

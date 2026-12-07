@@ -200,6 +200,12 @@ const entries: Entry[] = [
     transect,
     details: {},
   },
+  {
+    action: "data.restored",
+    actor: system,
+    person: null,
+    details: { backupTakenAt: "2027-03-12T02:00:00.000Z" },
+  },
   // An action a newer API writes, which this portal does not know.
   { action: "safety_test.published", actor: admin, person: null, details: { version: 2 } },
 ];

@@ -55,3 +55,15 @@ test.each([
 ])("every me fixture parses", (fixture) =>
   expect(meResponseSchema.parse(fixture)).toEqual(fixture),
 );
+
+test("dataRestore is null or an ID with the time of the backup", () => {
+  expect(meResponseSchema.parse({ ...meFixture, dataRestore: null }).dataRestore).toBeNull();
+  const dataRestore = {
+    id: "0192f3c0-0000-7000-8000-0000000000d1",
+    backupTakenAt: "2027-03-12T02:00:00.000Z",
+  };
+  expect(meResponseSchema.parse({ ...meFixture, dataRestore }).dataRestore).toEqual(dataRestore);
+  expect(meResponseSchema.safeParse({ ...meFixture, dataRestore: { id: "x" } }).success).toBe(
+    false,
+  );
+});

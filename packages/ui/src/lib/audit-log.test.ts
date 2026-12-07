@@ -325,6 +325,7 @@ describe("auditLogSentence", () => {
       "Traject gewijzigd: Rondje wordt Rondje Noord, lijn of putten gewijzigd",
       "Traject uitgezet: Rondje Noord",
       "Traject aangezet: Rondje Noord",
+      "Gegevens teruggezet uit een back-up",
       "safety_test.published",
     ]);
   });
@@ -364,6 +365,7 @@ test("every action group has its label", () => {
     "Soorten",
     "Putten",
     "Trajecten",
+    "Gegevens",
   ]);
 });
 

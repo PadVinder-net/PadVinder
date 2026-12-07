@@ -115,6 +115,7 @@ Settings, Environments. The workflows in `.github/workflows/` (`deploy.yml`, `pr
 
 - [ ] Environment `staging`. Deployment branches and tags: Selected branches and tags, with the one branch rule `main`. No required reviewers.
 - [ ] Environment `production`. Required reviewers: the maintainer. "Prevent self-review" off, or one maintainer blocks himself. Deployment branches and tags: the one branch rule `main`.
+- [ ] Environment `backup-test`, entered by `backup-restore-test.yml` (the weekly restore test). Deployment branches and tags: the one branch rule `main`. No required reviewers. Its secrets: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` (the read key, not the server key) and `BACKUP_AGE_IDENTITY` (the whole private key file). Create it like `staging` below, with `backup-test` in the path.
 - [ ] In both environments, the secrets:
   - `ALWAYSDATA_API_KEY`
   - `DEPLOY_SSH_KEY`

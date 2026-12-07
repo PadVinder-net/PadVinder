@@ -74,7 +74,7 @@ export type AccountDeletionBlockedInput = {
     blockers?: Array<AccountDeletionBlockerInput>;
 };
 
-export type AuditActionGroupInput = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains' | 'transect';
+export type AuditActionGroupInput = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains' | 'transect' | 'data';
 
 export type AuditLogPersonInput = {
     kind: 'named' | 'former_member' | 'deleted_account' | 'platform_admin' | 'system';
@@ -481,6 +481,10 @@ export type MeResponseInput = {
     safetyClearance: {
         season: number;
         passedAt: string;
+    } | null;
+    dataRestore: {
+        id: string;
+        backupTakenAt: string;
     } | null;
 };
 
@@ -949,7 +953,7 @@ export type AccountDeletionBlocked = {
     blockers?: Array<AccountDeletionBlocker>;
 };
 
-export type AuditActionGroup = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains' | 'transect';
+export type AuditActionGroup = 'organization' | 'workingGroup' | 'role' | 'membership' | 'account' | 'species' | 'drains' | 'transect' | 'data';
 
 export type AuditLogPerson = {
     kind: 'named' | 'former_member' | 'deleted_account' | 'platform_admin' | 'system';
@@ -1356,6 +1360,10 @@ export type MeResponse = {
     safetyClearance: {
         season: number;
         passedAt: string;
+    } | null;
+    dataRestore: {
+        id: string;
+        backupTakenAt: string;
     } | null;
 };
 

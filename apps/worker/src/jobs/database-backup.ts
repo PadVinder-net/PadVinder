@@ -8,7 +8,13 @@ import {
   type MonitorConfig,
 } from "@padvinder/monitoring";
 import type { PgBoss } from "pg-boss";
-import { BackupError, localPgClient, runBackup, type PgClient } from "../backup/run-backup";
+import {
+  BackupError,
+  localPgClient,
+  PG_DUMP_ARGS,
+  runBackup,
+  type PgClient,
+} from "../backup/run-backup";
 import type { BackupSettings } from "../backup/settings";
 
 export const BACKUP_QUEUE = "database-backup";
@@ -151,7 +157,26 @@ const NO_CONNECTION = {
   PGDATABASE: "",
 };
 
-/** Logs whether `pg_dump` exists and is at least as new as the server. Never throws. */
+// No server listens on this socket directory, so pg_dump stops at connecting: after it has
+// checked its options, compression included.
+const NO_SERVER = { ...NO_CONNECTION, PGHOST: "/nonexistent-padvinder-check" };
+
+/** The stderr of a run that is expected to fail; read for a pattern, never logged. */
+function stderrOf(command: { file: string; args: string[]; env: Record<string, string> }) {
+  return new Promise<string>((resolve) => {
+    execFile(
+      command.file,
+      command.args,
+      { env: command.env, timeout: 10_000 },
+      (_error, _stdout, stderr) => resolve(String(stderr)),
+    );
+  });
+}
+
+/**
+ * Logs whether `pg_dump` exists, is at least as new as the server, and accepts the backup's
+ * options (a build without the compression refuses them). Never throws.
+ */
 export async function checkPgDump(deps: {
   db: Db;
   logger: Logger;
@@ -174,6 +199,14 @@ export async function checkPgDump(deps: {
     const serverMajor = await serverMajorVersion(deps.db);
     if (Number(match[1]) < serverMajor) {
       logger.error({ pgDumpVersion, serverMajor }, "pg_dump is older than the database server");
+      return;
+    }
+    const pgClient = deps.pgClient ?? localPgClient;
+    const refusal = await stderrOf(
+      pgClient("pg_dump", [...PG_DUMP_ARGS, "--schema-only"], NO_SERVER),
+    );
+    if (/compression/i.test(refusal)) {
+      logger.error({ pgDumpVersion }, "pg_dump cannot compress the backup");
       return;
     }
     logger.info({ pgDumpVersion, serverMajor }, "pg_dump found");

@@ -16,10 +16,12 @@ import { NotFoundPage } from "./not-found-page";
 type Organization = { id: string; name: string };
 
 /**
- * Species entries have no organization, so they are for platform admins only. Accounts stay: an
+ * Species and data entries have no organization, so they are for platform admins only. Accounts stay: an
  * admin reads the `passkey.reset` entries of their organization there.
  */
-const organizationAdminActionGroups = auditActionGroups.filter((group) => group !== "species");
+const organizationAdminActionGroups = auditActionGroups.filter(
+  (group) => group !== "species" && group !== "data",
+);
 
 /**
  * The audit log (`/audit-log`), newest first, with "Laad meer", for platform admins and the admins

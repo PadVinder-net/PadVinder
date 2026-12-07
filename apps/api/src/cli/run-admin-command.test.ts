@@ -1,9 +1,13 @@
 import { gzipSync } from "node:zlib";
-import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { v7 as uuidv7 } from "uuid";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  auditLogEntries,
   createOrganization,
+  createWorkingGroup,
   drainImports,
+  latestDataRestore,
   organizationAdmins,
   organizations,
   users,
@@ -23,6 +27,7 @@ beforeEach(async () => {
   err = [];
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await t?.drop();
 });
 
@@ -388,4 +393,135 @@ test("drain-import-error-log prints the log, says when there is none, and fails 
   expect(await run("drain-import-error-log", "--id", "nope")).toBe(1);
   expect(await run("--help")).toBe(0);
   expect(out.join("\n")).toContain("drain-import-error-log --id <id>");
+});
+
+test("mark-restored records a restore and prints its ID", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-12T09:00:00Z") });
+  expect(await run("mark-restored", "--backup-taken-at", "2027-03-12T02:00:00Z")).toBe(0);
+  expect(out).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/)]);
+  expect(await latestDataRestore(t!.db)).toEqual({
+    id: out[0],
+    backupTakenAt: new Date("2027-03-12T02:00:00Z"),
+  });
+});
+
+test.each(["yesterday", "2027-03-12T02:00:00", "2027-03-12"])(
+  "mark-restored refuses %s",
+  async (time) => {
+    expect(await run("mark-restored", "--backup-taken-at", time)).toBe(1);
+    expect(err).toEqual([
+      "mark-restored: --backup-taken-at must be a time in ISO 8601 with an offset, such as 2027-03-12T02:00:00Z.",
+    ]);
+    expect(await latestDataRestore(t!.db)).toBeNull();
+  },
+);
+
+test("mark-restored refuses a time in the future", async () => {
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  expect(await run("mark-restored", "--backup-taken-at", future)).toBe(1);
+  expect(err).toEqual(["mark-restored: --backup-taken-at is in the future."]);
+  expect(await latestDataRestore(t!.db)).toBeNull();
+});
+
+async function plainUser(email: string) {
+  const [row] = await t!.db
+    .insert(users)
+    .values({ email, name: "Jan Jansen", emailVerified: true })
+    .returning({ id: users.id });
+  return row!.id;
+}
+
+const deletionEntries = (userId: string) =>
+  t!.db
+    .select()
+    .from(auditLogEntries)
+    .where(
+      and(eq(auditLogEntries.subjectId, userId), eq(auditLogEntries.action, "account.deleted")),
+    );
+
+test("delete-account deletes a volunteer as the system, and says unchanged the second time", async () => {
+  const userId = await plainUser("jan@example.test");
+  expect(await run("delete-account", "--user-id", userId)).toBe(0);
+  expect(out).toEqual(["changed"]);
+  const [row] = await t!.db.select().from(users).where(eq(users.id, userId));
+  expect(row?.deletedAt).toBeInstanceOf(Date);
+  expect(await deletionEntries(userId)).toEqual([
+    expect.objectContaining({ actorKind: "system", actorUserId: null }),
+  ]);
+  out.length = 0;
+  expect(await run("delete-account", "--user-id", userId)).toBe(0);
+  expect(out).toEqual(["unchanged"]);
+  expect(await deletionEntries(userId)).toHaveLength(1);
+});
+
+test("delete-account on an unknown ID says unchanged; a non-UUID is refused", async () => {
+  expect(await run("delete-account", "--user-id", uuidv7())).toBe(0);
+  expect(out).toEqual(["unchanged"]);
+  expect(await run("delete-account", "--user-id", "not-a-uuid")).toBe(1);
+  expect(err).toEqual(["delete-account: --user-id must be an ID (a UUID)."]);
+});
+
+test("delete-account names the working group of the last coordinator and the organization of the last admin, and deletes nothing", async () => {
+  const org = await createOrganization(
+    t!.db,
+    { name: "Voorbeeld", adminEmail: "admin@example.test", contactEmail: null },
+    { kind: "system" },
+  );
+  const group = await createWorkingGroup(
+    t!.db,
+    { organizationId: org.id, name: "Noord", city: "Stad", coordinatorEmail: "admin@example.test" },
+    { kind: "system" },
+  );
+  const [admin] = await t!.db.select().from(users).where(eq(users.email, "admin@example.test"));
+  expect(await run("delete-account", "--user-id", admin!.id)).toBe(1);
+  expect(err).toEqual([
+    `delete-account: That person is the last coordinator of working group ${group.id}. Make someone else coordinator first, then run this again.`,
+    `delete-account: That person is the last admin of organization ${org.id}. Make someone else admin first, then run this again.`,
+  ]);
+  expect(out).toEqual([]);
+  expect(await deletionEntries(admin!.id)).toEqual([]);
+});
+
+test("delete-account refuses the last platform admin", async () => {
+  const userId = await plainUser("hoofd@example.test");
+  await t!.db
+    .update(users)
+    .set({ isPlatformAdmin: true, lastLoginAt: new Date() })
+    .where(eq(users.id, userId));
+  expect(await run("delete-account", "--user-id", userId)).toBe(1);
+  expect(err).toEqual([
+    "delete-account: That person is the last platform admin. Make someone else platform admin first, then run this again.",
+  ]);
+  expect(await deletionEntries(userId)).toEqual([]);
+});
+
+test("deleted-accounts-since prints the IDs of later deletions, or none", async () => {
+  const first = await plainUser("een@example.test");
+  const second = await plainUser("twee@example.test");
+  const before = new Date(Date.now() - 1000).toISOString();
+  expect(await run("deleted-accounts-since", "--since", before)).toBe(0);
+  expect(out).toEqual(["none"]);
+  await run("delete-account", "--user-id", first);
+  await run("delete-account", "--user-id", second);
+  out.length = 0;
+  expect(await run("deleted-accounts-since", "--since", before)).toBe(0);
+  expect(out).toEqual([first, second]);
+  out.length = 0;
+  expect(
+    await run("deleted-accounts-since", "--since", new Date(Date.now() + 1000).toISOString()),
+  ).toBe(0);
+  expect(out).toEqual(["none"]);
+});
+
+test("deleted-accounts-since refuses a time without an offset", async () => {
+  expect(await run("deleted-accounts-since", "--since", "2027-03-12")).toBe(1);
+  expect(err).toEqual([
+    "deleted-accounts-since: --since must be a time in ISO 8601 with an offset, such as 2027-03-12T02:00:00Z.",
+  ]);
+});
+
+test("the help lists the commands that redo deletions", async () => {
+  await run("--help");
+  expect(out.join("\n")).toContain("deleted-accounts-since --since <time>");
+  expect(out.join("\n")).toContain("delete-account --user-id <id>");
 });

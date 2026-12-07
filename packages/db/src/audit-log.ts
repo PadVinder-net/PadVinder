@@ -16,7 +16,8 @@ export type AuditSubject = {
     | "membership_request"
     | "species"
     | "drain_import"
-    | "transect";
+    | "transect"
+    | "data_restore";
   id: string;
 };
 
