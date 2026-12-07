@@ -912,13 +912,10 @@ test("a coordinator deleting their account while the other loses the role: one o
   const organization = await newOrganization("org-admin@example.test");
   const group = await newGroup(organization, "Tegelijk", first.email);
   await grantCoordinator(db(), { email: second.email, workingGroupId: group }, system);
+  const secondMembership = await membershipId(second.id, group);
   const results = await Promise.allSettled([
     deleteAccount(db(), { userId: first.id, now }),
-    setCoordinator(
-      db(),
-      { membershipId: await membershipId(second.id, group), isCoordinator: false },
-      system,
-    ),
+    setCoordinator(db(), { membershipId: secondMembership, isCoordinator: false }, system),
   ]);
   const [deletion, revoke] = results;
   const deleted = deletion.status === "fulfilled" && deletion.value.outcome === "deleted";
