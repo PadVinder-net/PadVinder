@@ -15,7 +15,7 @@
   "dependencies": {
     "@padvinder/contracts": "workspace:*",
     "@padvinder/logging": "workspace:*",
-    "@sentry/react": "11.19.0",
+    "@sentry/react": "11.21.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "maplibre-gl": "6.20.0",
@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@maplibre/maplibre-gl-style-spec": "26.11.0",
-    "@sentry/core": "11.19.0",
+    "@sentry/core": "11.21.0",
     "@storybook/react-vite": "^10.6.9",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",

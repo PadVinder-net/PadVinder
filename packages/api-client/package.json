@@ -14,7 +14,7 @@
     "@padvinder/contracts": "workspace:*",
     "@simplewebauthn/browser": "14.0.0",
     "@tanstack/react-query": "^5.108.4",
-    "better-auth": "1.7.28",
+    "better-auth": "1.7.29",
     "react": "^19.3.1"
   },
   "devDependencies": {

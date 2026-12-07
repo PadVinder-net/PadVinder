@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@padvinder/db": "workspace:*",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
