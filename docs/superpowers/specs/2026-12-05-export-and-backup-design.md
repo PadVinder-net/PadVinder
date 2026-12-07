@@ -232,7 +232,7 @@ Per AGENTS.md, "Tests":
 Before the build can be tried on production; none of them in the repository:
 
 1. **Backblaze B2:** an account on the project's own administration address, with two-factor login. The bucket in the EU region, private, Object Lock on, default retention 35 days in compliance mode, and the lifecycle rule (hide after 35 days, delete a day later). The two application keys, limited to that bucket: a server key for `production/` and the read key. Accept the EEA data processing agreement.
-2. **`age` keys:** on your own machine, `age-keygen -o padvinder-backup.key`. The public key (the `age1…` line it prints) becomes `BACKUP_AGE_RECIPIENT`; the file goes into the vault, on paper to the second administrator, and into `BACKUP_AGE_IDENTITY`. Then remove the file from the machine.
+2. **`age` keys:** on your own machine, `age-keygen -pq=false -o padvinder-backup.key` (an X25519 key; since age 1.3 a plain `age-keygen` makes a post-quantum key, which the `age` program of Debian 12 and Ubuntu 24.04 cannot open: found by the maintainer, 6 December 2026). The public key (the `age1…` line it prints) becomes `BACKUP_AGE_RECIPIENT`; the file goes into the vault, on paper to the second administrator, and into `BACKUP_AGE_IDENTITY`. Then remove the file from the machine.
 3. **GitHub:** the backup secrets in the environment `production` only; a new environment `backup-test` (branch `main` only) with its secrets.
 4. **Rollout** of the first pull request as in "Rollout order" under "The backup job".
 5. **Sentry:** check that an issue of the cron monitor `database-backup` mails you (the alert rules of `padvinder-server`).
