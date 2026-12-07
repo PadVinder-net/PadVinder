@@ -31,6 +31,7 @@ export const auditActionGroupLabels: Record<AuditActionGroup, string> = {
   species: "Soorten",
   drains: "Putten",
   transect: "Trajecten",
+  data: "Gegevens",
 };
 
 const person = (entry: AuditLogEntry) =>
@@ -135,6 +136,7 @@ const sentences: Record<AuditAction, (entry: AuditLogEntry) => string> = {
     )}`,
   "transect.deactivated": (entry) => `Traject uitgezet: ${transect(entry)}`,
   "transect.activated": (entry) => `Traject aangezet: ${transect(entry)}`,
+  "data.restored": () => "Gegevens teruggezet uit een back-up",
 };
 
 function isKnownAction(action: string): action is AuditAction {

@@ -140,7 +140,7 @@ Added to `docs/emergency-procedures.md` as "Restore the database from a backup",
 
 If B2 cannot be reached, Alwaysdata's own daily dump is the fallback: restore it in the panel (Advanced, Restore a backup), then steps 7 to 12.
 
-**The yearly drill.** Every January, before the feature freeze, the maintainer follows this procedure on staging with staging's newest nightly backup, and times it. It also checks that the weekly restore test is still enabled in GitHub (see "Known limits"). The yearly rotation issue (`rotation-reminder.yml`) gets a line for it.
+**The yearly drill.** Every January, before the feature freeze, the maintainer follows this procedure and times it, in two halves because staging has no backup _(the orchestration session, 6 December 2026)_: the key path with production's newest nightly backup, restored into a local container, and the host path with a dump of staging's own data restored into staging's emptied database. It also checks that the weekly restore test is still enabled in GitHub (see "Known limits"). The yearly rotation issue (`rotation-reminder.yml`) gets a line for it.
 
 ### Phones resend after a restore
 
@@ -193,7 +193,7 @@ An organization that wants its data before slice 17 asks the maintainer, who del
 
 - **What a backup holds:** everything in the production database, including names, email addresses, phone numbers and the locations of drains and checks. It is encrypted before it leaves Alwaysdata.
 - **Retention:** 35 days at B2, 7 days at Alwaysdata. A deleted account is gone from every backup within 35 days. Backups are locked and cannot be cleaned earlier, also not on request; the privacy statement says so ("Een verwijderd account staat nog tot 35 dagen in de back-ups").
-- **After a restore** account deletions made after the backup are redone (step 8 of the procedure), so a restore never brings back an account its owner deleted.
+- **After a restore** account deletions made after the backup are redone (step 9 of the procedure), so a restore never brings back an account its owner deleted.
 - **Issue #1** gets: the data processing agreement with Backblaze (its EEA DPA with standard contractual clauses), and the retention of backups as above. The maintainer updates the issue.
 
 ### Settings and secrets
@@ -237,7 +237,7 @@ Before the build can be tried on production; none of them in the repository:
 4. **Rollout** of the first pull request as in "Rollout order" under "The backup job".
 5. **Sentry:** check that an issue of the cron monitor `database-backup` mails you (the alert rules of `padvinder-server`).
 6. **Issue #1:** add the Backblaze agreement and the retention of backups.
-7. **The first drill** on staging, before the season.
+7. **The first drill,** in two halves ("The yearly drill"), before the season.
 
 ## Verification
 
@@ -268,7 +268,7 @@ All three before the feature freeze (about 1 February 2027).
 - **The weekly restore test can be switched off by GitHub** after 60 days without activity in the repository, as any scheduled workflow in a public repository. Sentry's cron monitor still watches the nightly backup; the yearly drill checks that the test is still enabled.
 - **Mails** that were queued at the time of the backup and sent after it may be sent again after a restore.
 - **Paper notes** from an outage do not enter PadVinder.
-- **Open:** with no staging backup, the drill and the restore try-out need another source (decided in plan 2).
+- **The drill without a staging backup:** two halves, the key path with production's newest nightly backup in a local container and the host path with a dump of staging's own data (the orchestration session, 6 December 2026; the maintainer can change it in review).
 
 ## Left to the builder
 

@@ -143,7 +143,7 @@ test("a failed load shows the connection text, and Probeer opnieuw loads again",
   expect(await screen.findByRole("cell", { name: "safety_test.published" })).toBeVisible();
 });
 
-test("an admin of one organization sees no organization filter, no Organisatie column, and Accounts but no Soorten among the actions", async () => {
+test("an admin of one organization sees no organization filter, no Organisatie column, and Accounts but no Soorten or Gegevens among the actions", async () => {
   const requests = recordRequests();
   const { client } = mockLog(organizationAdminMe, () => page(auditLogFixture));
   renderPortal("/audit-log", client);
@@ -196,6 +196,7 @@ test("a platform admin chooses an organization and an action, and the request ho
     "Soorten",
     "Putten",
     "Trajecten",
+    "Gegevens",
   ]);
   // More than one organization and none chosen: the column shows.
   expect(headings()).toEqual(["Wanneer", "Wie", "Wat", "Organisatie"]);

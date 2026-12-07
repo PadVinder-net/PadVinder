@@ -59,6 +59,9 @@ export const membershipRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       });
       switch (result.outcome) {
         case "removed":
+          if (result.accountDeleted) {
+            request.log.info({ userId: membership.userId }, "Account deleted");
+          }
           // The removal stands; only deleting the removed person's unused account failed.
           if ("cleanupError" in result) {
             request.log.warn(

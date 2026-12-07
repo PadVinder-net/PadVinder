@@ -1,0 +1,49 @@
+# The weekly restore test: proves that the newest nightly backup of production is at most 26
+# hours old, decrypts with the private key, restores into an empty PostGIS database as a user
+# without superuser rights, holds the repository's migrations (or a beginning of them) and has
+# organizations, users and species (scripts/backup-restore-test.ts).
+#
+# This repository is public, and so is this log. The script prints only the backup's time and
+# size, counts, which check failed, and PASS or FAIL. Nothing of the restored database leaves the
+# runner: no artifact, no upload, no cache. The setup action's pnpm-store cache holds only the
+# dependencies, nothing of the restored database. The secrets live in the environment
+# backup-test: a read-only B2 key and the age private key.
+#
+# GitHub disables a scheduled workflow after 60 days without activity in the repository; the
+# yearly drill checks that this one still runs. A failed scheduled run mails the person who last
+# changed this file's cron line.
+name: Backup restore test
+
+on:
+  schedule:
+    # Mondays at 04:23 UTC: after the 03:00 (Amsterdam) nightly backup, off the hour.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-restore-test
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: backup-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - name: Restore the newest nightly backup and check it
+        run: node scripts/backup-restore-test.ts
+        env:
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}

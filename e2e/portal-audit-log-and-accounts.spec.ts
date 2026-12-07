@@ -116,7 +116,7 @@ test("an organization admin reads the log of their own organization only", async
     await expect(row.getByRole("cell").nth(1)).toHaveText("Systeem");
   }
 
-  // An admin of one organization gets no organization filter and no species; Accounts holds the
+  // An admin of one organization gets no organization filter, no species and no data; Accounts holds the
   // passkey resets in their organization.
   await expect(page.getByRole("combobox", { name: "Organisatie" })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Actie" }).click();
@@ -131,6 +131,7 @@ test("an organization admin reads the log of their own organization only", async
     "Trajecten",
   ]);
   await expect(page.getByRole("option", { name: "Soorten" })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "Gegevens" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   for (const path of ["/platform-admins", "/delete-account"]) {

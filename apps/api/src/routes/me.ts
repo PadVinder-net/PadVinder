@@ -11,6 +11,7 @@ import {
   currentSafetyClearance,
   deleteAccount,
   getMeRoles,
+  latestDataRestore,
   updateUserProfile,
   type Db,
   type UserProfile,
@@ -65,6 +66,7 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       userId: actor.userId,
       season: seasonOf(actor.now),
     });
+    const dataRestore = await latestDataRestore(db);
     return {
       user: { ...user, isPlatformAdmin: actor.isPlatformAdmin, hasPasskey },
       ...roles,
@@ -73,6 +75,10 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       safetyClearance: clearance && {
         season: clearance.season,
         passedAt: clearance.passedAt.toISOString(),
+      },
+      dataRestore: dataRestore && {
+        id: dataRestore.id,
+        backupTakenAt: dataRestore.backupTakenAt.toISOString(),
       },
     };
   }
@@ -124,6 +130,7 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       const result = await deleteAccount(db, { userId: request.actor!.userId, now: new Date() });
       switch (result.outcome) {
         case "deleted":
+          request.log.info({ userId: request.actor!.userId }, "Account deleted");
           // The sessions are gone already; the browser drops the cookie too.
           return reply.code(204).header("set-cookie", clearedSessionCookies(app)).send(null);
         case "not_found":

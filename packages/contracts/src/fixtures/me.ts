@@ -29,6 +29,7 @@ export const meFixture: MeResponse = {
   membershipRequest: null,
   adminConfirmedUntil: null,
   safetyClearance: null,
+  dataRestore: null,
 };
 
 export const meWithoutNameFixture: MeResponse = {

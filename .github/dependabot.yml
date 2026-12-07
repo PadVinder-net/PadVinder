@@ -4,7 +4,7 @@
 #
 # The imresamu/postgis image in the services: of .github/workflows/ci.yml and
 # build-release.yml is not updated by Dependabot. Change it by hand, together with
-# docker-compose.yml.
+# docker-compose.yml and POSTGIS_IMAGE in scripts/lib/pg-restore.ts.
 #
 # The cooldown of 7 days is longer than pnpm's minimum release age, so pnpm never refuses
 # a version Dependabot proposes.

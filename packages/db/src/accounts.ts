@@ -4,7 +4,7 @@ import {
   type AccountSummary,
   DELETED_ACCOUNT_NAME,
 } from "@padvinder/contracts";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, min } from "drizzle-orm";
 import {
   countCoordinators,
   countOrganizationAdmins,
@@ -20,6 +20,7 @@ import { notifyAccessChanged, notifyMembershipRequestsChanged } from "./notifica
 import { userHasLoggedIn } from "./users";
 import {
   accounts,
+  auditLogEntries,
   loginCodeRequests,
   membershipRequests,
   organizationAdmins,
@@ -94,7 +95,10 @@ async function lockRolesOfUser(tx: DbTransaction, userId: string, held: HeldLock
  * organization the user is the only admin of; each sorted by name in Dutch order. Read under the
  * locks of `lockRolesOfUser`. A coordinator or admin who never logged in counts.
  */
-async function findBlockers(tx: DbTransaction, userId: string): Promise<AccountDeletionBlocker[]> {
+async function findBlockerIds(
+  tx: DbTransaction,
+  userId: string,
+): Promise<{ workingGroupIds: string[]; organizationIds: string[] }> {
   const coordinated = await tx
     .select({ workingGroupId: workingGroupMemberships.workingGroupId })
     .from(workingGroupMemberships)
@@ -118,6 +122,22 @@ async function findBlockers(tx: DbTransaction, userId: string): Promise<AccountD
   for (const { organizationId } of administered) {
     if ((await countOrganizationAdmins(tx, organizationId)) < 2) onlyAdminOf.push(organizationId);
   }
+  return { workingGroupIds: onlyCoordinatorOf, organizationIds: onlyAdminOf };
+}
+
+/**
+ * The IDs behind the blockers of a deletion, for the administration tool, which names IDs
+ * where the API names working groups. Read without locks: it only explains a refusal.
+ */
+export async function listBlockerIds(db: Db, userId: string) {
+  return db.transaction((tx) => findBlockerIds(tx, userId));
+}
+
+async function findBlockers(tx: DbTransaction, userId: string): Promise<AccountDeletionBlocker[]> {
+  const { workingGroupIds: onlyCoordinatorOf, organizationIds: onlyAdminOf } = await findBlockerIds(
+    tx,
+    userId,
+  );
 
   const groupBlockers =
     onlyCoordinatorOf.length === 0
@@ -400,4 +420,21 @@ export async function findAccountByEmail(db: Db, email: string): Promise<Account
       isCoordinator: row.isCoordinator,
     })),
   };
+}
+
+/**
+ * The IDs of the accounts deleted after `since`, the one who was deleted first first, each once.
+ * After a restore the list says which deletions to redo (`pnpm admin deleted-accounts-since`).
+ */
+export async function listAccountDeletionsSince(db: Db, since: Date): Promise<string[]> {
+  const firstDeletion = min(auditLogEntries.occurredAt);
+  const rows = await db
+    .select({ userId: auditLogEntries.subjectId })
+    .from(auditLogEntries)
+    .where(
+      and(eq(auditLogEntries.action, "account.deleted"), gt(auditLogEntries.occurredAt, since)),
+    )
+    .groupBy(auditLogEntries.subjectId)
+    .orderBy(firstDeletion, auditLogEntries.subjectId);
+  return rows.map((row) => row.userId);
 }
