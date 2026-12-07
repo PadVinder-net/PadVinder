@@ -30,7 +30,9 @@ export const localPgClient: PgClient = (program, args, pgEnv) => {
   return { file: program, args, env: { ...env, ...pgEnv } };
 };
 
-export const PG_DUMP_ARGS = ["--format=custom", "--compress=zstd", "--lock-wait-timeout=60000"];
+// gzip, not zstd: the pg_dump on Alwaysdata is built without zstd (found by the maintainer,
+// 7 December 2026), and gzip (zlib) is in every build.
+export const PG_DUMP_ARGS = ["--format=custom", "--compress=gzip", "--lock-wait-timeout=60000"];
 
 export type BackupResult = {
   key: string;
