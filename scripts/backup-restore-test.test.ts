@@ -171,17 +171,29 @@ test("a wrong key prints only that decrypting failed", async () => {
   expectNothingPrivate(run.stdout, nightly.key);
 }, 120_000);
 
-test("a refused listing prints only that listing failed", async () => {
+test("a refused listing prints that listing failed, with only the S3 status and code", async () => {
   s3!.setStatus(403, "AccessDenied");
 
   const run = await runScript();
 
   expect(run.stdout.trimEnd().split("\n")).toEqual([
     "Backup taken at: none",
-    "Failed: listing the backups failed",
+    "Failed: listing the backups failed (S3 status 403, AccessDenied)",
     "FAIL",
   ]);
   expect(run.stderr).toBe("");
+  expect(run.code).toBe(1);
+  expectNothingPrivate(run.stdout, "production/");
+}, 60_000);
+
+test("an S3 endpoint that does not answer prints only that", async () => {
+  const run = await runScript({ BACKUP_S3_ENDPOINT: "http://127.0.0.1:9" });
+
+  expect(run.stdout.trimEnd().split("\n")).toEqual([
+    "Backup taken at: none",
+    "Failed: listing the backups failed (no answer from S3)",
+    "FAIL",
+  ]);
   expect(run.code).toBe(1);
 }, 60_000);
 

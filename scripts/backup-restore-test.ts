@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getObject, listObjects, type S3Target } from "../apps/worker/src/backup/s3.ts";
+import { getObject, listObjects, S3Error, type S3Target } from "../apps/worker/src/backup/s3.ts";
 import {
   evaluateRestore,
   formatReport,
@@ -44,19 +44,32 @@ const MIGRATIONS_DIR = join(import.meta.dirname, "../packages/db/drizzle");
 
 class StepFailed extends Error {
   readonly step: RunStep;
-  constructor(step: RunStep) {
+  readonly s3: string | null;
+  constructor(step: RunStep, s3: string | null) {
     super(step);
     this.step = step;
+    this.s3 = s3;
   }
 }
 
-/** Runs `fn`; any error becomes the step's fixed failure, without its detail. */
+/**
+ * Runs `fn`; any error becomes the step's fixed failure, without its detail. An S3 failure adds
+ * only its HTTP status and S3 error code (`S3Error` keeps the code to letters, digits and `_.-`),
+ * so a refused key can be told from a wrong setting without the log showing a URL or the bucket.
+ */
 async function step<T>(name: RunStep, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
-  } catch {
-    throw new StepFailed(name);
+  } catch (error) {
+    throw new StepFailed(name, error instanceof S3Error ? s3Detail(error) : null);
   }
+}
+
+function s3Detail(error: S3Error): string {
+  if (error.status === null) return "no answer from S3";
+  return error.code === null
+    ? `S3 status ${error.status}`
+    : `S3 status ${error.status}, ${error.code}`;
 }
 
 /** `age` decrypts with the identity from a mode-600 file; its output is never read. */
@@ -175,7 +188,9 @@ async function run(): Promise<Outcome> {
     return { newest, restore, result };
   } catch (error) {
     const failure =
-      error instanceof StepFailed ? RUN_STEP_FAILURES[error.step] : RUN_STEP_FAILURES.restore;
+      error instanceof StepFailed
+        ? `${RUN_STEP_FAILURES[error.step]}${error.s3 === null ? "" : ` (${error.s3})`}`
+        : RUN_STEP_FAILURES.restore;
     return { newest, restore, result: { ok: false, failures: [failure] } };
   } finally {
     await container?.stop().catch(() => undefined);
