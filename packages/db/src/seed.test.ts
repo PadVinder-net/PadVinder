@@ -68,6 +68,34 @@ test("every organization has its admin, and Voorbeeldstad a contact address", as
   expect(fenna?.name).toBe("Fenna Fictief");
 });
 
+test("Voorbeeldstad has a website and a WhatsApp community, and only Noord a group link", async () => {
+  await seed(t!.db);
+  await seed(t!.db);
+  const links = await t!.db
+    .select({
+      name: organizations.name,
+      websiteUrl: organizations.websiteUrl,
+      whatsappCommunityUrl: organizations.whatsappCommunityUrl,
+    })
+    .from(organizations);
+  expect(links.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    {
+      name: "Paddentrek Voorbeeldstad",
+      websiteUrl: "https://paddentrek-voorbeeldstad.example",
+      whatsappCommunityUrl: "https://chat.whatsapp.com/VoorbeeldCommunity",
+    },
+    { name: "Paddenwerkgroep Fictiefdorp", websiteUrl: null, whatsappCommunityUrl: null },
+  ]);
+  const groups = await t!.db
+    .select({ name: workingGroups.name, whatsappGroupUrl: workingGroups.whatsappGroupUrl })
+    .from(workingGroups);
+  expect(groups.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    { name: "Dorp", whatsappGroupUrl: null },
+    { name: "Noord", whatsappGroupUrl: "https://chat.whatsapp.com/VoorbeeldNoord" },
+    { name: "Zuid", whatsappGroupUrl: null },
+  ]);
+});
+
 test("organizations that existed without an admin get one", async () => {
   // The shape of a database seeded before organizations had to have an admin.
   await t!.db

@@ -40,6 +40,8 @@ export type Permission =
   | { action: "drain.download"; target: OrganizationTarget }
   | { action: "streetNetwork.view"; target: OrganizationTarget }
   | { action: "transect.view"; target: OrganizationTarget }
+  /** Read the links of one's own organization and working groups. */
+  | { action: "contact.view"; target: OrganizationTarget }
   /** Start a round on a transect: its working group; `at` is the round's `startedAt`. */
   | { action: "round.start"; target: WorkingGroupTarget; at: Date }
   /** Stop or read one's own round: `ownerId` is the user who started it. */
@@ -117,6 +119,9 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
     case "safetyTest.pass":
     case "drainCheck.list":
       // Field actions: an admin walking a route needs no passkey, as viewing drains needs none.
+      return "none";
+    case "contact.view":
+      // Seeing your own organization's links is not admin power.
       return "none";
     case "drain.download":
     case "streetNetwork.view":
@@ -246,6 +251,7 @@ function decideByRoles(
         : "allowed";
     }
     case "drainCheck.record":
+    case "contact.view":
       return fieldRelationTo(actor, permission.target) === "outsider" ? "hidden" : "allowed";
     case "drainCheck.list": {
       const relation = memberRelationTo(actor, permission.target);

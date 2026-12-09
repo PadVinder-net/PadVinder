@@ -12,3 +12,4 @@ export * from "./platform-admins";
 export * from "./accounts";
 export * from "./passkeys";
 export * from "./app-map";
+export * from "./contact";

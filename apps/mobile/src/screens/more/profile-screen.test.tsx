@@ -109,6 +109,7 @@ test("the deletion notice is gone after logging in again and out", async () => {
     "DELETE /api/me": new Response(null, { status: 204 }),
     "/api/auth/email-otp/send-verification-otp": { success: true },
     "/api/auth/sign-in/email-otp": { token: "x", user: {} },
+    "/api/contact": { organizations: [] },
     "/api/auth/sign-out": { success: true },
   };
   mockFetch(routes);

@@ -216,7 +216,7 @@ export const workingGroupRoutes: FastifyPluginAsyncZod<{
       schema: {
         operationId: "updateWorkingGroup",
         summary:
-          "Change the name, the city or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too",
+          "Change the name, the city, the WhatsApp group link or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too",
         params: workingGroupParamsSchema,
         body: updateWorkingGroupRequestSchema,
         response: { 200: managedWorkingGroupSchema, ...errorResponses(400, 401, 403, 404, 409) },

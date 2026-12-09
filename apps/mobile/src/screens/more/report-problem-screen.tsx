@@ -4,7 +4,7 @@ import { useHref, useLocation, useNavigate } from "react-router";
 import { APP_VERSION } from "../../app-version";
 import { SubScreen, type FlashState } from "./sub-screen";
 
-/** Meer, "Meld een probleem": a message to the makers. A sent report goes back to Meer. */
+/** Meer, "Werkt de app niet goed?": a message to the makers. A sent report goes back to Meer. */
 export function ReportProblemScreen() {
   const me = useMe().data;
   const report = useReportProblem();

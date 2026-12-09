@@ -40,6 +40,7 @@ function selectManagedWorkingGroups(db: Db) {
           eq(membershipRequests.status, "pending"),
         ),
       ),
+      whatsappGroupUrl: workingGroups.whatsappGroupUrl,
     })
     .from(workingGroups)
     .innerJoin(organizations, eq(organizations.id, workingGroups.organizationId))

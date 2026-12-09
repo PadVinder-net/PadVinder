@@ -11,9 +11,10 @@ vi.mock("../../hooks/use-service-worker", () => ({
 }));
 
 const directory = { workingGroups: workingGroupsFixture };
+const noContact = { organizations: [] };
 
 test("Meer opens the screen of the safety test", async () => {
-  mockFetch({ "/api/me": meFixture, "/api/working-groups": directory });
+  mockFetch({ "/api/me": meFixture, "/api/working-groups": directory, "/api/contact": noContact });
   renderApp("/app/more");
   const link = await screen.findByRole("link", { name: "Veiligheidstoets" });
   expect(link).toHaveAttribute("href", "/app/more/safety-test");

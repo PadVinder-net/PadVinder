@@ -22,6 +22,8 @@ import {
   apiErrorMessage,
   Button,
   ConfirmDialog,
+  invalidWhatsappLinkMessage,
+  LinkLine,
   MembersTable,
   Modal,
   nameInSentence,
@@ -87,15 +89,26 @@ function changedFields(
   const patch: UpdateWorkingGroupRequest = {};
   if (normalizeName(values.name) !== group.name) patch.name = values.name;
   if (normalizeName(values.city) !== group.city) patch.city = values.city;
+  if (values.whatsappGroupUrl !== undefined && values.whatsappGroupUrl !== group.whatsappGroupUrl)
+    patch.whatsappGroupUrl = values.whatsappGroupUrl;
   return patch;
 }
 
-/** What a failed edit says: a taken name under Naam, anything else above the button. */
-function editErrors(error: unknown): { fieldErrors?: { name?: string }; error?: string } {
+/**
+ * What a failed edit says: a taken name under Naam, a refused link under WhatsApp-groep, anything
+ * else above the button.
+ */
+function editErrors(error: unknown): {
+  fieldErrors?: { name?: string; whatsappGroupUrl?: string };
+  error?: string;
+} {
   if (!error) return {};
   const code = apiErrorCode(error);
-  if (code === "name_taken" && (apiErrorIssues(error)[0]?.path ?? "name") === "name")
+  const field = apiErrorIssues(error)[0]?.path;
+  if (code === "name_taken" && (field ?? "name") === "name")
     return { fieldErrors: { name: workingGroupNameTakenMessage } };
+  if (code === "invalid_request" && field === "whatsappGroupUrl")
+    return { fieldErrors: { whatsappGroupUrl: invalidWhatsappLinkMessage } };
   return { error: apiErrorMessage(code) };
 }
 
@@ -228,6 +241,7 @@ function WorkingGroupDetails({ me, group }: { me: MeResponse; group: ManagedWork
           <p className="text-lg text-muted-foreground">
             {group.city} · {group.organization.name}
           </p>
+          <LinkLine label="WhatsApp-groep" url={group.whatsappGroupUrl} />
           {group.active ? null : <p className="mt-2 text-lg">Deze werkgroep staat uit.</p>}
         </div>
         {manages ? (
@@ -277,7 +291,7 @@ function WorkingGroupDetails({ me, group }: { me: MeResponse; group: ManagedWork
           mode="edit"
           organizations={[group.organization]}
           ownEmail={me.user.email}
-          initial={{ name: group.name, city: group.city }}
+          initial={{ name: group.name, city: group.city, whatsappGroupUrl: group.whatsappGroupUrl }}
           onSubmit={save}
           pending={edit.isPending}
           {...editErrors(edit.error)}

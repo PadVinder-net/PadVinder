@@ -1,5 +1,5 @@
-import { memberListWorkingGroups, type MeResponse } from "@padvinder/api-client";
-import { Badge } from "@padvinder/ui";
+import { memberListWorkingGroups, useContact, type MeResponse } from "@padvinder/api-client";
+import { Badge, hasContactSections, problemReportTitle } from "@padvinder/ui";
 import { Link } from "react-router";
 import { useRequestLists, useWorkingGroupDirectory } from "./working-group-lists";
 
@@ -19,6 +19,9 @@ export function MoreMenu({ me }: { me: MeResponse }) {
     memberListWorkingGroups(me, directory.data.workingGroups).length > 0;
   // A platform admin's flag alone gives no work in the field (AGENTS.md, "Permissions in code").
   const fieldWork = me.memberships.length > 0 || me.organizationAdminOf.length > 0;
+  // Hidden while loading and after an error; the Contact screen itself shows the error.
+  const contact = useContact().data;
+  const hasContact = contact !== undefined && hasContactSections(contact);
   const open = requests.groups.reduce((sum, group) => sum + group.requests.length, 0);
 
   return (
@@ -55,6 +58,13 @@ export function MoreMenu({ me }: { me: MeResponse }) {
             </Link>
           </li>
         ) : null}
+        {hasContact ? (
+          <li>
+            <Link to="/more/contact" className={itemClass}>
+              Contact
+            </Link>
+          </li>
+        ) : null}
         {me.user.isPlatformAdmin ? (
           <li>
             <Link to="/more/system" className={itemClass}>
@@ -64,7 +74,7 @@ export function MoreMenu({ me }: { me: MeResponse }) {
         ) : null}
         <li>
           <Link to="/more/report-problem" className={itemClass}>
-            Meld een probleem
+            {problemReportTitle}
           </Link>
         </li>
       </ul>

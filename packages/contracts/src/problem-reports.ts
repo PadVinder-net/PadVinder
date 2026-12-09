@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * A problem report from the app or the portal ("Meld een probleem"). Strict: the name and address
+ * A problem report from the app or the portal ("Werkt de app niet goed?"). Strict: the name and address
  * never come from the body, only from the profile of whoever sends it, and only with
  * `includeContact`.
  */

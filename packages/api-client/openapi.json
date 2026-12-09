@@ -1737,6 +1737,66 @@
           "worker"
         ]
       },
+      "ContactResponseInput": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "websiteUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "whatsappCommunityUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "workingGroups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "whatsappGroupUrl": {
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "whatsappGroupUrl"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "websiteUrl",
+                "whatsappCommunityUrl",
+                "workingGroups"
+              ]
+            }
+          }
+        },
+        "required": [
+          "organizations"
+        ]
+      },
       "ManagedWorkingGroupInput": {
         "type": "object",
         "properties": {
@@ -1776,6 +1836,10 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "whatsappGroupUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -1785,7 +1849,8 @@
           "active",
           "organization",
           "memberCount",
-          "pendingRequestCount"
+          "pendingRequestCount",
+          "whatsappGroupUrl"
         ]
       },
       "ManagedWorkingGroupListResponseInput": {
@@ -1841,6 +1906,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "whatsappGroupUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -2265,12 +2334,22 @@
           "contactEmail": {
             "nullable": true,
             "type": "string"
+          },
+          "websiteUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "whatsappCommunityUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "contactEmail"
+          "contactEmail",
+          "websiteUrl",
+          "whatsappCommunityUrl"
         ]
       },
       "OrganizationAdminInput": {
@@ -2317,6 +2396,14 @@
             "nullable": true,
             "type": "string"
           },
+          "websiteUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "whatsappCommunityUrl": {
+            "nullable": true,
+            "type": "string"
+          },
           "admins": {
             "type": "array",
             "items": {
@@ -2328,6 +2415,8 @@
           "id",
           "name",
           "contactEmail",
+          "websiteUrl",
+          "whatsappCommunityUrl",
           "admins"
         ]
       },
@@ -2376,6 +2465,14 @@
             "maxLength": 100
           },
           "contactEmail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "websiteUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "whatsappCommunityUrl": {
             "nullable": true,
             "type": "string"
           }
@@ -5593,6 +5690,69 @@
         ],
         "additionalProperties": false
       },
+      "ContactResponse": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "websiteUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "whatsappCommunityUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "workingGroups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "whatsappGroupUrl": {
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "whatsappGroupUrl"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "websiteUrl",
+                "whatsappCommunityUrl",
+                "workingGroups"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "organizations"
+        ],
+        "additionalProperties": false
+      },
       "ManagedWorkingGroup": {
         "type": "object",
         "properties": {
@@ -5633,6 +5793,10 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "whatsappGroupUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -5642,7 +5806,8 @@
           "active",
           "organization",
           "memberCount",
-          "pendingRequestCount"
+          "pendingRequestCount",
+          "whatsappGroupUrl"
         ],
         "additionalProperties": false
       },
@@ -5703,6 +5868,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "whatsappGroupUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -6142,12 +6311,22 @@
           "contactEmail": {
             "nullable": true,
             "type": "string"
+          },
+          "websiteUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "whatsappCommunityUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "contactEmail"
+          "contactEmail",
+          "websiteUrl",
+          "whatsappCommunityUrl"
         ],
         "additionalProperties": false
       },
@@ -6196,6 +6375,14 @@
             "nullable": true,
             "type": "string"
           },
+          "websiteUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "whatsappCommunityUrl": {
+            "nullable": true,
+            "type": "string"
+          },
           "admins": {
             "type": "array",
             "items": {
@@ -6207,6 +6394,8 @@
           "id",
           "name",
           "contactEmail",
+          "websiteUrl",
+          "whatsappCommunityUrl",
           "admins"
         ],
         "additionalProperties": false
@@ -6268,6 +6457,14 @@
             "maxLength": 254,
             "format": "email",
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "websiteUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "whatsappCommunityUrl": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -8202,7 +8399,7 @@
     "/api/working-groups/{workingGroupId}": {
       "patch": {
         "operationId": "updateWorkingGroup",
-        "summary": "Change the name, the city or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too",
+        "summary": "Change the name, the city, the WhatsApp group link or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too",
         "requestBody": {
           "required": true,
           "content": {
@@ -8636,7 +8833,7 @@
       },
       "patch": {
         "operationId": "updateOrganization",
-        "summary": "Change the contact address (its admins) or the name (platform admins). Saving without a change is 200 too",
+        "summary": "Change the contact address, the website or the WhatsApp community link (its admins) or the name (platform admins). Saving without a change is 200 too",
         "requestBody": {
           "required": true,
           "content": {
@@ -8975,6 +9172,34 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contact": {
+      "get": {
+        "operationId": "getContact",
+        "summary": "The website and WhatsApp links of the person's organizations and working groups",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Default Response",
             "content": {
               "application/json": {

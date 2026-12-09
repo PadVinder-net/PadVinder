@@ -60,16 +60,28 @@ test("a platform admin lists all organizations, an admin their own, a coordinato
   await grantOrganizationAdmin(db(), { email: "eend@example.test", organizationId: zeta }, system);
 
   expect(await listAdministeredOrganizations(db(), await accessOf("hoofd@example.test"))).toEqual([
-    { id: alfa, name: "Alfa", contactEmail: null },
-    { id: eend, name: "Éend", contactEmail: null },
-    { id: zeta, name: "Zeta", contactEmail: "info-zeta@example.test" },
+    { id: alfa, name: "Alfa", contactEmail: null, websiteUrl: null, whatsappCommunityUrl: null },
+    { id: eend, name: "Éend", contactEmail: null, websiteUrl: null, whatsappCommunityUrl: null },
+    {
+      id: zeta,
+      name: "Zeta",
+      contactEmail: "info-zeta@example.test",
+      websiteUrl: null,
+      whatsappCommunityUrl: null,
+    },
   ]);
   expect(await listAdministeredOrganizations(db(), await accessOf("eend@example.test"))).toEqual([
-    { id: eend, name: "Éend", contactEmail: null },
-    { id: zeta, name: "Zeta", contactEmail: "info-zeta@example.test" },
+    { id: eend, name: "Éend", contactEmail: null, websiteUrl: null, whatsappCommunityUrl: null },
+    {
+      id: zeta,
+      name: "Zeta",
+      contactEmail: "info-zeta@example.test",
+      websiteUrl: null,
+      whatsappCommunityUrl: null,
+    },
   ]);
   expect(await listAdministeredOrganizations(db(), await accessOf("alfa@example.test"))).toEqual([
-    { id: alfa, name: "Alfa", contactEmail: null },
+    { id: alfa, name: "Alfa", contactEmail: null, websiteUrl: null, whatsappCommunityUrl: null },
   ]);
   expect(await listAdministeredOrganizations(db(), await accessOf("coord@example.test"))).toEqual(
     [],
@@ -107,6 +119,8 @@ test("getOrganization lists the admins by name, without deleted accounts", async
     id: organizationId,
     name: "Beheerders",
     contactEmail: null,
+    websiteUrl: null,
+    whatsappCommunityUrl: null,
     admins: [
       {
         userId: anna.userId,
