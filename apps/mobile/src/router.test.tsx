@@ -1,4 +1,5 @@
 import {
+  contactFixture,
   coordinatorMeFixture,
   healthyFixture,
   meFixture,
@@ -110,6 +111,7 @@ test("no route under /more is Dutch, and every sub-screen links back", async () 
     "membership-requests/:requestId",
     "members",
     "members/:membershipId",
+    "contact",
     "system",
     "report-problem",
   ]);
@@ -130,6 +132,7 @@ test("no route under /more is Dutch, and every sub-screen links back", async () 
     [`/app/more/membership-requests/${request.id}`, "/app/more/membership-requests"],
     ["/app/more/members", "/app/more"],
     [`/app/more/members/${member.membershipId}`, "/app/more/members"],
+    ["/app/more/contact", "/app/more"],
     ["/app/more/system", "/app/more"],
     ["/app/more/report-problem", "/app/more"],
   ];
@@ -141,6 +144,7 @@ test("no route under /more is Dutch, and every sub-screen links back", async () 
       [`/api/working-groups/${noord.id}/membership-requests`]: { membershipRequests: [request] },
       [`/api/working-groups/${noord.id}/members`]: { members: membersWithContactFixture },
       [`/api/membership-requests/${request.id}`]: request,
+      "/api/contact": contactFixture,
     });
     const { unmount } = renderApp(path);
     expect(await screen.findByRole("link", { name: "Terug" }), path).toHaveAttribute("href", back);

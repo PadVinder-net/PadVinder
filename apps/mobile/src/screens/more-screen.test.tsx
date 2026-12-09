@@ -11,11 +11,13 @@ vi.mock("../hooks/use-service-worker", () => ({
 }));
 
 const directory = { workingGroups: workingGroupsFixture };
+const noContact = { organizations: [] };
 
 test("Log uit logs out, clears the cache and shows the login screen without a notice", async () => {
   const routes: Record<string, unknown> = {
     "/api/me": meFixture,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     "/api/auth/sign-out": { success: true },
   };
   mockFetch(routes);
@@ -35,6 +37,7 @@ test("Log uit that fails keeps the user logged in and says so", async () => {
   mockFetch({
     "/api/me": meFixture,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     "/api/auth/sign-out": new Response("boom", { status: 500 }),
   });
   const { client } = renderApp("/app/more");
@@ -52,6 +55,7 @@ test("Log uit when the session had already ended goes to the login screen withou
   const routes: Record<string, unknown> = {
     "/api/me": meFixture,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     "/api/auth/sign-out": Response.json({ code: "FAILED_TO_GET_SESSION" }, { status: 400 }),
   };
   mockFetch(routes);
@@ -64,7 +68,7 @@ test("Log uit when the session had already ended goes to the login screen withou
 });
 
 test("more screen shows the app version and build", async () => {
-  mockFetch({ "/api/me": meFixture, "/api/working-groups": directory });
+  mockFetch({ "/api/me": meFixture, "/api/working-groups": directory, "/api/contact": noContact });
   renderApp("/app/more");
   expect(await screen.findByText("App-versie 2027.0.0 (dev)")).toBeVisible();
 });

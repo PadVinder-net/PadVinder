@@ -332,3 +332,5 @@ export {
   scrollShadowClass,
   useScrollShadow,
 } from "./components/scroll-shadow/use-scroll-shadow";
+export { contactSections, hasContactSections, type ContactSections } from "./lib/contact";
+export { ContactLinks } from "./components/contact/contact-links";
