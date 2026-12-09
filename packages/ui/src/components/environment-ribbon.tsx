@@ -3,6 +3,11 @@ import type { VersionResponse } from "@padvinder/contracts";
 export type EnvironmentRibbonProps = {
   /** From `GET /api/version`; leave out while it loads. */
   environment?: VersionResponse["environment"];
+  /**
+   * A 20×20 px purple corner instead of the lettered ribbon, for the phone app, where the ribbon
+   * covered buttons in the header. "STAGING" stays for screen readers.
+   */
+  compact?: boolean;
 };
 
 /**
@@ -10,8 +15,18 @@ export type EnvironmentRibbonProps = {
  * production. Fixed, so it stays while the page scrolls; it lets taps through to what lies under it.
  * Production and development show nothing.
  */
-export function EnvironmentRibbon({ environment }: EnvironmentRibbonProps) {
+export function EnvironmentRibbon({ environment, compact = false }: EnvironmentRibbonProps) {
   if (environment !== "staging") return null;
+  if (compact) {
+    return (
+      <div
+        title="STAGING"
+        className="pointer-events-none fixed top-0 right-0 z-[1000] size-5 bg-purple-700 [clip-path:polygon(0_0,100%_0,100%_100%)]"
+      >
+        <span className="sr-only">STAGING</span>
+      </div>
+    );
+  }
   return (
     <div className="pointer-events-none fixed top-0 right-0 z-[1000] size-32 overflow-hidden">
       {/* Centered on the corner's diagonal (top + right offsets equal), so the band is cut
