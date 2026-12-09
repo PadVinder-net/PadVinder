@@ -1,6 +1,7 @@
 // The checks of the weekly restore test (`scripts/backup-restore-test.ts`) and the lines it prints.
 // Its log is public: a line holds only the backup's time and size, the number of restored tables,
-// the number of `pg_restore` error lines, a failure from the fixed set below, and PASS or FAIL.
+// the number of `pg_restore` error lines, a failure from the fixed set below (a refusal for an old
+// server adds both PostgreSQL versions), and PASS or FAIL.
 // Plain Node.js: the imports are leaf modules.
 import { parseBackupObjectKey } from "../../apps/worker/src/backup/object-key.ts";
 import type { RestoreReport } from "./pg-restore.ts";
@@ -17,12 +18,24 @@ export const RESTORE_FAILURES = {
   species: "species is empty",
 } as const;
 
+/**
+ * The failure of a restore refused for an old server. The versions are digits made by
+ * `formatVersion`, not text from the dump.
+ */
+export function serverTooOldFailure(restore: RestoreReport): string {
+  return (
+    `the restore database runs PostgreSQL ${restore.targetServerVersion ?? "unknown"}, ` +
+    `older than the backup's ${restore.backupServerVersion ?? "unknown"}`
+  );
+}
+
 /** What the run prints when a step throws; never the error itself. */
 export const RUN_STEP_FAILURES = {
   settings: "a setting is missing",
   list: "listing the backups failed",
   download: "downloading the backup failed",
   decrypt: "decrypting the backup failed",
+  image: "building the restore image failed",
   restore: "restoring the backup failed",
   read: "reading the restored database failed",
 } as const;
@@ -70,7 +83,11 @@ export function evaluateRestore(input: {
   }
   if (!input.restore.ok) {
     // Nothing was restored (one transaction): checks on the contents would only add noise.
-    failures.push(RESTORE_FAILURES.restoreFailed);
+    failures.push(
+      input.restore.refused === "server_too_old"
+        ? serverTooOldFailure(input.restore)
+        : RESTORE_FAILURES.restoreFailed,
+    );
   } else {
     if (!isPrefix(input.backupMigrations, input.repositoryMigrations)) {
       failures.push(RESTORE_FAILURES.migrations);

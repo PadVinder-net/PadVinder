@@ -23,6 +23,7 @@ import {
   type RunStep,
 } from "./lib/backup-restore-check.ts";
 import {
+  ensureRestoreImage,
   queryCount,
   queryRows,
   restoreBackup,
@@ -170,6 +171,7 @@ async function run(): Promise<Outcome> {
 
     const name = `padvinder-restore-test-${randomBytes(4).toString("hex")}`;
     const target: RestoreTarget = { kind: "container", name };
+    await step("image", ensureRestoreImage);
     container = await step("restore", () => startRestoreContainer(name));
     restore = await step("restore", () => restoreBackup(dump, target));
     // The finally removes the directory anyway; this only frees the disk early.
