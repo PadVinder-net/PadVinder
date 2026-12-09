@@ -35,6 +35,7 @@ export const RUN_STEP_FAILURES = {
   list: "listing the backups failed",
   download: "downloading the backup failed",
   decrypt: "decrypting the backup failed",
+  image: "building the restore image failed",
   restore: "restoring the backup failed",
   read: "reading the restored database failed",
 } as const;

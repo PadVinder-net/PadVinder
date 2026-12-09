@@ -85,7 +85,9 @@ export const JOB_RULES: Record<CiJob, JobRule> = {
   // credentials action. It deploys what release builds, so it also runs release (jobsFor).
   "deploy-test": {
     only: [
-      "infra/",
+      // Not infra/postgis/: the restore image is built and tested by `check`.
+      "infra/alwaysdata/",
+      "infra/container/",
       "scripts/build-release.sh",
       "scripts/sentry-cli.sh",
       "scripts/upload-sourcemaps.sh",

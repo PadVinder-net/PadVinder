@@ -13,11 +13,15 @@ import { basename, dirname, join, resolve } from "node:path";
 import { pgEnvFromUrl, type PgEnv } from "../../apps/worker/src/backup/pg-env.ts";
 
 // The restore server must run at least production's minor version. Since 18.7 a server keeps
-// `pg_attver` in each column's options; a `pg_dump` older than 18.7 dumps it as `ALTER COLUMN …
-// SET (pg_attver=…)`, which a server older than 18.7 rejects. The tag 18-3.6-bookworm has been
-// stuck at 18.1 since February 2026; 18-3.6-alpine follows the minor releases (found 9 December
-// 2026, when the weekly restore test failed on this).
-export const POSTGIS_IMAGE = "imresamu/postgis:18-3.6-alpine";
+// `pg_attver` in each column's options; a `pg_dump` older than 18.7, such as Alwaysdata's 18.6,
+// dumps it as `ALTER COLUMN … SET (pg_attver=…)`, which a server older than 18.7 rejects (the
+// weekly restore test failed on this on 9 December 2026). No public PostGIS image had 18.7 then:
+// imresamu/postgis's 18-3.6 tags were 18.1 on amd64 (last pushed 9 February 2026; only its arm64
+// alpine tag had 18.7), and postgis/postgis is amd64 only and was last pushed 26 October 2026. So
+// the restore runs in our own image (`infra/postgis/Dockerfile`, the maintainer's decision, 9
+// December 2026), built here on first use.
+export const POSTGIS_IMAGE = "padvinder-restore-postgis:18";
+const POSTGIS_IMAGE_CONTEXT = join(import.meta.dirname, "../../infra/postgis");
 
 // One transaction: the restore lands completely or not at all.
 export const PG_RESTORE_ARGS = [
@@ -153,6 +157,35 @@ async function dockerOrThrow(
   return result.stdout;
 }
 
+/**
+ * Builds the image `tag` from the Dockerfile in `context`. The build's output is never kept: a
+ * failure is a fixed message.
+ */
+export async function buildImage(tag: string, context: string): Promise<void> {
+  await dockerOrThrow("building the restore image", [
+    "build",
+    "--pull",
+    "--quiet",
+    "--tag",
+    tag,
+    context,
+  ]);
+}
+
+let imageBuild: Promise<void> | undefined;
+
+/**
+ * Builds `POSTGIS_IMAGE`, once per process. `--pull` takes the newest minor release of the base
+ * image; with an unchanged base, Docker's cache makes the build take seconds.
+ */
+export function ensureRestoreImage(): Promise<void> {
+  imageBuild ??= buildImage(POSTGIS_IMAGE, POSTGIS_IMAGE_CONTEXT).catch((error: unknown) => {
+    imageBuild = undefined;
+    throw error;
+  });
+  return imageBuild;
+}
+
 /** Docker arguments and environment that reach the target's database as the restoring user. */
 function connection(target: RestoreTarget): {
   prefix: string[];
@@ -188,6 +221,7 @@ function connection(target: RestoreTarget): {
 /** The rows of `query` as `psql -tA` prints them, one string per row. Stderr is never kept. */
 export async function queryRows(target: RestoreTarget, query: string): Promise<string[]> {
   const { prefix, connect, env } = connection(target);
+  if (target.kind === "url") await ensureRestoreImage();
   const image = target.kind === "url" ? [POSTGIS_IMAGE] : [];
   const stdout = await dockerOrThrow(
     "psql",
@@ -229,6 +263,7 @@ export async function startRestoreContainer(
   name: string,
   image: string = POSTGIS_IMAGE,
 ): Promise<{ name: string; databaseUrl: string; stop(): Promise<void> }> {
+  if (image === POSTGIS_IMAGE) await ensureRestoreImage();
   const stop = async () => {
     await docker(["rm", "-f", "-v", name]);
   };
@@ -338,6 +373,7 @@ export async function restoreBackup(
   dumpFile: string,
   target: RestoreTarget,
 ): Promise<RestoreReport> {
+  await ensureRestoreImage();
   const relations = await relationsOutsideExtensions(target);
   if (relations > 0)
     return { ok: false, tables: 0, errorLines: 0, refused: "not_empty", relations };

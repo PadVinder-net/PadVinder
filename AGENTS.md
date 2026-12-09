@@ -153,6 +153,7 @@ packages/
 infra/
   alwaysdata/       Provisioning and deploy scripts for Alwaysdata, and their README
   container/        Dockerfile of the release image
+  postgis/          Dockerfile of the PostGIS image the restore runs in
 e2e/                Playwright tests (portal-*.spec.ts for the portal), helpers in e2e/helpers, uploads in e2e/fixtures
 scripts/            Workspace setup and teardown, env loading, Vitest global setup
 docs/               Repository settings, specs and plans, agent guides (docs/agents), emergency-procedures.md

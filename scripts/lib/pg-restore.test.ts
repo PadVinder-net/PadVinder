@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -18,7 +18,9 @@ import {
   type TestDatabase,
 } from "../../packages/db/src/testing.ts";
 import {
+  buildImage,
   dumpedFromVersion,
+  ensureRestoreImage,
   filterRestoreList,
   formatVersion,
   isOlderVersion,
@@ -79,6 +81,7 @@ async function query<T extends pg.QueryResultRow>(url: string, text: string): Pr
 
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "padvinder-restore-test-"));
+  await ensureRestoreImage();
   source = await createTestDatabase();
   ({ id: organizationId } = await createOrganization(
     source.db,
@@ -97,7 +100,8 @@ beforeAll(async () => {
   );
   eventTriggerDump = join(workDir, "event-trigger.dump");
   await dump(withEventTrigger.url, eventTriggerDump);
-}, 120_000);
+  // The first build of the restore image downloads the base image and PostGIS: minutes.
+}, 900_000);
 
 afterAll(async () => {
   await Promise.allSettled(containers.map((started) => started.stop()));
@@ -242,6 +246,9 @@ describe("a backup of a newer server", () => {
 
   beforeAll(async () => {
     source = await container();
+    // A stale build of the restore image would prove nothing: the bug needs 18.7 or newer.
+    const sourceVersion = await serverVersion({ kind: "container", name: source.name });
+    expect(isOlderVersion(sourceVersion, { major: 18, minor: 7 })).toBe(false);
     await query(
       source.databaseUrl,
       "create table attver_test (id integer primary key, name text not null)",
@@ -334,3 +341,14 @@ describe("a backup of a newer server", () => {
     expect(await restoredTableCount({ kind: "container", name: target.name })).toBe(0);
   }, 180_000);
 });
+
+test("a failed image build gives only a fixed message", async () => {
+  const context = join(workDir, "broken-image");
+  await mkdir(context);
+  await writeFile(join(context, "Dockerfile"), "FROM scratch\nRUN false\n");
+  const tag = `padvinder-restore-test-broken:${randomBytes(4).toString("hex")}`;
+
+  await expect(buildImage(tag, context)).rejects.toThrow(
+    /^building the restore image failed with exit code \d+$/,
+  );
+}, 60_000);
