@@ -80,15 +80,22 @@ export const PASS_SAFETY_TEST_TIMEOUT_MS = 20_000;
  */
 export function usePassSafetyTest({
   onPassed,
-}: { onPassed?: (clearance: SafetyClearance) => void } = {}) {
+  onSent,
+}: {
+  onPassed?: (clearance: SafetyClearance) => void;
+  /** After a 2xx, before `onPassed`: the request and the `Date` of the answer (`null` without one). */
+  onSent?: (sent: { body: PassSafetyTestRequestInput; answeredAt: string | null }) => void;
+} = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: PassSafetyTestRequestInput): Promise<SafetyClearance> => {
-      const { data } = await passSafetyTest({
+      const { data, response } = await passSafetyTest({
         body,
         throwOnError: true,
         signal: AbortSignal.timeout(PASS_SAFETY_TEST_TIMEOUT_MS),
       });
+      const date = Date.parse(response.headers.get("date") ?? "");
+      onSent?.({ body, answeredAt: Number.isNaN(date) ? null : new Date(date).toISOString() });
       return data;
     },
     onSuccess: (clearance) => {

@@ -8,7 +8,8 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { RootLayout } from "../../components/root-layout";
 import { FieldQueueProvider, useFieldQueue } from "./field-queue-provider";
-import { createCheckItem, removeCheckItem } from "./field-writes";
+import { createCheckItem, removeCheckItem, stopRoundItem } from "./field-writes";
+import { KEEP_SENT_DAYS, type SentCopy } from "./queue-item";
 import { openFieldQueueStore, type FieldQueueStore } from "./queue-store";
 
 const { captureHandledError, storeFault } = vi.hoisted(() => ({
@@ -64,7 +65,12 @@ function MeProbe() {
   return null;
 }
 
-function renderQueue(accountId: string, { watchMe = false } = {}) {
+type DataRestore = { id: string; backupTakenAt: string } | null;
+
+function renderQueue(
+  accountId: string,
+  { watchMe = false, dataRestore = null as DataRestore } = {},
+) {
   const router = createMemoryRouter([
     {
       element: <RootLayout />,
@@ -81,13 +87,16 @@ function renderQueue(accountId: string, { watchMe = false } = {}) {
       ],
     },
   ]);
-  render(
-    <QueryClientProvider client={createTestQueryClient()}>
-      <FieldQueueProvider accountId={accountId}>
+  const queryClient = createTestQueryClient();
+  const tree = (restore: DataRestore) => (
+    <QueryClientProvider client={queryClient}>
+      <FieldQueueProvider accountId={accountId} dataRestore={restore}>
         <RouterProvider router={router} />
       </FieldQueueProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(tree(dataRestore));
+  return { restoreAgain: (restore: DataRestore) => rerender(tree(restore)) };
 }
 
 function checkItem(accountId: string) {
@@ -273,4 +282,191 @@ test("loaded turns true once the store's items were listed, also when the store 
   renderQueue("account-loaded-no-store");
   expect(queue.loaded).toBe(false);
   await waitFor(() => expect(queue.loaded).toBe(true));
+});
+
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+function keptCheck(accountId: string, n: number, answeredAt = hoursAgo(1)): SentCopy {
+  const item = checkItem(accountId);
+  const id = `019587a0-0000-7000-8000-00000000010${n}`;
+  return {
+    id,
+    format: 1,
+    accountId,
+    kind: item.kind,
+    request: { ...item.request, body: { ...(item.request.body as object), id } },
+    queuedAt: answeredAt,
+    answeredAt,
+  };
+}
+
+async function withStore<T>(use: (store: FieldQueueStore) => Promise<T>): Promise<T> {
+  const store = await openFieldQueueStore();
+  try {
+    return await use(store);
+  } finally {
+    store.close();
+  }
+}
+
+const restoreOne = { id: "restore-1", backupTakenAt: hoursAgo(48) };
+const restoreTwo = { id: "restore-2", backupTakenAt: hoursAgo(2) };
+const noRound = { round: null };
+
+test("a restore the phone has not seen is stored, and nothing is sent again", async () => {
+  await withStore((store) => store.keep(keptCheck("account-first-sight", 1)));
+  const { calls } = mockFetch({
+    "/api/me/running-round": noRound,
+    "POST /api/drain-checks": Response.json({}, { status: 201 }),
+  });
+  renderQueue("account-first-sight", { dataRestore: restoreTwo });
+
+  await waitFor(async () =>
+    expect(await withStore((store) => store.getMarker("account-first-sight"))).toEqual({
+      accountId: "account-first-sight",
+      dataRestoreId: "restore-2",
+    }),
+  );
+  expect(calls).not.toContain("/api/drain-checks");
+  expect(queue.replay).toBeNull();
+});
+
+test("a new restore sends the kept copies again once, while the bar counts them", async () => {
+  const account = "account-replay";
+  await withStore(async (store) => {
+    await store.putMarker({ accountId: account, dataRestoreId: "restore-1" });
+    await store.keep(keptCheck(account, 1));
+    await store.keep(keptCheck(account, 2));
+  });
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  const sentIds: string[] = [];
+  const { calls } = mockFetch({
+    "/api/me/running-round": noRound,
+    "POST /api/drain-checks": async (request: Request) => {
+      sentIds.push(((await request.json()) as { id: string }).id);
+      await answered;
+      return Response.json({}, { status: 201 });
+    },
+  });
+  const { restoreAgain } = renderQueue(account, { dataRestore: restoreOne });
+  await waitFor(() => expect(queue.loaded).toBe(true));
+  await act(async () => {});
+  expect(calls).toEqual([]);
+
+  restoreAgain(restoreTwo);
+
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Versturen…"));
+  expect(screen.getByRole("status")).toHaveTextContent("2 controles opnieuw versturen");
+  expect(queue.replay).toEqual({ checksLeft: 2 });
+  answer();
+  await waitFor(() => expect(queue.replay).toBeNull());
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(sentIds).toEqual([
+    "019587a0-0000-7000-8000-000000000101",
+    "019587a0-0000-7000-8000-000000000102",
+  ]);
+  expect(await withStore((store) => store.getMarker(account))).toEqual({
+    accountId: account,
+    dataRestoreId: "restore-2",
+  });
+});
+
+test("copies older than the kept days are removed on mount", async () => {
+  const account = "account-prune";
+  const old = keptCheck(account, 1, hoursAgo(KEEP_SENT_DAYS * 24 + 1));
+  const recent = keptCheck(account, 2, hoursAgo(KEEP_SENT_DAYS * 24 - 1));
+  await withStore(async (store) => {
+    await store.keep(old);
+    await store.keep(recent);
+  });
+  mockFetch({ "/api/me/running-round": noRound });
+  renderQueue(account);
+
+  await waitFor(async () =>
+    expect(await withStore((store) => store.listSent(account))).toEqual([recent]),
+  );
+});
+
+test("with a round running, the replay waits until the round's stop was sent", async () => {
+  const account = "account-round";
+  const roundId = "019587a0-0000-7000-8000-0000000000ff";
+  await withStore(async (store) => {
+    await store.putMarker({ accountId: account, dataRestoreId: "restore-1" });
+    await store.keep(keptCheck(account, 1));
+  });
+  let running = true;
+  const { calls } = mockFetch({
+    "/api/me/running-round": () =>
+      running
+        ? {
+            round: {
+              id: roundId,
+              endedAt: null,
+              startedAt: hoursAgo(1),
+              transectName: "Lange Laan",
+            },
+          }
+        : noRound,
+    [`POST /api/rounds/${roundId}/stop`]: () => {
+      running = false;
+      return Response.json({});
+    },
+    "POST /api/drain-checks": Response.json({}, { status: 201 }),
+  });
+  renderQueue(account, { dataRestore: restoreTwo });
+  await waitFor(() => expect(calls).toContain("/api/me/running-round"));
+  await act(async () => {});
+  expect(calls).not.toContain("/api/drain-checks");
+
+  await act(() =>
+    queue.enqueue(
+      stopRoundItem(account, roundId, { endedAt: hoursAgo(0) }, { transectName: "Lange Laan" }),
+    ),
+  );
+
+  await waitFor(() => expect(calls).toContain("/api/drain-checks"));
+  expect(calls.filter((path) => path === "/api/drain-checks")).toHaveLength(1);
+  await waitFor(async () =>
+    expect((await withStore((store) => store.getMarker(account)))?.dataRestoreId).toBe("restore-2"),
+  );
+});
+
+test("a trigger during a replay run makes one more run after it ends", async () => {
+  const account = "account-rerun";
+  await withStore(async (store) => {
+    await store.putMarker({ accountId: account, dataRestoreId: "restore-1" });
+    await store.keep(keptCheck(account, 1));
+  });
+  let answerFirst = () => {};
+  const firstAnswered = new Promise<void>((resolve) => (answerFirst = resolve));
+  let asked = 0;
+  const running = {
+    round: {
+      id: "019587a0-0000-7000-8000-0000000000fe",
+      endedAt: null,
+      startedAt: hoursAgo(1),
+      transectName: "Lange Laan",
+    },
+  };
+  const { calls } = mockFetch({
+    "/api/me/running-round": async () => {
+      asked += 1;
+      if (asked > 1) return Response.json(noRound);
+      await firstAnswered;
+      return Response.json(running);
+    },
+    "POST /api/drain-checks": Response.json({}, { status: 201 }),
+  });
+  renderQueue(account, { dataRestore: restoreTwo });
+  await waitFor(() => expect(asked).toBe(1));
+
+  // The round ended while the first run still asked about it: that run waits, the next replays.
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  answerFirst();
+
+  await waitFor(() => expect(calls).toContain("/api/drain-checks"));
+  await waitFor(async () =>
+    expect((await withStore((store) => store.getMarker(account)))?.dataRestoreId).toBe("restore-2"),
+  );
 });

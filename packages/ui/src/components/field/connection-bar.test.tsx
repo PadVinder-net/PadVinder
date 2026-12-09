@@ -9,6 +9,8 @@ const quiet = {
   waitingCheckCount: 0,
   refusedCheckCount: 0,
   refusedRoundCount: 0,
+  replaying: false,
+  replayCheckCount: 0,
 };
 
 test("shows nothing when online, with nothing waiting and nothing refused", () => {
@@ -40,6 +42,37 @@ test("online with items waiting shows Versturen…; round items alone get no sub
   expect(connectionBarText({ ...quiet, waitingCount: 1 })).toEqual({
     kind: "sending",
     title: "Versturen…",
+    subtitle: null,
+  });
+});
+
+test("a replay shows the checks it sends again, online and offline", () => {
+  expect(connectionBarText({ ...quiet, replaying: true, replayCheckCount: 3 })).toEqual({
+    kind: "sending",
+    title: "Versturen…",
+    subtitle: "3 controles opnieuw versturen",
+  });
+  expect(connectionBarText({ ...quiet, replaying: true, replayCheckCount: 1 })?.subtitle).toBe(
+    "1 controle opnieuw versturen",
+  );
+  expect(
+    connectionBarText({ ...quiet, online: false, replaying: true, replayCheckCount: 3 }),
+  ).toEqual({ kind: "offline", title: "Offline", subtitle: "3 controles opnieuw versturen" });
+  expect(connectionBarText({ ...quiet, replaying: true })).toEqual({
+    kind: "sending",
+    title: "Versturen…",
+    subtitle: null,
+  });
+});
+
+test("the replay's subtitle wins over the checks still to send, a refusal over both", () => {
+  const replaying = { ...quiet, replaying: true, replayCheckCount: 2 };
+  expect(connectionBarText({ ...replaying, waitingCount: 1, waitingCheckCount: 1 })?.subtitle).toBe(
+    "2 controles opnieuw versturen",
+  );
+  expect(connectionBarText({ ...replaying, refusedCheckCount: 1 })).toEqual({
+    kind: "refused",
+    title: "1 controle is niet bewaard",
     subtitle: null,
   });
 });

@@ -69,7 +69,7 @@ function useConnectionBarHeight() {
  * Around every screen, tabbed or full screen: the connection bar, the refused items, the toasts.
  */
 export function RootLayout() {
-  const { waiting, refused, online, remove } = useFieldQueue();
+  const { waiting, refused, online, remove, replay } = useFieldQueue();
   const [showRefused, setShowRefused] = useState(false);
   const barRef = useConnectionBarHeight();
   // Closed once nothing is refused, so a later refusal does not open the sheet by itself.
@@ -84,6 +84,8 @@ export function RootLayout() {
           waitingCheckCount={waiting.filter(isCheck).length}
           refusedCheckCount={refused.filter(isCheck).length}
           refusedRoundCount={refused.filter((item) => !isCheck(item)).length}
+          replaying={replay !== null}
+          replayCheckCount={replay?.checksLeft ?? 0}
           onOpenRefused={() => setShowRefused(true)}
         />
       </div>

@@ -14,6 +14,7 @@ export const fakeEnqueue = vi.fn(async (item: FieldQueueItem) => {
   setFakeQueue({ items: [...items, item] });
 });
 export const fakeRemove = vi.fn(async () => {});
+export const fakeKeep = vi.fn(async () => {});
 
 function value(): FieldQueueValue {
   snapshot ??= {
@@ -24,6 +25,8 @@ function value(): FieldQueueValue {
     loaded,
     enqueue: fakeEnqueue,
     remove: fakeRemove,
+    keep: fakeKeep,
+    replay: null,
   };
   return snapshot;
 }

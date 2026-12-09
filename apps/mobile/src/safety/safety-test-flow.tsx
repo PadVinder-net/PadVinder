@@ -1,12 +1,15 @@
-import { usePassSafetyTest } from "@padvinder/api-client";
+import { useMe, usePassSafetyTest } from "@padvinder/api-client";
 import { SAFETY_TEST } from "@padvinder/contracts";
 import {
+  captureHandledError,
   connectionMessage,
   SafetyTestDeclaration,
   SafetyTestExplanation,
   SafetyTestQuestion,
 } from "@padvinder/ui";
 import { useEffect, useRef, useState } from "react";
+import { useFieldQueue } from "../lib/field-queue/field-queue-provider";
+import { clearanceCopy } from "../lib/field-queue/sent-copies";
 import { useConnection } from "../hooks/use-connection";
 import { isNetworkFailure } from "../lib/network-failure";
 import { newId } from "../lib/new-id";
@@ -39,7 +42,15 @@ export function SafetyTestFlow({ onPassed, onClose }: { onPassed(): void; onClos
       open.current = false;
     };
   }, []);
-  const pass = usePassSafetyTest();
+  const { keep } = useFieldQueue();
+  const accountId = useMe().data?.user.id;
+  // The kept log is for a replay after a restore: a failure to write it never blocks the pass.
+  const pass = usePassSafetyTest({
+    onSent({ body, answeredAt }) {
+      if (accountId === undefined) return;
+      keep(clearanceCopy(accountId, body, body.passedAt, answeredAt)).catch(captureHandledError);
+    },
+  });
   const { reportNetwork } = useConnection();
   const { questions } = SAFETY_TEST;
 
