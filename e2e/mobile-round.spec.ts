@@ -1,8 +1,9 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext } from "@playwright/test";
 import { SAFETY_TEST } from "../packages/contracts/src/safety-test.ts";
 import { confirmSession } from "./helpers/database.ts";
 import { createDrainRoute, drainPoints, drainsOf, importDrains } from "./helpers/drains.ts";
 import { newAddress, randomWord } from "./helpers/mailpit.ts";
+import { checkEmpty, openCheck, row, startRound, tapStartRound } from "./helpers/rounds.ts";
 import { grantSafetyClearance } from "./helpers/safety.ts";
 import { createSession } from "./helpers/session.ts";
 import {
@@ -12,7 +13,6 @@ import {
 } from "./helpers/working-groups.ts";
 
 const FIXTURE = "e2e/fixtures/putten-e2e.geojson";
-const MAP = "Kaart van putten en puttenroutes";
 const [, , E2E_3] = drainsOf(FIXTURE);
 
 let group: TestWorkingGroup;
@@ -55,56 +55,8 @@ test.beforeEach(async ({ context }) => {
   await createSession(context, volunteer);
 });
 
-/** Opens the route's sheet on the Kaart tab through its card on Vanavond, and taps Start ronde. */
-async function tapStartRound(page: Page): Promise<void> {
-  await page.goto("/app/");
-  await page.getByRole("button").filter({ hasText: route }).click();
-  await expect(page).toHaveURL(/\/app\/map\?transect=/);
-  await expect(page.getByRole("region", { name: MAP })).toHaveAttribute("data-map-state", "idle", {
-    timeout: 30_000,
-  });
-  await expect(page.getByRole("heading", { name: route })).toBeVisible();
-  await page.getByRole("button", { name: "Start ronde" }).click();
-}
-
-/** Starts a round from the Kaart tab, past the location intro, and waits for the round screen. */
-async function startRound(page: Page, location: "Toon mijn locatie" | "Niet nu" = "Niet nu") {
-  await tapStartRound(page);
-  await page.getByRole("button", { name: location }).click();
-  await expect(page).toHaveURL(/\/app\/round\/[^/]+$/);
-  await expect(page.getByText(/^Gestart om \d\d:\d\d · 0 van 3 putten$/)).toBeVisible({
-    timeout: 15_000,
-  });
-}
-
-function row(page: Page, municipalId: string): Locator {
-  return page
-    .getByRole("listitem")
-    .filter({ has: page.getByText(`Put ${municipalId}`, { exact: true }) });
-}
-
-/**
- * Taps Controleer on the drain's row and goes past the instruction when it shows: the drains are
- * all of one type, so only the round's first check shows it.
- */
-async function openCheck(page: Page, municipalId: string): Promise<void> {
-  await row(page, municipalId).getByRole("button", { name: "Controleer" }).click();
-  const question = page.getByText("Wat vond je in de put?");
-  const instruction = page.getByText("Zo open je deze put");
-  await expect(question.or(instruction)).toBeVisible();
-  if (await instruction.isVisible()) await page.getByRole("button", { name: "Verder" }).click();
-  await expect(question).toBeVisible();
-}
-
-async function checkEmpty(page: Page, municipalId: string): Promise<void> {
-  await openCheck(page, municipalId);
-  await page.getByRole("button", { name: /^Leeg/ }).click();
-  await expect(page.getByText(`Controle van put ${municipalId} is bewaard.`)).toBeVisible();
-  await expect(row(page, municipalId)).toContainText("Leeg");
-}
-
 test("the test from the action sheet goes on to the round", async ({ page }) => {
-  await tapStartRound(page);
+  await tapStartRound(page, route);
   await page.getByRole("button", { name: "Start de toets" }).click();
 
   const overlay = page.getByRole("dialog");
@@ -133,7 +85,7 @@ test("a round with Leeg, Dieren and Niet gelukt", async ({ page, context }) => {
     latitude: E2E_3!.latitude,
     accuracy: 10,
   });
-  await startRound(page, "Toon mijn locatie");
+  await startRound(page, route, "Toon mijn locatie");
 
   await checkEmpty(page, "E2E-1");
 
@@ -179,7 +131,7 @@ test("a round with Leeg, Dieren and Niet gelukt", async ({ page, context }) => {
 
 test("a reload during the round reopens it", async ({ page }) => {
   await grantSafetyClearance(volunteer);
-  await startRound(page);
+  await startRound(page, route);
   await checkEmpty(page, "E2E-1");
   await expect(page.getByText(/^Gestart om \d\d:\d\d · 1 van 3 putten$/)).toBeVisible();
 
@@ -194,7 +146,7 @@ test("a reload during the round reopens it", async ({ page }) => {
 test("a check made offline arrives when the network is back", async ({ page, context }) => {
   await grantSafetyClearance(volunteer);
   // `startRound` waits for the round's answer, so its start has reached the server.
-  await startRound(page);
+  await startRound(page, route);
 
   await context.setOffline(true);
   await checkEmpty(page, "E2E-1");
@@ -216,7 +168,7 @@ test("a check made offline arrives when the network is back", async ({ page, con
 
 test("a change within 24 hours", async ({ page }) => {
   await grantSafetyClearance(volunteer);
-  await startRound(page);
+  await startRound(page, route);
   await checkEmpty(page, "E2E-1");
 
   await row(page, "E2E-1")
