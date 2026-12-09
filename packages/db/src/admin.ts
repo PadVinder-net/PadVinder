@@ -341,8 +341,8 @@ function trimLink(link: string | null | undefined): string | null | undefined {
  * `organization.updated`, with `organizationNameFrom` and `organizationNameTo` when the name
  * changed, and `contactChanged`, `websiteChanged` or `whatsappCommunityChanged: true` when the
  * contact address or a link changed (the address and the links themselves are never in the log).
- * A patch that changes nothing writes nothing. Throws `organization_not_found`, `name_taken`, `invalid_email`, and `invalid_name` for a
- * name that is empty after normalizing.
+ * A patch that changes nothing writes nothing. Throws `organization_not_found`, `name_taken`,
+ * `invalid_email`, and `invalid_name` for a name that is empty after normalizing.
  */
 export async function updateOrganization(
   db: Db,

@@ -88,8 +88,8 @@ async function ensureOrganization(
 /**
  * The working group with its coordinator and WhatsApp link. One that exists already (seeded before
  * every working group had a coordinator) gets the coordinator too; a second run changes nothing.
- * A link a developer changed locally stays. A group a
- * developer switched off locally is left as it is: it may be without a coordinator. Without a
+ * A link a developer changed locally stays. A group a developer switched off locally is left as
+ * it is: it may be without a coordinator. Without a
  * `coordinatorName` the coordinator stays as the tool makes them: no name, never logged in.
  */
 async function ensureWorkingGroup(
