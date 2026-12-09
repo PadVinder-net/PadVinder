@@ -59,7 +59,7 @@ export function buildAddedMail(input: {
       by === null
         ? `Je bent toegevoegd aan werkgroep ${group} in PadVinder.`
         : `${by} heeft je toegevoegd aan werkgroep ${group} in PadVinder.`,
-      { lead: "Open PadVinder en log in met dit e-mailadres:", url: input.appUrl },
+      { lead: `Open PadVinder en log in met dit e-mailadres (${input.to}):`, url: input.appUrl },
       ...contactBlocks(input.contactEmail),
     ],
   });
@@ -85,7 +85,10 @@ export function buildFirstCoordinatorMail(input: {
       by === null
         ? `Je bent coördinator van werkgroep ${group} in PadVinder.`
         : `${by} heeft je coördinator gemaakt van werkgroep ${group} in PadVinder.`,
-      { lead: "Open het portaal en log in met dit e-mailadres:", url: input.portalUrl },
+      {
+        lead: `Open het portaal en log in met dit e-mailadres (${input.to}):`,
+        url: input.portalUrl,
+      },
       ...contactBlocks(input.contactEmail),
     ],
   });
@@ -135,7 +138,10 @@ export function buildOrganizationAdminMail(input: {
     subject: `Je bent beheerder van ${organization}`,
     blocks: [
       `Je bent beheerder van ${organization} in PadVinder.`,
-      { lead: "Open het portaal en log in met dit e-mailadres:", url: input.portalUrl },
+      {
+        lead: `Open het portaal en log in met dit e-mailadres (${input.to}):`,
+        url: input.portalUrl,
+      },
     ],
   });
 }
