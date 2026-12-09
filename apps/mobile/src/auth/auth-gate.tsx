@@ -6,7 +6,7 @@ import {
   useAuthGate,
   useMe,
 } from "@padvinder/api-client";
-import { AuthGateView, useBrowserMonitoringUser, useLoginEmail } from "@padvinder/ui";
+import { AuthGateView, useBrowserMonitoringUser } from "@padvinder/ui";
 import { useMutationState } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { forgetRememberedViews } from "../screens/map/remembered-view";
@@ -53,16 +53,8 @@ function useAccountDeleted(loggedIn: boolean): boolean {
  * Shows the login screen, the name step, the applicant screens or the app, depending on who is
  * logged in.
  */
-export function AuthGate({
-  children,
-  loginEmail,
-}: {
-  children: ReactNode;
-  /** The address from the mail's link (`takeLoginEmail`). */
-  loginEmail?: string;
-}) {
+export function AuthGate({ children }: { children: ReactNode }) {
   const gate = useAuthGate();
-  const initialEmail = useLoginEmail(loginEmail, gate.state);
   const me = useMe();
   const accountDeleted = useAccountDeleted(Boolean(me.data));
   // Nobody logged in, whether by logging out, an ended session or a deleted account, also while
@@ -107,7 +99,6 @@ export function AuthGate({
           onLoggedIn: gate.onLoggedIn,
           onOpenMail: mailAppUrl(navigator.userAgent) === null ? undefined : openMailApp,
           notice: accountDeleted ? "Je account is verwijderd." : undefined,
-          initialEmail,
         }}
         saveName={gate.saveName}
         logOut={gate.logOut}

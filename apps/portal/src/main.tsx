@@ -1,5 +1,5 @@
 import { createQueryClient } from "@padvinder/api-client";
-import { reloadOnPreloadError, startBrowserMonitoring, takeLoginEmail } from "@padvinder/ui";
+import { reloadOnPreloadError, startBrowserMonitoring } from "@padvinder/ui";
 import * as Sentry from "@sentry/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, StrictMode, Suspense } from "react";
@@ -27,8 +27,6 @@ const forwardTo = appUrlForThisBrowser();
 if (forwardTo) {
   window.location.replace(forwardTo);
 } else {
-  // Before monitoring and the router start, so neither sees the address in the fragment.
-  const loginEmail = takeLoginEmail();
   // Off under the Vite dev server; in a build it sends through /api/sentry-tunnel only. The portal
   // has no version of its own: it is identified by its commit.
   const monitoring = startBrowserMonitoring({
@@ -57,10 +55,7 @@ if (forwardTo) {
               <DevMapPage />
             </Suspense>
           ) : (
-            <AuthGate
-              loginEmail={loginEmail}
-              onLoggedOut={() => void router.navigate("/", { replace: true })}
-            >
+            <AuthGate onLoggedOut={() => void router.navigate("/", { replace: true })}>
               <RouterProvider router={router} />
             </AuthGate>
           )}

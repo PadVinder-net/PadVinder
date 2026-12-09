@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from "react";
+import { useHashParam } from "../../lib/use-hash-param";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { FieldError, Step, WideButton, inputClass, labelClass } from "./form-parts";
@@ -10,12 +11,24 @@ export type EmailFormProps = {
   error?: string;
   /** A message above the form, for example after the account was deleted. */
   notice?: string;
-  /** The address the field starts with, such as the one from a mail's link. */
-  initialEmail?: string;
 };
 
-export function EmailForm({ onSubmit, pending, error, notice, initialEmail }: EmailFormProps) {
-  const [email, setEmail] = useState(initialEmail ?? "");
+/**
+ * The address lives in the hash (`#email=…`), so a mail's link can fill it in
+ * (`withLoginEmail`) and a reload keeps it, for example when an iPhone discards the page while
+ * someone reads the code in Mail.
+ */
+export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) {
+  const [hashEmail, setHashEmail] = useHashParam("email");
+  // Own state as well, because the hash may be a plain anchor, which `useHashParam` leaves alone:
+  // the field must still take typing then. A change of the hash from outside (Back, an edited
+  // address) wins.
+  const [email, setEmail] = useState(hashEmail ?? "");
+  const [seenHashEmail, setSeenHashEmail] = useState(hashEmail);
+  if (hashEmail !== seenHashEmail) {
+    setSeenHashEmail(hashEmail);
+    setEmail(hashEmail ?? "");
+  }
   const [invalid, setInvalid] = useState(false);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -49,7 +62,10 @@ export function EmailForm({ onSubmit, pending, error, notice, initialEmail }: Em
             inputMode="email"
             autoCapitalize="none"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setHashEmail(event.target.value === "" ? null : event.target.value);
+            }}
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "login-email-error" : undefined}
             className={inputClass}

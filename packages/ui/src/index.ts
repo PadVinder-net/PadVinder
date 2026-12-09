@@ -17,7 +17,6 @@ export { formatDate, formatDateTime, formatLength, formatTime } from "./lib/form
 export { displayName, nameInSentence, nameOrAddress } from "./lib/display-name";
 export { parseEmailLines, type EmailLines } from "./lib/email-lines";
 export { normalizeCode } from "./lib/code";
-export { takeLoginEmail, useLoginEmail } from "./lib/login-email";
 export { isPhoneScreen } from "./lib/is-phone";
 export { useHashParam } from "./lib/use-hash-param";
 export { isUuid } from "./lib/is-uuid";

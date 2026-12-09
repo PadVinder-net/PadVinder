@@ -3,6 +3,10 @@ import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 afterEach(cleanup);
+// The login form keeps its address in the hash (`useHashParam`), which jsdom keeps between tests.
+afterEach(() => {
+  if (typeof window !== "undefined") window.history.replaceState(null, "", "/");
+});
 
 // jsdom has no ResizeObserver; Radix's checkbox needs one.
 globalThis.ResizeObserver ??= class {

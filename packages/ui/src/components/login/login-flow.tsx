@@ -1,6 +1,7 @@
 import type { LoginResult } from "@padvinder/contracts";
 import { useRef, useState } from "react";
 import { connectionMessage, loginErrorMessage } from "../../lib/messages";
+import { useHashParam } from "../../lib/use-hash-param";
 import { CodeForm } from "./code-form";
 import { EmailForm } from "./email-form";
 
@@ -13,8 +14,6 @@ export type LoginFlowProps = {
   onOpenMail?: () => void;
   /** A message above the email step, for example after the account was deleted. */
   notice?: string;
-  /** The address from the mail's link (`loginEmailFromHash`), until "Ander e-mailadres". */
-  initialEmail?: string;
 };
 
 export function LoginFlow({
@@ -23,10 +22,10 @@ export function LoginFlow({
   onLoggedIn,
   onOpenMail,
   notice,
-  initialEmail,
 }: LoginFlowProps) {
   const [email, setEmail] = useState<string | null>(null);
-  const [prefill, setPrefill] = useState(initialEmail);
+  // The address the email step keeps in the hash; gone once logged in or after "Ander e-mailadres".
+  const [, setHashEmail] = useHashParam("email");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [resent, setResent] = useState(false);
@@ -56,7 +55,6 @@ export function LoginFlow({
         pending={pending}
         error={error}
         notice={notice}
-        initialEmail={prefill}
         onSubmit={(address) =>
           void run(
             () => requestLoginCode(address),
@@ -76,7 +74,15 @@ export function LoginFlow({
       error={error}
       resent={resent}
       onOpenMail={onOpenMail}
-      onSubmit={(code) => void run(() => logInWithCode(email, code), onLoggedIn)}
+      onSubmit={(code) =>
+        void run(
+          () => logInWithCode(email, code),
+          () => {
+            setHashEmail(null);
+            onLoggedIn();
+          },
+        )
+      }
       onResend={() =>
         void run(
           () => requestLoginCode(email),
@@ -85,7 +91,7 @@ export function LoginFlow({
       }
       onChangeEmail={() => {
         setEmail(null);
-        setPrefill(undefined);
+        setHashEmail(null);
         setError(undefined);
         setResent(false);
       }}
