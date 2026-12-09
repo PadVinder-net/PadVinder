@@ -12,6 +12,9 @@ type VisualViewport = { width: number; height: number };
 // A story may set `parameters: { visualComparison: { allowedMismatchedPixelRatio } }` when its
 // rendering is not exact between machines (a map drawn by SwiftShader). Keep it as small as passes.
 type VisualComparison = { allowedMismatchedPixelRatio: number };
+// A story may set `parameters: { visualScreenshot: "page" }` to photograph the whole body instead
+// of the story's own container: an open menu or list is portalled to the body, outside it.
+type VisualScreenshot = "page";
 
 type ComposedStory = ReturnType<typeof composeStory>;
 
@@ -50,15 +53,17 @@ for (const [path, storyModule] of Object.entries(storyModules)) {
       }
       const name = `${kebabCase(title)}-${kebabCase(exportName)}`;
       const comparison = Story.parameters?.visualComparison as VisualComparison | undefined;
+      const target = Story.parameters?.visualScreenshot as VisualScreenshot | undefined;
+      const locator = target === "page" ? page.elementLocator(document.body) : screen.locator;
       if (comparison) {
-        await expect.element(screen.locator).toMatchScreenshot(name, {
+        await expect.element(locator).toMatchScreenshot(name, {
           comparatorName: "pixelmatch",
           comparatorOptions: {
             allowedMismatchedPixelRatio: comparison.allowedMismatchedPixelRatio,
           },
         });
       } else {
-        await expect.element(screen.locator).toMatchScreenshot(name);
+        await expect.element(locator).toMatchScreenshot(name);
       }
     });
   }

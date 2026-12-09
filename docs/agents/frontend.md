@@ -26,7 +26,7 @@ The coordinator's request mail links to the app's address, `{origin}/app/more/me
 
 ## Staging ribbon
 
-Both apps show a purple "STAGING" ribbon, fixed in the window's top-right corner, when `GET /api/version` answers `environment: "staging"` (`PADVINDER_ENVIRONMENT`). The environment comes from the API, not the build: one release tarball runs on staging and production. `EnvironmentRibbon` in `packages/ui` draws it and lets taps through; `StagingRibbon` in each app (`apps/mobile/src/components/`, `apps/portal/src/layout/`) asks the API and sits outside the crash boundary and the version gate.
+Both apps mark staging in the window's top-right corner, fixed, when `GET /api/version` answers `environment: "staging"` (`PADVINDER_ENVIRONMENT`). The environment comes from the API, not the build: one release tarball runs on staging and production. The portal shows a purple "STAGING" ribbon; the app shows only a 20×20 px purple corner (`compact`), because the ribbon covered buttons on a phone. `EnvironmentRibbon` in `packages/ui` draws both and lets taps through; `StagingRibbon` in each app (`apps/mobile/src/components/`, `apps/portal/src/layout/`) asks the API and sits outside the crash boundary and the version gate.
 
 ## The app's layout
 

@@ -24,6 +24,7 @@ export function PlatformAdminsTable({
         <TableRow>
           <TableHead>Naam</TableHead>
           <TableHead>E-mailadres</TableHead>
+          <TableHead>Toegangssleutel</TableHead>
           <TableHead />
         </TableRow>
       </TableHeader>
@@ -32,18 +33,18 @@ export function PlatformAdminsTable({
           const name = displayName(admin.name, admin.hasLoggedIn);
           return (
             <TableRow key={admin.userId}>
-              <TableCell>
-                {name}
-                {admin.hasPasskey ? null : (
-                  <span className="block text-sm text-muted-foreground">
-                    Nog geen toegangssleutel
-                  </span>
-                )}
-              </TableCell>
+              <TableCell>{name}</TableCell>
               <TableCell>
                 <a href={mailHref(admin.email)} className="underline underline-offset-4 break-all">
                   {admin.email}
                 </a>
+              </TableCell>
+              <TableCell>
+                {admin.hasPasskey ? (
+                  <span role="img" aria-label="Ja" className="text-lg text-foreground">
+                    ✓
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell>
                 <div className="flex justify-end">

@@ -340,10 +340,14 @@ test("a failed reset shows its text in the dialog", async () => {
   expect(screen.getByRole("alertdialog")).toBeVisible();
 });
 
-test("an admin without a passkey shows Nog geen toegangssleutel, and the reset names them by address", async () => {
+test("the Toegangssleutel column has a checkmark only for an admin with a passkey, and the reset names them by address", async () => {
   mockFetch(routesFor());
   renderPortal("/platform-admins");
-  expect(await screen.findByText("Nog geen toegangssleutel")).toBeVisible();
+  expect(await screen.findByRole("columnheader", { name: "Toegangssleutel" })).toBeVisible();
+  const newAdminRow = screen.getByRole("row", { name: new RegExp(newAdmin.email) });
+  expect(within(newAdminRow).queryByRole("img", { name: "Ja" })).toBeNull();
+  const pieterRow = screen.getByRole("row", { name: new RegExp(pieter.name) });
+  expect(within(pieterRow).getByRole("img", { name: "Ja" })).toBeVisible();
   const dialog = await askReset(newAdmin.email);
   expect(
     within(dialog).getByText(`Toegangssleutels van ${newAdmin.email} verwijderen?`),
