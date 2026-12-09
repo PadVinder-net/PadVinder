@@ -291,15 +291,20 @@ export function RoundLayout() {
   ]);
 
   // After the last drain of the route was checked, the summary opens by itself once the check
-  // screen returned to the round. Only on a drain route (the maintainer, 6 December 2026); every
-  // round is on one in v1, and the round's answer has no `kind` yet: issue #101.
+  // screen returned to the round. Only on a drain route (the maintainer, 6 December 2026).
   const pathname = useLocation().pathname;
   const lastNext = useRef<string | null | undefined>(undefined);
   const [allCheckedPending, setAllCheckedPending] = useState(false);
   useEffect(() => {
     if (context === null) return;
     const { nextDrainId, checkedCount, total } = context.view;
-    if (lastNext.current && nextDrainId === null && total > 0 && checkedCount === total) {
+    if (
+      context.detail.transect.kind === "drain" &&
+      lastNext.current &&
+      nextDrainId === null &&
+      total > 0 &&
+      checkedCount === total
+    ) {
       setAllCheckedPending(true);
     }
     lastNext.current = nextDrainId;

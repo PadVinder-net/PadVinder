@@ -40,6 +40,8 @@ import {
   isComplete,
   newCheckDraft,
   otherTile,
+  speciesTile,
+  speciesWithoutTile,
   toContent,
   unknownTile,
 } from "./check-draft";
@@ -203,6 +205,11 @@ function CheckFlow({
 
   const otherEntries: OtherAnimalEntry[] = [
     { kind: "unknown", label: "Onbekend" },
+    ...speciesWithoutTile(species, draft.tiles).map((entry): OtherAnimalEntry => ({
+      kind: "species",
+      speciesId: entry.id,
+      label: entry.dutchName,
+    })),
     ...suggestions.flatMap((entry): OtherAnimalEntry[] =>
       entry.kind === "other"
         ? [{ kind: "other", otherName: entry.otherName, label: entry.otherName }]
@@ -341,7 +348,12 @@ function CheckFlow({
           onPick={(entry) => {
             dispatch({
               type: "addTile",
-              tile: entry.kind === "unknown" ? unknownTile() : otherTile(entry.otherName ?? ""),
+              tile:
+                entry.kind === "unknown"
+                  ? unknownTile()
+                  : entry.kind === "species"
+                    ? speciesTile(entry.speciesId ?? "", entry.label)
+                    : otherTile(entry.otherName ?? ""),
             });
             setOtherOpen(false);
           }}

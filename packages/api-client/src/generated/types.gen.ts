@@ -763,6 +763,7 @@ export type RoundDetailInput = {
     transect: {
         id: string;
         name: string;
+        kind: TransectKindInput;
         color: string;
         lengthM: number;
         line: LineStringInput;
@@ -807,6 +808,7 @@ export type SpeciesInput = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile: boolean;
     active: boolean;
 };
 
@@ -818,12 +820,14 @@ export type CreateSpeciesRequestInput = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile?: boolean;
 };
 
 export type UpdateSpeciesRequestInput = {
     dutchName?: string;
     scientificName?: string;
     needsVerification?: boolean;
+    defaultTile?: boolean;
     active?: boolean;
 };
 
@@ -1642,6 +1646,7 @@ export type RoundDetail = {
     transect: {
         id: string;
         name: string;
+        kind: TransectKind;
         color: string;
         lengthM: number;
         line: LineString;
@@ -1686,6 +1691,7 @@ export type Species = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile: boolean;
     active: boolean;
 };
 
@@ -1697,12 +1703,14 @@ export type CreateSpeciesRequest = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile?: boolean;
 };
 
 export type UpdateSpeciesRequest = {
     dutchName?: string;
     scientificName?: string;
     needsVerification?: boolean;
+    defaultTile?: boolean;
     active?: boolean;
 };
 

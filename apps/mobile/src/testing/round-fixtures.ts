@@ -50,6 +50,7 @@ export function roundDetail(over: Partial<RoundDetail["round"]> = {}): RoundDeta
     transect: {
       id: transect.id,
       name: transect.name,
+      kind: transect.kind,
       color: transect.color,
       lengthM: transect.lengthM,
       line: transect.line,

@@ -73,6 +73,13 @@ function verificationPart(entry: AuditLogEntry): string | undefined {
   return undefined;
 }
 
+function defaultTilePart(entry: AuditLogEntry): string | undefined {
+  const to = entry.details.defaultTileTo;
+  if (to === true) return "standaardtegel aan";
+  if (to === false) return "standaardtegel uit";
+  return undefined;
+}
+
 /**
  * One sentence per action. Typed by `AuditAction`, so a new action in `auditActions` does not
  * compile until it has its sentence here.
@@ -120,6 +127,7 @@ const sentences: Record<AuditAction, (entry: AuditLogEntry) => string> = {
       change(entry, "dutchName") ?? species(entry),
       change(entry, "scientificName", "wetenschappelijke naam"),
       verificationPart(entry),
+      defaultTilePart(entry),
     )}`,
   "species.deactivated": (entry) => `Soort uitgezet: ${species(entry)}`,
   "species.activated": (entry) => `Soort aangezet: ${species(entry)}`,

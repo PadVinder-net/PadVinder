@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eb827ecb-3c09-4dd9-a32c-9defe3346e43",
+  "prevIds": [
+    "54d5d5bc-f974-47cd-8a5d-0d6901424cd7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "species",
+        "default_tile"
+      ],
+      "writes": [
+        "s|col|public.species.default_tile",
+        "n|col|public.species.default_tile",
+        "e|col|public.species.default_tile"
+      ],
+      "reads": [
+        "n|tbl|public.species",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "species",
+        "name": "default_tile",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

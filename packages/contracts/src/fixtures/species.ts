@@ -1,12 +1,16 @@
 import type { Species } from "../species";
 
-/** The five official species with their fixed IDs, and one made-up species that is switched off. */
+/**
+ * The five official species with their fixed IDs, and one made-up species that is switched off.
+ * The two salamanders have no tile, as the seed sets them.
+ */
 export const speciesFixture: Species[] = [
   {
     id: "01a204b4-08c5-7dc9-8a38-6dc9ea3ae931",
     dutchName: "bruine kikker",
     scientificName: "Rana temporaria",
     needsVerification: false,
+    defaultTile: true,
     active: true,
   },
   {
@@ -14,6 +18,7 @@ export const speciesFixture: Species[] = [
     dutchName: "gewone pad",
     scientificName: "Bufo bufo",
     needsVerification: false,
+    defaultTile: true,
     active: true,
   },
   {
@@ -21,6 +26,7 @@ export const speciesFixture: Species[] = [
     dutchName: "groene kikker",
     scientificName: "Pelophylax esculentus synklepton",
     needsVerification: false,
+    defaultTile: true,
     active: true,
   },
   {
@@ -28,6 +34,7 @@ export const speciesFixture: Species[] = [
     dutchName: "kamsalamander",
     scientificName: "Triturus cristatus",
     needsVerification: true,
+    defaultTile: false,
     active: true,
   },
   {
@@ -35,6 +42,7 @@ export const speciesFixture: Species[] = [
     dutchName: "kleine watersalamander",
     scientificName: "Lissotriton vulgaris",
     needsVerification: false,
+    defaultTile: false,
     active: true,
   },
   {
@@ -42,6 +50,7 @@ export const speciesFixture: Species[] = [
     dutchName: "vuursalamander",
     scientificName: "Salamandra salamandra",
     needsVerification: true,
+    defaultTile: true,
     active: false,
   },
 ];

@@ -13,12 +13,13 @@ const dutch = () => screen.getByRole("textbox", { name: "Nederlandse naam" });
 const scientific = () => screen.getByRole("textbox", { name: "Wetenschappelijke naam" });
 const save = () => screen.getByRole("button", { name: "Bewaar" });
 
-test("the form trims and submits the three values", async () => {
+test("the form trims and submits the four values; a new species gets a tile", async () => {
   const onSubmit = setup();
   expect(
     screen.getByText('Schrijf de naam zoals in een zin, bijvoorbeeld "gewone pad".'),
   ).toBeVisible();
   expect(screen.getByText("Voor zeldzame of beschermde soorten.")).toBeVisible();
+  expect(screen.getByRole("checkbox", { name: "Standaard als tegel tonen" })).toBeChecked();
   await userEvent.type(dutch(), "  vuursalamander ");
   await userEvent.type(scientific(), " Salamandra salamandra  ");
   await userEvent.click(screen.getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" }));
@@ -27,7 +28,17 @@ test("the form trims and submits the three values", async () => {
     dutchName: "vuursalamander",
     scientificName: "Salamandra salamandra",
     needsVerification: true,
+    defaultTile: true,
   });
+});
+
+test("unticking Standaard als tegel tonen submits defaultTile false", async () => {
+  const onSubmit = setup();
+  await userEvent.type(dutch(), "vuursalamander");
+  await userEvent.type(scientific(), "Salamandra salamandra");
+  await userEvent.click(screen.getByRole("checkbox", { name: "Standaard als tegel tonen" }));
+  await userEvent.click(save());
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ defaultTile: false }));
 });
 
 test("an empty name shows the text and does not submit", async () => {
@@ -68,6 +79,7 @@ test("edit mode starts with the initial values and shows the note", async () => 
       dutchName: "kamsalamander",
       scientificName: "Triturus cristatus",
       needsVerification: true,
+      defaultTile: false,
     },
   });
   expect(
@@ -78,11 +90,13 @@ test("edit mode starts with the initial values and shows the note", async () => 
   expect(dutch()).toHaveValue("kamsalamander");
   expect(scientific()).toHaveValue("Triturus cristatus");
   expect(screen.getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Standaard als tegel tonen" })).not.toBeChecked();
   await userEvent.click(save());
   expect(onSubmit).toHaveBeenCalledWith({
     dutchName: "kamsalamander",
     scientificName: "Triturus cristatus",
     needsVerification: true,
+    defaultTile: false,
   });
 });
 

@@ -21,6 +21,7 @@ export function SpeciesTable({ species, onEdit, onSetActive }: SpeciesTableProps
           <TableHead>Nederlandse naam</TableHead>
           <TableHead>Wetenschappelijke naam</TableHead>
           <TableHead>Betrouwbaarheidscheck</TableHead>
+          <TableHead>Standaardtegel</TableHead>
           <TableHead>Actief</TableHead>
           <TableHead />
         </TableRow>
@@ -33,6 +34,7 @@ export function SpeciesTable({ species, onEdit, onSetActive }: SpeciesTableProps
               <em>{item.scientificName}</em>
             </TableCell>
             <TableCell>{yesNo(item.needsVerification)}</TableCell>
+            <TableCell>{yesNo(item.defaultTile)}</TableCell>
             <TableCell>{yesNo(item.active)}</TableCell>
             <TableCell>
               <div className="flex justify-end gap-2">

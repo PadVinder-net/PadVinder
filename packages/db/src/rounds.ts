@@ -281,6 +281,7 @@ export async function getRoundDetail(
     .select({
       ...columns,
       transectName: transects.name,
+      transectKind: transects.kind,
       transectColor: transects.color,
       transectLengthM: transects.lengthM,
       transectLine: transects.line,
@@ -289,7 +290,8 @@ export async function getRoundDetail(
     .innerJoin(transects, eq(transects.id, rounds.transectId))
     .where(eq(rounds.id, roundId));
   if (!row) return null;
-  const { transectName, transectColor, transectLengthM, transectLine, ...round } = row;
+  const { transectName, transectKind, transectColor, transectLengthM, transectLine, ...round } =
+    row;
 
   const onRoute = await db
     .select({ ...roundDrainColumns, position: transectDrains.position })
@@ -319,6 +321,7 @@ export async function getRoundDetail(
     transect: {
       id: round.transectId,
       name: transectName,
+      kind: transectKind as TransectKind,
       color: transectColor,
       lengthM: transectLengthM,
       line: {

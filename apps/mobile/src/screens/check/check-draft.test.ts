@@ -7,16 +7,43 @@ import {
   isComplete,
   newCheckDraft,
   otherTile,
+  speciesTile,
+  speciesWithoutTile,
   toContent,
   unknownTile,
 } from "./check-draft";
 
 const [first] = speciesFixture.filter((species) => species.active);
 
-test("tiles are the active species by Dutch name", () => {
-  const names = newCheckDraft(speciesFixture).tiles.map((tile) => tile.name);
-  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "nl")));
-  expect(names).toHaveLength(speciesFixture.filter((species) => species.active).length);
+const kamsalamander = speciesFixture.find((species) => species.dutchName === "kamsalamander")!;
+
+test("tiles are the active species with a default tile, by Dutch name", () => {
+  expect(newCheckDraft(speciesFixture).tiles.map((tile) => tile.name)).toEqual([
+    "bruine kikker",
+    "gewone pad",
+    "groene kikker",
+  ]);
+});
+
+test("the species without a tile are offered until they are on the screen", () => {
+  const draft = newCheckDraft(speciesFixture);
+  expect(speciesWithoutTile(speciesFixture, draft.tiles).map((s) => s.dutchName)).toEqual([
+    "kamsalamander",
+    "kleine watersalamander",
+  ]);
+  const added = checkDraft(draft, {
+    type: "addTile",
+    tile: speciesTile(kamsalamander.id, kamsalamander.dutchName),
+  });
+  expect(added.tiles.at(-1)).toMatchObject({
+    key: `species:${kamsalamander.id}`,
+    kind: "species",
+    speciesId: kamsalamander.id,
+    name: "kamsalamander",
+  });
+  expect(speciesWithoutTile(speciesFixture, added.tiles).map((s) => s.dutchName)).toEqual([
+    "kleine watersalamander",
+  ]);
 });
 
 test("toContent makes alive and dead separate rows and leaves out zero counts", () => {
@@ -76,6 +103,7 @@ test("fromCheck counts the animals, also those without a tile", () => {
     note: "n",
     animals: [
       { kind: "species", speciesId: first!.id, condition: "alive", count: 4 },
+      { kind: "species", speciesId: kamsalamander.id, condition: "dead", count: 2 },
       { kind: "unknown", condition: "dead", count: 1 },
       { kind: "other", otherName: "muis", condition: "alive", count: 2 },
     ],
@@ -85,7 +113,11 @@ test("fromCheck counts the animals, also those without a tile", () => {
   const draft = fromCheck(check, speciesFixture);
   expect(draft.note).toBe("n");
   expect(draft.tiles.find((tile) => tile.speciesId === first!.id)!.alive).toBe(4);
+  expect(draft.tiles.find((tile) => tile.speciesId === kamsalamander.id)).toMatchObject({
+    name: "kamsalamander",
+    dead: 2,
+  });
   expect(draft.tiles.find((tile) => tile.key === unknownTile().key)!.dead).toBe(1);
   expect(draft.tiles.find((tile) => tile.key === "other:muis")!.alive).toBe(2);
-  expect(toContent(draft, "animals").animals).toHaveLength(3);
+  expect(toContent(draft, "animals").animals).toHaveLength(4);
 });

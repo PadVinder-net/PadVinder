@@ -211,6 +211,23 @@ describe("auditLogSentence", () => {
     ).toBe("Soort gewijzigd: kamsalamander, betrouwbaarheidscheck uit");
   });
 
+  test.each([
+    [false, "standaardtegel uit"],
+    [true, "standaardtegel aan"],
+  ])("species.updated with defaultTileTo %j reads '%s'", (to, part) => {
+    expect(
+      auditLogSentence({
+        ...entry,
+        action: "species.updated",
+        person: null,
+        organization: null,
+        workingGroup: null,
+        species: { id: "01a204b4-08c6-7dc0-ae95-8072a93f1668", dutchName: "kamsalamander" },
+        details: { defaultTileFrom: !to, defaultTileTo: to },
+      }),
+    ).toBe(`Soort gewijzigd: kamsalamander, ${part}`);
+  });
+
   test("species.updated with every part joins them in order", () => {
     expect(
       auditLogSentence({
@@ -227,10 +244,12 @@ describe("auditLogSentence", () => {
           scientificNameTo: "Bufo bufo",
           needsVerificationFrom: false,
           needsVerificationTo: true,
+          defaultTileFrom: true,
+          defaultTileTo: false,
         },
       }),
     ).toBe(
-      "Soort gewijzigd: gewone pat wordt gewone pad, wetenschappelijke naam Bufo bufoo wordt Bufo bufo, betrouwbaarheidscheck aan",
+      "Soort gewijzigd: gewone pat wordt gewone pad, wetenschappelijke naam Bufo bufoo wordt Bufo bufo, betrouwbaarheidscheck aan, standaardtegel uit",
     );
   });
 
