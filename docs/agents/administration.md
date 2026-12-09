@@ -18,6 +18,17 @@ Functions: `packages/db/src/admin.ts`, `organizations.ts`, `managed-working-grou
 
 `packages/db/src/admin.ts` throws `AdminError` with a code; routes map it with `adminErrorToApiError(error, { email })` (or `mapAdminErrors`) in `apps/api/src/admin-errors.ts`, where `email` names the request field holding the address, so `issues` points at it. 409 codes: `last_organization_admin`, `last_coordinator`, `no_coordinator`, `person_outside_organization` (`issues` on the address field) and `name_taken` (as for species). Dutch texts: `packages/ui/src/lib/messages.ts`. A name or city empty after `normalizeName` is `invalid_name` (`field`: `name` or `city`), 400 `invalid_request` with `issues` on that field; the request schemas refuse it first, so only the administration tool meets it.
 
+## Contact links
+
+- **Three nullable columns:** `organizations.website_url` (Website), `organizations.whatsapp_community_url` (WhatsApp-community) and `working_groups.whatsapp_group_url` (WhatsApp-groep). Fields `websiteUrl`, `whatsappCommunityUrl`, `whatsappGroupUrl`. Only the edit forms and `PATCH` take them, never the create requests.
+- **Who sets them:** the organization's links need `organization.changeContact`, the group's link `workingGroup.manage`: the organization's admins and platform admins, with a passkey confirmation. A coordinator gets 403 (404 for a group of another organization).
+- **Validation:** `whatsappInviteUrlSchema` and `websiteUrlSchema` in `packages/contracts/src/contact.ts` (`isWhatsappInviteUrl`, `isWebsiteUrl`). The link is stored as typed (trimmed, never lowercased: the invite code is case-sensitive).
+- **Audit:** `websiteChanged`, `whatsappCommunityChanged` and `whatsappGroupChanged` ([permissions.md](permissions.md), "Administration actions"). The link itself never goes into the audit log, a log line or an error message: it works as an invitation.
+- **`GET /api/contact`** is decided per organization with `contact.view` (`listContactLinks` in `packages/db/src/contact.ts`). It answers the organizations the actor belongs to, each with its links and only the actor's own active groups with their links. An applicant or a platform admin without a membership gets an empty list. `useContact` in `@padvinder/api-client` reads it again on every mount.
+- **The app:** `contactSections` and `hasContactSections` (`packages/ui/src/lib/contact.ts`) leave out groups and organizations without links; Meer shows Contact only when a section is left. `ContactScreen` at `/more/contact` shows `Er zijn nog geen links ingesteld.` when opened with none. The portal shows the links with `LinkLine`.
+- **Never public:** the public directory and every export or download leave the links out.
+- **When a link leaks or changes,** an admin resets it in WhatsApp (the old link stops at once) and pastes the new one on the organization or working group page. Members get the new link when they next open Contact. A coordinator asks an admin.
+
 ## Adding people
 
 `addMemberByEmail` (`packages/db/src/add-members.ts`), route `POST /api/working-groups/{id}/members` (`apps/api/src/routes/working-groups.ts`), `AddMembersForm` and `AddMembersResults` (`packages/ui`), button and modal in `apps/portal/src/pages/add-members.tsx`.
