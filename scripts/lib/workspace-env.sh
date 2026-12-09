@@ -3,7 +3,10 @@
 #
 # Workspace name: CONDUCTOR_WORKSPACE_NAME, or the worktree's directory name (Orca names
 # the directory after the worktree), lowercased with every character outside [a-z0-9]
-# replaced by "_".
+# replaced by "_". A name over 39 characters is cut to 32, "_" and 6 hex digits of the full
+# name's checksum, so "padvinder_<workspace>_test_<8 letters>" stays within PostgreSQL's
+# 63 bytes (MAX_NAME_BYTES in packages/db/src/testing.ts) and long names that share a start
+# stay apart.
 #
 # Base port: CONDUCTOR_PORT. Without it (Orca, a plain worktree) the API_PORT of this
 # worktree's .env, so a second setup keeps the ports, unless another worktree has the same
@@ -28,6 +31,11 @@ unset _workspace_env_script
 _workspace_env_raw="${CONDUCTOR_WORKSPACE_NAME:-$(basename "$REPO_ROOT")}"
 WORKSPACE="$(printf '%s' "$_workspace_env_raw" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')"
 unset _workspace_env_raw
+if [ "${#WORKSPACE}" -gt 39 ]; then
+  _workspace_env_sum="$(printf '%s' "$WORKSPACE" | cksum | cut -d ' ' -f 1)"
+  WORKSPACE="$(printf '%s' "$WORKSPACE" | cut -c 1-32)_$(printf '%06x' "$_workspace_env_sum" | tail -c 6)"
+  unset _workspace_env_sum
+fi
 
 # The API_PORT line of a .env file, or nothing.
 _workspace_env_api_port() {

@@ -99,6 +99,14 @@ describe.each(["bash", "zsh"].filter(hasShell))("sourced from %s", (shell) => {
     expect(sourceIn(shell, "Seal-2").workspace).toBe("seal_2");
   });
 
+  test("a long name is cut so the test database name fits 63 bytes, and stays distinct", () => {
+    const a = sourceIn(shell, "orca", { CONDUCTOR_WORKSPACE_NAME: `${"x".repeat(45)}-a` });
+    const b = sourceIn(shell, "orca", { CONDUCTOR_WORKSPACE_NAME: `${"x".repeat(45)}-b` });
+    expect(a.workspace).toMatch(/^x{32}_[0-9a-f]{6}$/);
+    expect(`padvinder_${a.workspace}_test_abcdefgh`.length).toBeLessThanOrEqual(63);
+    expect(a.workspace).not.toBe(b.workspace);
+  });
+
   test("a worktree keeps the API_PORT of its own .env", () => {
     expect(sourceIn(shell, "orca").ports).toEqual([4110, 4111, 4112, 4113]);
     expect(sourceIn(shell, "PadVinder").ports).toEqual([4100, 4101, 4102, 4103]);

@@ -6,7 +6,7 @@ The commands: [AGENTS.md](../../AGENTS.md). Tests: [testing.md](testing.md). Sen
 
 ## Workspaces and ports
 
-- One shared Compose project, `padvinder` (image `imresamu/postgis:18-3.6-bookworm`, host port 54329), serves all workspaces. Each workspace gets `padvinder_<workspace>` and `padvinder_<workspace>_test`, named after `CONDUCTOR_WORKSPACE_NAME`, or outside Conductor (Orca, a plain git worktree) after the worktree's directory name.
+- One shared Compose project, `padvinder` (image `imresamu/postgis:18-3.6-bookworm`, host port 54329), serves all workspaces. Each workspace gets `padvinder_<workspace>` and `padvinder_<workspace>_test`, named after `CONDUCTOR_WORKSPACE_NAME`, or outside Conductor (Orca, a plain git worktree) after the worktree's directory name. A name over 39 characters is shortened (32 characters and a checksum) so test database names fit PostgreSQL's 63 bytes.
 - Ports start at a base B: API B, mobile B+1, portal B+2, Storybook B+3. B is `CONDUCTOR_PORT`; outside Conductor it is the `API_PORT` already in the worktree's `.env` if no other worktree has it, else the first of 4100, 4110, 4120, … that no other worktree of the repository has in its `.env`.
 - `scripts/lib/workspace-env.sh` decides both. The workspace scripts source it; bash and zsh can too (in Orca, before a command: `source scripts/lib/workspace-env.sh`).
 - Conductor runs setup and teardown from its repository settings, Orca from `orca.yaml` (`scripts.setup` and `scripts.archive`). Orca reads the archive hook from the primary checkout, so a change to it works only once it is on `main`.

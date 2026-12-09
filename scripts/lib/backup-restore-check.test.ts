@@ -107,6 +107,33 @@ describe("evaluateRestore", () => {
     expect(result).toEqual({ ok: false, failures: ["the restore failed"] });
   });
 
+  test("a server older than the backup's fails with both versions", () => {
+    const restore = {
+      ok: false,
+      tables: 0,
+      errorLines: 0,
+      refused: "server_too_old" as const,
+      backupServerVersion: "18.7",
+      targetServerVersion: "18.1",
+    };
+    const result = evaluateRestore({
+      ...passing,
+      restore,
+      backupMigrations: [],
+      counts: { organizations: 0, users: 0, species: 0 },
+    });
+    expect(result).toEqual({
+      ok: false,
+      failures: ["the restore database runs PostgreSQL 18.1, older than the backup's 18.7"],
+    });
+    expect(
+      formatReport({ newest: { takenAt: NOW, size: 2048 }, restore, result }).slice(-2),
+    ).toEqual([
+      "Failed: the restore database runs PostgreSQL 18.1, older than the backup's 18.7",
+      "FAIL",
+    ]);
+  });
+
   test("an old backup that restores fails on its age only", () => {
     const result = evaluateRestore({ ...passing, newest: { takenAt: hoursBefore(30) } });
     expect(result.failures).toEqual(["no nightly backup in the last 26 hours"]);

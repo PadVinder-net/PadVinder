@@ -7,6 +7,7 @@ import { startFakeS3 } from "../apps/worker/src/backup/fake-s3.ts";
 import { runBackup } from "../apps/worker/src/backup/run-backup.ts";
 import type { BackupSettings } from "../apps/worker/src/backup/settings.ts";
 import { seed } from "../packages/db/src/seed.ts";
+import { ensureRestoreImage } from "./lib/pg-restore.ts";
 import {
   createTestDatabase,
   dockerPgClient,
@@ -37,6 +38,9 @@ beforeAll(async () => {
   // left there, so this file's backups go to a folder of their own.
   ownTmp = await mkdtemp(join(tmpdir(), "backup-restore-test-"));
   process.env.TMPDIR = ownTmp;
+  // The script builds the restore image too; built here, its first build does not count
+  // against a test's timeout.
+  await ensureRestoreImage();
   t = await createTestDatabase();
   await seed(t.db);
   s3 = await startFakeS3();
@@ -50,7 +54,7 @@ beforeAll(async () => {
     secretAccessKey: "secret-test",
     ageRecipient: made.recipient,
   };
-}, 120_000);
+}, 900_000);
 
 afterAll(async () => {
   await s3?.close();

@@ -4,7 +4,9 @@
 #
 # The imresamu/postgis image in the services: of .github/workflows/ci.yml and
 # build-release.yml is not updated by Dependabot. Change it by hand, together with
-# docker-compose.yml and POSTGIS_IMAGE in scripts/lib/pg-restore.ts.
+# docker-compose.yml and POSTGIS_IMAGE in packages/db/src/pg-client-testing.ts. The restore
+# runs in an image of its own, built from infra/postgis/Dockerfile: "Restore" in
+# docs/agents/backups.md.
 #
 # The cooldown of 7 days is longer than pnpm's minimum release age, so pnpm never refuses
 # a version Dependabot proposes.
@@ -79,6 +81,21 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+
+  # The restore image. Its tag 18-bookworm already follows the minor releases (the build uses
+  # --pull); PostgreSQL 19 waits until production runs it, and the PostGIS package names carry
+  # the major version.
+  - package-ecosystem: docker
+    directory: /infra/postgis
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /
