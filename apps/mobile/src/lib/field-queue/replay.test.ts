@@ -58,7 +58,7 @@ async function keepAll(...copies: SentCopy[]) {
 
 function setup(
   answer: (request: Request, index: number) => Answer | Promise<Answer>,
-  options: { runningRound?: boolean; locks?: LockManager } = {},
+  options: { runningRound?: boolean | (() => boolean); locks?: LockManager } = {},
 ) {
   const sent: Request[] = [];
   const reports: Error[] = [];
@@ -72,7 +72,10 @@ function setup(
       return { ...answered, answeredAt: null };
     },
     locks: options.locks,
-    runningRound: async () => options.runningRound ?? false,
+    runningRound: async () =>
+      typeof options.runningRound === "function"
+        ? options.runningRound()
+        : (options.runningRound ?? false),
     report: (error) => reports.push(error),
     onProgress: (next) => progress.push(next),
     onLoggedOut: () => {
@@ -349,4 +352,52 @@ describe("createReplay", () => {
     expect(requests[0]!.options?.ifAvailable).toBeUndefined();
     expect(sentWhileHeld).toEqual([true]);
   });
+
+  it("decides again inside the lock, so two runs replay once", async () => {
+    await keepAll(check("c-1", minutes(1)), check("c-2", minutes(2)));
+    await store.putMarker({ accountId: "account-1", dataRestoreId: "restore-1" });
+    const { replay, sent, reports } = setup(
+      (_request, index) => (index === 0 ? { status: 409, code: "check_locked" } : accepted()),
+      { locks: serializingLocks() },
+    );
+
+    const results = await Promise.all([
+      replay.run("account-1", restore),
+      replay.run("account-1", restore),
+    ]);
+
+    expect(results).toEqual(["done", "nothing"]);
+    expect(bodyIds(sent)).toEqual(["c-1", "c-2"]);
+    expect(reports).toHaveLength(1);
+    expect((await store.getMarker("account-1"))?.dataRestoreId).toBe("restore-2");
+  });
+
+  it("waits when a round started while it waited for the lock", async () => {
+    await keepAll(check("c-1", minutes(1)));
+    await store.putMarker({ accountId: "account-1", dataRestoreId: "restore-1" });
+    let asked = 0;
+    const { replay, sent, progress } = setup(accepted, {
+      locks: serializingLocks(),
+      runningRound: () => (asked += 1) > 1,
+    });
+
+    expect(await replay.run("account-1", restore)).toBe("waiting");
+
+    expect(asked).toBe(2);
+    expect(sent).toEqual([]);
+    expect(progress).toEqual([]);
+    expect((await store.getMarker("account-1"))?.dataRestoreId).toBe("restore-1");
+  });
 });
+
+/** Grants the lock to one callback at a time, in the order asked, as `navigator.locks` does. */
+function serializingLocks(): LockManager {
+  let tail: Promise<unknown> = Promise.resolve();
+  return {
+    request: (name: string, callback: (lock: Lock | null) => Promise<unknown>) => {
+      const result = tail.then(() => callback({ name, mode: "exclusive" }));
+      tail = result.catch(() => {});
+      return result;
+    },
+  } as unknown as LockManager;
+}

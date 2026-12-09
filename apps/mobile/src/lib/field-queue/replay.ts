@@ -92,7 +92,6 @@ export function createReplay(deps: ReplayDeps): Replay {
           case "done":
             break;
           case "refused": {
-            // A refusal without a code is named by its status.
             const code = answer.code ?? `status ${answer.status}`;
             refused.set(code, (refused.get(code) ?? 0) + 1);
             refusedCount += 1;
@@ -119,18 +118,30 @@ export function createReplay(deps: ReplayDeps): Replay {
     }
   }
 
+  async function decideAndSend(
+    accountId: string,
+    dataRestore: DataRestore | null,
+  ): Promise<ReplayResult> {
+    const decision = decideReplay(await store.getMarker(accountId), dataRestore);
+    if (decision.kind === "none") return "nothing";
+    if (decision.kind === "store" || dataRestore === null) {
+      await store.putMarker({ accountId, dataRestoreId: dataRestore?.id ?? null });
+      return "stored";
+    }
+    if (await deps.runningRound()) return "waiting";
+    return send(accountId, dataRestore, decision.since);
+  }
+
   return {
     async run(accountId, dataRestore) {
+      if (!deps.locks) return decideAndSend(accountId, dataRestore);
+      // Looked at before the lock only to skip waiting for it; decided again inside it, as another
+      // run may have replayed or a round may have started meanwhile.
       const decision = decideReplay(await store.getMarker(accountId), dataRestore);
       if (decision.kind === "none") return "nothing";
-      if (decision.kind === "store" || dataRestore === null) {
-        await store.putMarker({ accountId, dataRestoreId: dataRestore?.id ?? null });
-        return "stored";
-      }
-      if (await deps.runningRound()) return "waiting";
+      if (decision.kind === "replay" && (await deps.runningRound())) return "waiting";
       // Without `ifAvailable`: the replay waits for a run of the queue to end.
-      if (!deps.locks) return send(accountId, dataRestore, decision.since);
-      return deps.locks.request(LOCK_NAME, () => send(accountId, dataRestore, decision.since));
+      return deps.locks.request(LOCK_NAME, () => decideAndSend(accountId, dataRestore));
     },
   };
 }
