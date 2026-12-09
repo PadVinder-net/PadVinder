@@ -327,6 +327,30 @@ test("an other animal added from the sheet becomes a tile with the general pictu
   expect(screen.getByRole("button", { name: "Voeg Muis toe" })).toBeInTheDocument();
 });
 
+test("a species without a tile comes from the sheet as a tile of that species", async () => {
+  const u = user();
+  const kamsalamander = speciesFixture.find((species) => species.dutchName === "kamsalamander")!;
+  open(`/check/${drain1.id}`);
+  await u.click(await screen.findByRole("button", { name: /^Dieren/ }));
+  expect(screen.queryByRole("group", { name: "kamsalamander" })).toBeNull();
+  await u.click(screen.getByRole("button", { name: "Ander dier…" }));
+  await u.click(await screen.findByRole("button", { name: "Voeg Kamsalamander toe" }));
+  const tile = await screen.findByRole("group", { name: "kamsalamander" });
+  expect(tile.querySelector("img")).toHaveAttribute("src", speciesPicture(kamsalamander.id));
+  await u.click(within(tile).getByRole("button", { name: /\+1 levend/ }));
+  await u.click(screen.getByRole("button", { name: "Ander dier…" }));
+  expect(
+    await screen.findByRole("button", { name: "Voeg Kleine watersalamander toe" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Voeg Kamsalamander toe" })).toBeNull();
+  await u.click(screen.getByRole("button", { name: "Voeg Onbekend toe" }));
+  await u.click(screen.getByRole("button", { name: "Bewaar" }));
+  await waitFor(() => expect(enqueue).toHaveBeenCalled());
+  expect(body().animals).toEqual([
+    { kind: "species", speciesId: kamsalamander.id, condition: "alive", count: 1 },
+  ]);
+});
+
 test("the sheet does not offer an official species as an other animal", async () => {
   const u = user();
   open(`/check/${drain1.id}`);

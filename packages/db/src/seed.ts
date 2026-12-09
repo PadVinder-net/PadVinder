@@ -16,6 +16,7 @@ import { seedDrainChecks } from "./seed-drain-checks";
 import { seedDrains } from "./seed-drains";
 import { seedTransects } from "./seed-transects";
 import { organizations, users, workingGroupMemberships } from "./schema";
+import { officialSpeciesIds, updateSpecies } from "./species";
 import { updateUserProfile } from "./users";
 
 const system: AuditActor = { kind: "system" };
@@ -145,8 +146,19 @@ async function ensureVolunteer(
   await db.insert(workingGroupMemberships).values({ userId, workingGroupId }).onConflictDoNothing();
 }
 
+/**
+ * The rare salamanders get no tile on the Dieren screen (the maintainer's choice, 6 December
+ * 2026); they are picked through "Ander dier". A second run changes nothing.
+ */
+async function seedSpeciesTiles(db: Db): Promise<void> {
+  for (const id of [officialSpeciesIds.kamsalamander, officialSpeciesIds.kleineWatersalamander]) {
+    await updateSpecies(db, { id, patch: { defaultTile: false } }, system);
+  }
+}
+
 /** Made-up organizations, groups and people for local development. Idempotent. */
 export async function seed(db: Db): Promise<void> {
+  await seedSpeciesTiles(db);
   const voorbeeldstad = await ensureOrganization(db, {
     name: "Paddentrek Voorbeeldstad",
     adminEmail: "beheerder@example.test",

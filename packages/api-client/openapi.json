@@ -3492,6 +3492,9 @@
           "needsVerification": {
             "type": "boolean"
           },
+          "defaultTile": {
+            "type": "boolean"
+          },
           "active": {
             "type": "boolean"
           }
@@ -3501,6 +3504,7 @@
           "dutchName",
           "scientificName",
           "needsVerification",
+          "defaultTile",
           "active"
         ]
       },
@@ -3533,6 +3537,9 @@
           },
           "needsVerification": {
             "type": "boolean"
+          },
+          "defaultTile": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3556,6 +3563,9 @@
             "maxLength": 100
           },
           "needsVerification": {
+            "type": "boolean"
+          },
+          "defaultTile": {
             "type": "boolean"
           },
           "active": {
@@ -7405,6 +7415,9 @@
           "needsVerification": {
             "type": "boolean"
           },
+          "defaultTile": {
+            "type": "boolean"
+          },
           "active": {
             "type": "boolean"
           }
@@ -7414,6 +7427,7 @@
           "dutchName",
           "scientificName",
           "needsVerification",
+          "defaultTile",
           "active"
         ],
         "additionalProperties": false
@@ -7448,6 +7462,9 @@
           },
           "needsVerification": {
             "type": "boolean"
+          },
+          "defaultTile": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7471,6 +7488,9 @@
             "maxLength": 100
           },
           "needsVerification": {
+            "type": "boolean"
+          },
+          "defaultTile": {
             "type": "boolean"
           },
           "active": {
@@ -9676,7 +9696,7 @@
     "/api/species/{speciesId}": {
       "patch": {
         "operationId": "updateSpecies",
-        "summary": "Change a species's names, its check, or switch it off or on (platform admins). Saving without a change is 200 too",
+        "summary": "Change a species's names, its check or its tile, or switch it off or on (platform admins). Saving without a change is 200 too",
         "requestBody": {
           "required": true,
           "content": {

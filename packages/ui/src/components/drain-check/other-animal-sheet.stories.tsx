@@ -8,6 +8,12 @@ const meta = {
   args: {
     entries: [
       { kind: "unknown", label: "Onbekend" },
+      // An official species without a default tile, as the app lists it.
+      {
+        kind: "species",
+        speciesId: "01a204b4-08c8-7753-aab2-dc5ce3aaa0bf",
+        label: "kamsalamander",
+      },
       { kind: "other", otherName: "muis", label: "muis" },
       { kind: "other", otherName: "egel", label: "egel" },
     ],

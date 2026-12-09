@@ -34,6 +34,16 @@ test("create accepts a full body", () =>
     needsVerification: true,
   }));
 
+test("create takes defaultTile when sent", () =>
+  expect(
+    createSpeciesRequestSchema.parse({
+      dutchName: "boomkikker",
+      scientificName: "Hyla arborea",
+      needsVerification: true,
+      defaultTile: false,
+    }),
+  ).toMatchObject({ defaultTile: false }));
+
 test.each([
   [{ dutchName: " ", scientificName: "X y", needsVerification: false }],
   [{ dutchName: "x".repeat(101), scientificName: "X y", needsVerification: false }],
@@ -41,6 +51,7 @@ test.each([
   [{ dutchName: "x", scientificName: "X y", needsVerification: false, extra: 1 }],
   [{ dutchName: "x", scientificName: "X @y", needsVerification: false }],
   [{ dutchName: "x", scientificName: "X y", needsVerification: "false" }],
+  [{ dutchName: "x", scientificName: "X y", needsVerification: false, defaultTile: "true" }],
 ])("create rejects %j", (body) =>
   expect(createSpeciesRequestSchema.safeParse(body).success).toBe(false),
 );
@@ -53,6 +64,7 @@ test("update accepts each key alone", () => {
   expect(updateSpeciesRequestSchema.parse({ needsVerification: true })).toEqual({
     needsVerification: true,
   });
+  expect(updateSpeciesRequestSchema.parse({ defaultTile: false })).toEqual({ defaultTile: false });
   expect(updateSpeciesRequestSchema.parse({ active: false })).toEqual({ active: false });
 });
 
@@ -63,6 +75,7 @@ test.each([
   [{ dutchName: "  " }],
   [{ dutchName: null }],
   [{ active: null }],
+  [{ defaultTile: null }],
 ])("update rejects an empty body, an unknown key and a bad value: %j", (body) =>
   expect(updateSpeciesRequestSchema.safeParse(body).success).toBe(false),
 );
@@ -74,7 +87,7 @@ test("every fixture parses", () => {
   });
 });
 
-test("the fixture holds the five official species and one that is switched off", () => {
+test("the fixture holds the five official species, the salamanders without a tile, and one that is switched off", () => {
   expect(speciesFixture.filter((s) => s.active)).toHaveLength(5);
   expect(speciesFixture.find((s) => !s.active)).toMatchObject({
     dutchName: "vuursalamander",
@@ -86,6 +99,11 @@ test("the fixture holds the five official species and one that is switched off",
     dutchName: "kamsalamander",
     scientificName: "Triturus cristatus",
     needsVerification: true,
+    defaultTile: false,
     active: true,
   });
+  expect(speciesFixture.filter((s) => !s.defaultTile).map((s) => s.dutchName)).toEqual([
+    "kamsalamander",
+    "kleine watersalamander",
+  ]);
 });

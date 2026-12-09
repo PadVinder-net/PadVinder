@@ -24,6 +24,7 @@ const newSpecies: Species = {
   dutchName: "vroedmeesterpad",
   scientificName: "Alytes obstetricans",
   needsVerification: false,
+  defaultTile: true,
   active: true,
 };
 
@@ -95,7 +96,9 @@ test("adding a species closes the modal, shows the toast and refetches", async (
   await userEvent.click(screen.getByRole("button", { name: "Nieuwe soort" }));
   const dialog = await screen.findByRole("dialog", { name: "Nieuwe soort" });
   await fillNewSpecies();
-  await userEvent.click(within(dialog).getByRole("checkbox"));
+  await userEvent.click(
+    within(dialog).getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" }),
+  );
   await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
   expect(await screen.findByText("Vroedmeesterpad is toegevoegd.")).toBeVisible();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -104,6 +107,7 @@ test("adding a species closes the modal, shows the toast and refetches", async (
       dutchName: newSpecies.dutchName,
       scientificName: newSpecies.scientificName,
       needsVerification: true,
+      defaultTile: true,
     },
   ]);
   expect(await screen.findByRole("cell", { name: "Vroedmeesterpad" })).toBeVisible();
@@ -167,7 +171,9 @@ test("editing starts with the species' values", async () => {
   const dutchName = within(dialog).getByLabelText("Nederlandse naam");
   expect(dutchName).toHaveValue("kamsalamander");
   expect(within(dialog).getByLabelText("Wetenschappelijke naam")).toHaveValue("Triturus cristatus");
-  expect(within(dialog).getByRole("checkbox")).toBeChecked();
+  expect(
+    within(dialog).getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" }),
+  ).toBeChecked();
   await userEvent.clear(dutchName);
   await userEvent.type(dutchName, renamed.dutchName);
   await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
@@ -185,7 +191,9 @@ test("editing starts with the species' values", async () => {
   await userEvent.click(within(await rowOf("Gewone pad")).getByRole("button", { name: "Wijzig" }));
   const second = await screen.findByRole("dialog", { name: "Soort wijzigen" });
   expect(within(second).getByLabelText("Nederlandse naam")).toHaveValue("gewone pad");
-  expect(within(second).getByRole("checkbox")).not.toBeChecked();
+  expect(
+    within(second).getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" }),
+  ).not.toBeChecked();
 });
 
 test("an edit sends only the fields that changed, comparing names as the server stores them", async () => {
@@ -193,7 +201,11 @@ test("an edit sends only the fields that changed, comparing names as the server 
   mockFetch({
     "/api/me": platformAdminMeFixture,
     "GET /api/species": { species: speciesFixture },
-    [`PATCH /api/species/${kamsalamander.id}`]: { ...kamsalamander, needsVerification: false },
+    [`PATCH /api/species/${kamsalamander.id}`]: {
+      ...kamsalamander,
+      needsVerification: false,
+      defaultTile: true,
+    },
   });
   renderPortal("/species");
   await userEvent.click(
@@ -203,11 +215,16 @@ test("an edit sends only the fields that changed, comparing names as the server 
   const scientificName = within(dialog).getByLabelText("Wetenschappelijke naam");
   await userEvent.clear(scientificName);
   await userEvent.type(scientificName, "  Triturus   cristatus ");
-  await userEvent.click(within(dialog).getByRole("checkbox"));
+  await userEvent.click(
+    within(dialog).getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" }),
+  );
+  await userEvent.click(
+    within(dialog).getByRole("checkbox", { name: "Standaard als tegel tonen" }),
+  );
   await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
   expect(await screen.findByText("Kamsalamander is gewijzigd.")).toBeVisible();
   expect(speciesRequests(requests, "PATCH").map((request) => request.body)).toEqual([
-    { needsVerification: false },
+    { needsVerification: false, defaultTile: true },
   ]);
 });
 
