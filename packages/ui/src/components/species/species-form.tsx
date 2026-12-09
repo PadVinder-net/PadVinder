@@ -127,17 +127,11 @@ export function SpeciesForm({
           id="species-default-tile"
           checked={defaultTile}
           onCheckedChange={(checked) => setDefaultTile(checked === true)}
-          aria-describedby="species-default-tile-hint"
           className="mt-1 size-6"
         />
-        <div className="flex flex-col">
-          <Label htmlFor="species-default-tile" className={labelClass}>
-            Standaard als tegel tonen
-          </Label>
-          <p id="species-default-tile-hint" className="text-muted-foreground">
-            Bij een putcontrole. Zonder tegel kies je de soort via Ander dier.
-          </p>
-        </div>
+        <Label htmlFor="species-default-tile" className={labelClass}>
+          Standaard als tegel tonen
+        </Label>
       </div>
       <FieldError id="species-form-error" message={error} />
       <WideButton type="submit" pending={pending}>

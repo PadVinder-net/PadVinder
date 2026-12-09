@@ -9,8 +9,8 @@ export const speciesSchema = z
     /** An observation of this species needs the check of an expert (a rare species). */
     needsVerification: z.boolean(),
     /**
-     * The Dieren screen of a drain check gives it a tile of its own. Without one it is picked
-     * through "Ander dier", as for a rare species.
+     * A counting screen gives it a tile of its own: the Dieren screen of a drain check, later the
+     * counting of regular transects. Without one it is picked through "Ander dier".
      */
     defaultTile: z.boolean(),
     /** Switched off: no longer offered for new observations. A species is never deleted. */

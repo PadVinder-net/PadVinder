@@ -20,11 +20,6 @@ test("the form trims and submits the four values; a new species gets a tile", as
   ).toBeVisible();
   expect(screen.getByText("Voor zeldzame of beschermde soorten.")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: "Standaard als tegel tonen" })).toBeChecked();
-  expect(
-    screen.getByRole("checkbox", { name: "Standaard als tegel tonen" }),
-  ).toHaveAccessibleDescription(
-    "Bij een putcontrole. Zonder tegel kies je de soort via Ander dier.",
-  );
   await userEvent.type(dutch(), "  vuursalamander ");
   await userEvent.type(scientific(), " Salamandra salamandra  ");
   await userEvent.click(screen.getByRole("checkbox", { name: "Betrouwbaarheidscheck nodig" }));

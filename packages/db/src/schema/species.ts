@@ -19,8 +19,8 @@ export const species = pgTable(
     dutchName: text("dutch_name").notNull(),
     scientificName: text("scientific_name").notNull(),
     needsVerification: boolean("needs_verification").notNull().default(false),
-    // Whether the Dieren screen of a drain check gives it a tile of its own (glossary:
-    // standaardtegel); the others are picked through "Ander dier".
+    // Whether a counting screen gives it a tile of its own (glossary: standaardtegel): the Dieren
+    // screen of a drain check, later the counting of regular transects.
     defaultTile: boolean("default_tile").notNull().default(true),
     active: boolean("active").notNull().default(true),
     createdAt: timestamptz("created_at"),
