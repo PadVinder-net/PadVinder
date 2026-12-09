@@ -3684,11 +3684,20 @@
           },
           "commit": {
             "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging",
+              "development"
+            ]
           }
         },
         "required": [
           "minimumAppVersion",
-          "commit"
+          "commit",
+          "environment"
         ]
       },
       "AppMapDrainTransectInput": {
@@ -7713,11 +7722,20 @@
           },
           "commit": {
             "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging",
+              "development"
+            ]
           }
         },
         "required": [
           "minimumAppVersion",
-          "commit"
+          "commit",
+          "environment"
         ],
         "additionalProperties": false
       },
@@ -7973,7 +7991,7 @@
     "/api/version": {
       "get": {
         "operationId": "getVersion",
-        "summary": "Minimum app version and server commit",
+        "summary": "Minimum app version, server commit and environment",
         "responses": {
           "200": {
             "description": "Default Response",
