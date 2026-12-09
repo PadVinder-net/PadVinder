@@ -183,6 +183,29 @@ test("after the last drain is checked the summary opens by itself and says so", 
   expect(screen.getByText(/· 3 van 3 putten$/)).toBeVisible();
 });
 
+test("on a regular transect the summary does not open by itself after the last drain", async () => {
+  const [, , drain3] = routeDrains;
+  setFakeQueue({ items: [queuedCheck(drain1), queuedCheck(drain2)] });
+  const detail = roundDetail();
+  answerRound({ ...detail, transect: { ...detail.transect, kind: "regular" } });
+  const { router } = renderRoutes(["/", `/round/${ROUND_ID}`]);
+  const u = user();
+
+  await u.click(
+    within(await waitFor(() => rowOf(drain3!.municipalId))).getByRole("button", {
+      name: "Controleer",
+    }),
+  );
+  if (drain3!.type !== null && DRAIN_TYPE_INSTRUCTIONS[drain3!.type]) {
+    await u.click(await screen.findByRole("button", { name: "Verder" }));
+  }
+  await u.click(await screen.findByRole("button", { name: /^Leeg/ }));
+  await waitFor(() => expect(screen.getByText(/· 3 van 3 putten$/)).toBeVisible());
+  // On a drain route the summary opens a tick after this; give it ample time not to.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(router.state.location.pathname).toBe(`/round/${ROUND_ID}`);
+});
+
 test("a round closed by the system closes the screen with its message", async () => {
   const detail = roundDetail({
     endedAt: new Date().toISOString(),

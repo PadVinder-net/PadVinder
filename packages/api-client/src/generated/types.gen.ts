@@ -763,6 +763,7 @@ export type RoundDetailInput = {
     transect: {
         id: string;
         name: string;
+        kind: TransectKindInput;
         color: string;
         lengthM: number;
         line: LineStringInput;
@@ -1645,6 +1646,7 @@ export type RoundDetail = {
     transect: {
         id: string;
         name: string;
+        kind: TransectKind;
         color: string;
         lengthM: number;
         line: LineString;
