@@ -214,4 +214,11 @@ git commit -m "Test the replay after a restore end to end, and document it"
 
 ## Deviations
 
-(The builder records here, with the date, every place where the build differs from this plan and why.)
+Recorded 9 December 2026.
+
+- Task 2: the `Date` header is read by `answeredAtOf` in `apps/mobile/src/lib/field-queue/sent-copies.ts` (the queue's `send` uses it too) and once more inside `usePassSafetyTest`, because `packages/api-client` cannot import from the app. `FieldQueueValue.keep` made the test fake `apps/mobile/src/testing/fake-field-queue.ts` gain `keep`.
+- Task 3: a refusal without a code is counted as `status <n>` in the Sentry message (for example `status 400 ×1`). The replay looks at the marker and the running round before it waits for the lock, and decides again inside the lock, so two triggers or two tabs never replay twice. `onProgress(null)` comes at the end of every run that started sending, also an interrupted one. A 401 calls `onLoggedOut` and ends the run as `interrupted`.
+- Task 3, after the whole-branch review: `ReplayDeps` gains `stopped(): boolean` (checked when the lock is granted and before each send; the provider passes its `closed`), so a replay never sends one account's copies under the next account's session after a logout; and an optional `onNetwork(online)`, fed into the provider's connection state like the queue's.
+- Task 4: when `GET /api/me/running-round` cannot be read, the replay counts the round as running and waits for its next trigger (no Sentry noise from an offline phone). A trigger during a run (any of the five, not only a new `dataRestore.id`) makes the provider run the replay once more when the run ends.
+- Task 5: the round helpers of `e2e/mobile-round.spec.ts` moved to `e2e/helpers/rounds.ts` so the new spec can share them; `drizzle-orm` `1.0.0-rc.6` (the same exact pin as `packages/db`) is a root devDependency so `e2e/helpers/database.ts` can use the query builder. The test starts the replay with a reload, not a visibility event. Its `mark-restored` adds a restore to the shared dev database, so phones of e2e tests running at the same moment may replay too; the server's idempotency keeps that harmless.
+- Changes to what other work builds on: none beyond the interfaces above (additive only).
