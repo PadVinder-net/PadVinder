@@ -13,7 +13,7 @@ const toneClasses = {
 const toneLabels = { alive: "levend", dead: "dood" };
 
 const shape =
-  "min-h-14 w-full rounded-[calc(var(--tile-radius,1rem)-var(--tile-inset,0.5rem))] text-base font-semibold";
+  "min-h-12 w-full rounded-[calc(var(--tile-radius,1rem)-var(--tile-inset,0.5rem))] text-base font-semibold";
 
 export function CountButton({ tone, count, onChange }: CountButtonProps) {
   const label = toneLabels[tone];
