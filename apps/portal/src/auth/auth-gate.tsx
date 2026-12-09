@@ -1,5 +1,5 @@
 import { logInWithCode, requestLoginCode, useAuthGate, useMe } from "@padvinder/api-client";
-import { AuthGateView, useBrowserMonitoringUser } from "@padvinder/ui";
+import { AuthGateView, useBrowserMonitoringUser, useLoginEmail } from "@padvinder/ui";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
@@ -12,12 +12,16 @@ import { useEffect, useRef, type ReactNode } from "react";
  */
 export function AuthGate({
   children,
+  loginEmail,
   onLoggedOut,
 }: {
   children: ReactNode;
+  /** The address from the mail's link (`takeLoginEmail`). */
+  loginEmail?: string;
   onLoggedOut?: () => void;
 }) {
   const gate = useAuthGate();
+  const initialEmail = useLoginEmail(loginEmail, gate.state);
   const me = useMe();
   // Sentry's user: the account's ID while logged in, none after logging out.
   useBrowserMonitoringUser(me.data === undefined ? undefined : (me.data?.user.id ?? null));
@@ -34,7 +38,7 @@ export function AuthGate({
     <AuthGateView
       state={gate.state}
       onRetry={gate.retry}
-      login={{ requestLoginCode, logInWithCode, onLoggedIn: gate.onLoggedIn }}
+      login={{ requestLoginCode, logInWithCode, onLoggedIn: gate.onLoggedIn, initialEmail }}
       saveName={gate.saveName}
       logOut={gate.logOut}
     >

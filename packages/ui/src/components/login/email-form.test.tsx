@@ -44,3 +44,10 @@ test("EmailForm shows the notice", () => {
   render(<EmailForm onSubmit={() => {}} pending={false} notice="Je account is verwijderd." />);
   expect(screen.getByText("Je account is verwijderd.")).toBeVisible();
 });
+test("starts with the address from the mail's link, and sends it", async () => {
+  const onSubmit = vi.fn();
+  render(<EmailForm onSubmit={onSubmit} pending={false} initialEmail="noor@example.test" />);
+  expect(screen.getByLabelText("E-mailadres")).toHaveValue("noor@example.test");
+  await userEvent.click(screen.getByRole("button", { name: "Stuur code" }));
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith("noor@example.test");
+});

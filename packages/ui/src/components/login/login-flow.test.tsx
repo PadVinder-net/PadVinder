@@ -139,3 +139,19 @@ test("shows the notice on the email step only", async () => {
   await toCodeStep();
   expect(screen.queryByText("Je account is verwijderd.")).toBeNull();
 });
+test("starts with the address from the mail's link, but not after Ander e-mailadres", async () => {
+  const requestLoginCode = vi.fn(async (_email: string): Promise<LoginResult> => ok);
+  render(
+    <LoginFlow
+      requestLoginCode={requestLoginCode}
+      logInWithCode={async () => ok}
+      onLoggedIn={vi.fn()}
+      initialEmail="noor@example.test"
+    />,
+  );
+  expect(screen.getByLabelText("E-mailadres")).toHaveValue("noor@example.test");
+  await userEvent.click(screen.getByRole("button", { name: "Stuur code" }));
+  expect(requestLoginCode).toHaveBeenCalledExactlyOnceWith("noor@example.test");
+  await userEvent.click(await screen.findByRole("button", { name: "Ander e-mailadres" }));
+  expect(screen.getByLabelText("E-mailadres")).toHaveValue("");
+});

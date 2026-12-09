@@ -78,3 +78,11 @@ test("the app's login screen offers no passkey", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Stuur code" })).toBeVisible();
   await expect(page.getByText("toegangssleutel")).toHaveCount(0);
 });
+
+test("a mail's link fills in the address and leaves it out of the address bar", async ({
+  page,
+}) => {
+  await page.goto("/app/#email=noor%40example.test");
+  await expect(page.getByLabel("E-mailadres")).toHaveValue("noor@example.test");
+  expect(new URL(page.url()).hash).toBe("");
+});

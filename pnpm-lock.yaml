@@ -629,6 +629,9 @@ importers:
 
   packages/mail:
     dependencies:
+      '@padvinder/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@padvinder/db':
         specifier: workspace:*
         version: link:../db

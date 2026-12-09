@@ -13,6 +13,8 @@ export type LoginFlowProps = {
   onOpenMail?: () => void;
   /** A message above the email step, for example after the account was deleted. */
   notice?: string;
+  /** The address from the mail's link (`loginEmailFromHash`), until "Ander e-mailadres". */
+  initialEmail?: string;
 };
 
 export function LoginFlow({
@@ -21,8 +23,10 @@ export function LoginFlow({
   onLoggedIn,
   onOpenMail,
   notice,
+  initialEmail,
 }: LoginFlowProps) {
   const [email, setEmail] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState(initialEmail);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [resent, setResent] = useState(false);
@@ -52,6 +56,7 @@ export function LoginFlow({
         pending={pending}
         error={error}
         notice={notice}
+        initialEmail={prefill}
         onSubmit={(address) =>
           void run(
             () => requestLoginCode(address),
@@ -80,6 +85,7 @@ export function LoginFlow({
       }
       onChangeEmail={() => {
         setEmail(null);
+        setPrefill(undefined);
         setError(undefined);
         setResent(false);
       }}

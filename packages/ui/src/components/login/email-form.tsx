@@ -10,10 +10,12 @@ export type EmailFormProps = {
   error?: string;
   /** A message above the form, for example after the account was deleted. */
   notice?: string;
+  /** The address the field starts with, such as the one from a mail's link. */
+  initialEmail?: string;
 };
 
-export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) {
-  const [email, setEmail] = useState("");
+export function EmailForm({ onSubmit, pending, error, notice, initialEmail }: EmailFormProps) {
+  const [email, setEmail] = useState(initialEmail ?? "");
   const [invalid, setInvalid] = useState(false);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {

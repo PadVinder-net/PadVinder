@@ -41,5 +41,6 @@ Design: `docs/superpowers/specs/2026-11-21-accounts-and-access-design.md`, `docs
 ## The login gate and texts
 
 - Both apps share `useAuthGate()` (`@padvinder/api-client`) with `AuthGateView` (`@padvinder/ui`). Login texts live in `packages/ui/src/lib/messages.ts`; the client reports a `LoginError` code (`@padvinder/contracts`).
+- A mail that asks someone to log in links with their address in the fragment, `#email=…` (`withLoginEmail` in `packages/contracts/src/login-link.ts`); never in the query. Each app takes it out of the address before monitoring and the router start (`takeLoginEmail`), and the login screen starts with it until someone has logged in (`useLoginEmail`); after "Ander e-mailadres" or logging out the field is empty.
 - An applicant (`gateState` `choose` or `waiting`) sees what the app passes as `applicant`: in the mobile app the picker, waiting screen and profile (`apps/mobile/src/auth/applicant-shell.tsx`); the portal passes nothing, so applicants see its page.
 - Dutch texts for API errors come from `apiErrorMessage(code)` (`packages/ui/src/lib/messages.ts`), with `apiErrorCode(error)` (`@padvinder/api-client`); an unknown code or network failure gives `connectionMessage`. Texts shared by several screens live there too.
