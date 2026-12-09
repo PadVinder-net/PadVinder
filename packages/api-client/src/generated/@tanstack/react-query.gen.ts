@@ -60,7 +60,7 @@ export const getHealthOptions = (options?: Options<GetHealthData>) => queryOptio
 export const getVersionQueryKey = (options?: Options<GetVersionData>) => createQueryKey('getVersion', options);
 
 /**
- * Minimum app version and server commit
+ * Minimum app version, server commit and environment
  */
 export const getVersionOptions = (options?: Options<GetVersionData>) => queryOptions<GetVersionResponse, DefaultError, GetVersionResponse, ReturnType<typeof getVersionQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

@@ -8,10 +8,14 @@ export const versionRoutes: FastifyPluginAsyncZod<{ env: ApiEnv }> = async (app,
     {
       schema: {
         operationId: "getVersion",
-        summary: "Minimum app version and server commit",
+        summary: "Minimum app version, server commit and environment",
         response: { 200: versionResponseSchema },
       },
     },
-    async () => ({ minimumAppVersion: env.MIN_APP_VERSION, commit: env.GIT_COMMIT }),
+    async () => ({
+      minimumAppVersion: env.MIN_APP_VERSION,
+      commit: env.GIT_COMMIT,
+      environment: env.PADVINDER_ENVIRONMENT,
+    }),
   );
 };

@@ -1,4 +1,5 @@
 export { HealthStatus, type HealthStatusProps } from "./components/health-status";
+export { EnvironmentRibbon, type EnvironmentRibbonProps } from "./components/environment-ribbon";
 export { Badge } from "./components/ui/badge";
 export { Button } from "./components/ui/button";
 export { Card } from "./components/ui/card";

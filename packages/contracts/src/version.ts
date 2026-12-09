@@ -14,6 +14,11 @@ export function compareCalVer(a: string, b: string): -1 | 0 | 1 {
 }
 
 export const versionResponseSchema = z
-  .object({ minimumAppVersion: calVerSchema, commit: z.string() })
+  .object({
+    minimumAppVersion: calVerSchema,
+    commit: z.string(),
+    // `PADVINDER_ENVIRONMENT`; the API's type check fails if this list misses one of its values.
+    environment: z.enum(["production", "staging", "development"]),
+  })
   .meta({ id: "VersionResponse" });
 export type VersionResponse = z.infer<typeof versionResponseSchema>;

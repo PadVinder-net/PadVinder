@@ -15,6 +15,7 @@ import {
 import { APP_VERSION } from "./app-version";
 import { AuthGate } from "./auth/auth-gate";
 import { RootCrashBoundary } from "./components/crash";
+import { StagingRibbon } from "./components/staging-ribbon";
 import { VersionGate } from "./components/version-gate";
 import { appBasename, isDevCrashOutsideRouter, routes } from "./router";
 import { portalUrlForThisBrowser } from "./hooks/send-to-portal";
@@ -42,6 +43,7 @@ if (forwardTo) {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
+        <StagingRibbon />
         {/* A crash in a screen is the router's; this one catches the rest, such as the login. */}
         <RootCrashBoundary>
           {isDevCrashOutsideRouter(window.location.pathname) ? (

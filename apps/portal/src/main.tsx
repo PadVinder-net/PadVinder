@@ -14,6 +14,7 @@ import {
 } from "react-router";
 import { AuthGate } from "./auth/auth-gate";
 import { RootCrashBoundary } from "./layout/crash";
+import { StagingRibbon } from "./layout/staging-ribbon";
 import { isDevCrashOutsideRouter, isDevMapPage, routes } from "./router";
 import { appUrlForThisBrowser } from "./send-to-app";
 import "./index.css";
@@ -44,6 +45,7 @@ if (forwardTo) {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
+        <StagingRibbon />
         {/* A crash in a page is the router's; this one catches the rest, such as the login. */}
         <RootCrashBoundary>
           {isDevCrashOutsideRouter(window.location.pathname) ? (
