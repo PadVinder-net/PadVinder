@@ -370,3 +370,7 @@ The design leaves these open; each changes what gets built.
 ## Deviations
 
 Recorded while building. One line each: what, and why.
+
+- 9 December 2026: the website rule does not require a path other than `/`. Task 1's own test accepts `https://paddentrek-voorbeeldstad.example`, whose path is `/`; the non-empty path stays a WhatsApp rule only.
+- 9 December 2026: in `OrganizationFormValues` and `WorkingGroupFormValues` the link fields are optional and present only in edit mode, so create mode submits exactly what it did before; `changedFields` skips a link that is absent.
+- 9 December 2026: `packages/ui/src/lib/contact.ts` also exports `hasContactSections`, the Meer menu's yes/no form of `contactSections`, so the menu and the screen still share one rule.
