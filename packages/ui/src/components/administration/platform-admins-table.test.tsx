@@ -1,5 +1,5 @@
 import { platformAdminsFixture } from "@padvinder/contracts/fixtures";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { PlatformAdminsTable } from "./platform-admins-table";
@@ -21,7 +21,22 @@ test("someone who never logged in shows (nog niet ingelogd), and the menu is nam
   expect(screen.getByRole("columnheader", { name: "E-mailadres" })).toBeVisible();
 });
 
-test("an admin without a passkey shows Nog geen toegangssleutel; the reset action shows only where allowed", async () => {
+test("the Toegangssleutel column shows a checkmark for an admin with a passkey and stays blank without", () => {
+  render(<PlatformAdminsTable admins={platformAdminsFixture} onRemove={() => {}} />);
+  expect(screen.getByRole("columnheader", { name: "Toegangssleutel" })).toBeVisible();
+  const passkeyCells = screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell")[2]!);
+  expect(
+    passkeyCells.map((cell) => within(cell).queryByRole("img", { name: "Ja" }) !== null),
+  ).toEqual(platformAdminsFixture.map((admin) => admin.hasPasskey));
+  const blank = passkeyCells.filter((_, index) => !platformAdminsFixture[index]!.hasPasskey);
+  expect(blank).toHaveLength(1);
+  expect(blank[0]).toBeEmptyDOMElement();
+});
+
+test("the reset action shows only where allowed", async () => {
   const onResetPasskeys = vi.fn();
   render(
     <PlatformAdminsTable
@@ -31,7 +46,6 @@ test("an admin without a passkey shows Nog geen toegangssleutel; the reset actio
       canResetPasskeys={(admin) => admin.email === "pieter@example.test"}
     />,
   );
-  expect(screen.getAllByText("Nog geen toegangssleutel")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Acties voor Pieter Jansen" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "Verwijder toegangssleutels" }));
   expect(onResetPasskeys).toHaveBeenCalledWith(platformAdminsFixture[2]);
