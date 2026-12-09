@@ -3290,6 +3290,9 @@
               "name": {
                 "type": "string"
               },
+              "kind": {
+                "$ref": "#/components/schemas/TransectKindInput"
+              },
               "color": {
                 "type": "string"
               },
@@ -3303,6 +3306,7 @@
             "required": [
               "id",
               "name",
+              "kind",
               "color",
               "lengthM",
               "line"
@@ -7197,6 +7201,9 @@
               "name": {
                 "type": "string"
               },
+              "kind": {
+                "$ref": "#/components/schemas/TransectKind"
+              },
               "color": {
                 "type": "string"
               },
@@ -7210,6 +7217,7 @@
             "required": [
               "id",
               "name",
+              "kind",
               "color",
               "lengthM",
               "line"

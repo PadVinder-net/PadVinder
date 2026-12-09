@@ -206,7 +206,7 @@ test("only the owner may stop or read a round; others 404", async () => {
   const detail = await get(`/rounds/${body.id}`, headersOf("volunteer"));
   expect(detail.json()).toMatchObject({
     round: { id: body.id, endedAt: null },
-    transect: { id: noord, name: "Rondje Noord" },
+    transect: { id: noord, name: "Rondje Noord", kind: "drain" },
     checks: [],
     extraDrains: [],
   });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { drainCheckSchema } from "./drain-checks";
-import { lineStringSchema } from "./transects";
+import { lineStringSchema, transectKindSchema } from "./transects";
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -49,6 +49,7 @@ export const roundDetailSchema = z
     transect: z.object({
       id: z.uuid(),
       name: z.string(),
+      kind: transectKindSchema,
       color: z.string(),
       lengthM: z.number(),
       line: lineStringSchema,
