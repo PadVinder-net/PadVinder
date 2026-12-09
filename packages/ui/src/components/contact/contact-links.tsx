@@ -28,12 +28,9 @@ export function ContactLinks({ contact }: { contact: ContactResponse }) {
           {workingGroups.length > 0 ? (
             <p>Een vraag of een probleem? Stel je vraag in de WhatsApp-groep van je werkgroep.</p>
           ) : null}
-          {anyWhatsapp ? (
-            <p>
-              Meedoen in WhatsApp is vrijwillig. In een groep zien de andere leden je
-              telefoonnummer.
-            </p>
-          ) : null}
+          <p>
+            Meedoen in WhatsApp is vrijwillig. In een groep zien de andere leden je telefoonnummer.
+          </p>
         </div>
       ) : null}
       {workingGroups.map((group) => (

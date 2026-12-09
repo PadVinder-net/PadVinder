@@ -50,9 +50,16 @@ test("an admin sets a WhatsApp group, and only that group's volunteer sees it in
   });
   const otherPage = await otherPhone.newPage();
   await createSession(otherPhone, otherVolunteer);
-  await otherPage.goto("/app/more");
+  await otherPage.goto("/app/");
+  const contactAnswer = otherPage.waitForResponse((r) => r.url().includes("/api/contact"));
+  await otherPage.getByRole("link", { name: "Meer" }).click();
+  await contactAnswer;
   await expect(otherPage.getByRole("button", { name: "Log uit" })).toBeVisible();
   await expect(otherPage.getByRole("link", { name: "Contact" })).toHaveCount(0);
   await otherPage.goto("/app/more/contact");
   await expect(otherPage.getByText("Er zijn nog geen links ingesteld.")).toBeVisible();
+
+  await otherPhone.close();
+  await phone.close();
+  await portal.close();
 });

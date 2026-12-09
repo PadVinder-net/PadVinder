@@ -12,7 +12,8 @@ import { useState } from "react";
 import { useLocation } from "react-router";
 
 /**
- * "Werkt de app niet goed?" in the header bar, next to the name, for everyone who sees the portal: the form in a modal.
+ * "Werkt de app niet goed?" in the header bar, next to the name, for everyone who sees the portal:
+ * the form in a modal.
  * The modal's content is new on every opening, so the box starts unticked and the text empty.
  */
 export function ReportProblemButton({ me }: { me: NonNullable<GetMeResponse> }) {
