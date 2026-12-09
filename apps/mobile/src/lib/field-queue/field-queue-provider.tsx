@@ -19,8 +19,9 @@ import {
 } from "react";
 import { useConnection } from "../../hooks/use-connection";
 import { createFieldQueue, type FieldQueue } from "./field-queue";
-import type { FieldQueueItem } from "./queue-item";
-import { openFieldQueueStore } from "./queue-store";
+import type { FieldQueueItem, SentCopy } from "./queue-item";
+import { openFieldQueueStore, type FieldQueueStore } from "./queue-store";
+import { answeredAtOf } from "./sent-copies";
 
 /** A request that hangs would hold the queue, and the lock of every other tab, until it ends. */
 const SEND_TIMEOUT_MS = 20_000;
@@ -39,9 +40,7 @@ async function send(request: FieldQueueItem["request"]) {
         (body: unknown) => apiErrorCode(body),
         () => null,
       );
-  const date = Date.parse(response.headers.get("date") ?? "");
-  const answeredAt = Number.isNaN(date) ? null : new Date(date).toISOString();
-  return { status: response.status, code, answeredAt };
+  return { status: response.status, code, answeredAt: answeredAtOf(response) };
 }
 
 export type FieldQueueValue = {
@@ -54,6 +53,8 @@ export type FieldQueueValue = {
   loaded: boolean;
   enqueue(item: FieldQueueItem): Promise<void>;
   remove(itemId: string): Promise<void>;
+  /** Writes a copy to the kept log; one copy per `id`, so a resend writes it again in place. */
+  keep(copy: SentCopy): Promise<void>;
 };
 
 const missingProvider = () => Promise.reject(new Error("No FieldQueueProvider"));
@@ -67,6 +68,7 @@ const FieldQueueContext = createContext<FieldQueueValue>({
   loaded: true,
   enqueue: missingProvider,
   remove: missingProvider,
+  keep: missingProvider,
 });
 
 export function useFieldQueue(): FieldQueueValue {
@@ -89,6 +91,7 @@ export function FieldQueueProvider({
   const [items, setItems] = useState<FieldQueueItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const queue = useRef<Promise<FieldQueue> | null>(null);
+  const storeRef = useRef<Promise<FieldQueueStore> | null>(null);
   // A failure of the queue goes to Sentry as the error alone: never an item or its body.
   const kick = () =>
     void queue.current?.then((current) => current.kick()).catch(captureHandledError);
@@ -126,6 +129,9 @@ export function FieldQueueProvider({
       });
       return { store, queue: created, refresh };
     });
+    storeRef.current = opened.then(({ store }) => store);
+    // Reported through `queue.current` below; `keep` rejects to its caller.
+    storeRef.current.catch(() => {});
     queue.current = opened.then(({ queue: created, refresh }) => {
       if (!closed) {
         refresh();
@@ -151,6 +157,7 @@ export function FieldQueueProvider({
     return () => {
       closed = true;
       queue.current = null;
+      storeRef.current = null;
       document.removeEventListener("visibilitychange", onVisible);
       // The store closes once a send in progress has ended, as that send still writes to it.
       void opened.then(
@@ -182,6 +189,11 @@ export function FieldQueueProvider({
       async remove(itemId) {
         if (!queue.current) throw new Error("The field queue is closed");
         await (await queue.current).remove(itemId);
+      },
+      async keep(copy) {
+        if (copy.accountId !== accountId) throw new Error("The copy belongs to another account");
+        if (!storeRef.current) throw new Error("The field queue is closed");
+        await (await storeRef.current).keep(copy);
       },
     }),
     [items, online, loaded, accountId],

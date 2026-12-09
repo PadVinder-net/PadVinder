@@ -246,3 +246,49 @@ test("forgetRunningRound empties the cached running round only when it is that r
   forgetRunningRound(queryClient, roundId);
   expect(queryClient.getQueryData(getRunningRoundQueryKey())).toEqual({ round: null });
 });
+
+test("usePassSafetyTest calls onSent with the body and the answer's Date, before onPassed", async () => {
+  mockApi({
+    "POST /api/safety-clearances": () =>
+      Response.json(clearance, {
+        status: 201,
+        headers: { date: "Tue, 08 Dec 2026 10:00:00 GMT" },
+      }),
+  });
+  const order: string[] = [];
+  const onSent = vi.fn(() => void order.push("sent"));
+  const onPassed = vi.fn(() => void order.push("passed"));
+  const { result } = setup(() => usePassSafetyTest({ onSent, onPassed }));
+  const body = {
+    id: "0192f3c0-0000-7000-8000-000000000007",
+    testVersion: 1,
+    passedAt: clearance.passedAt,
+    answers: [],
+  };
+  await act(() => result.current.mutateAsync(body));
+  expect(onSent).toHaveBeenCalledWith({ body, answeredAt: "2026-12-08T10:00:00.000Z" });
+  expect(order).toEqual(["sent", "passed"]);
+});
+
+test("usePassSafetyTest does not call onSent for a refused pass", async () => {
+  mockApi({
+    "POST /api/safety-clearances": () =>
+      Response.json(
+        { statusCode: 400, error: "Bad Request", message: "x", code: "invalid_request" },
+        { status: 400 },
+      ),
+  });
+  const onSent = vi.fn();
+  const { result } = setup(() => usePassSafetyTest({ onSent }));
+  await act(() =>
+    result.current
+      .mutateAsync({
+        id: "0192f3c0-0000-7000-8000-000000000007",
+        testVersion: 1,
+        passedAt: clearance.passedAt,
+        answers: [],
+      })
+      .catch(() => {}),
+  );
+  expect(onSent).not.toHaveBeenCalled();
+});
