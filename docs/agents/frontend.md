@@ -1,6 +1,6 @@
 # Frontend: portal and app
 
-Read this before touching the portal's layout, navigation or pages, the app's layout, the passkey modal in the apps, forwarding between app and portal, PWA device features, or app icons and shadcn/ui.
+Read this before touching the portal's layout, navigation or pages, the app's layout, the passkey modal in the apps, forwarding between app and portal, the staging ribbon, PWA device features, or app icons and shadcn/ui.
 
 See also [AGENTS.md](../../AGENTS.md), [permissions.md](permissions.md), [auth.md](auth.md), [testing.md](testing.md), [drains.md](drains.md), [transects.md](transects.md).
 
@@ -23,6 +23,10 @@ The coordinator's request mail links to the app's address, `{origin}/app/more/me
 - A phone is `isPhoneScreen(window.screen)` (`packages/ui/src/lib/is-phone.ts`): the screen's shorter side under 600 CSS pixels, so a narrow laptop window is not one.
 - A build serves both apps from one origin. Under the dev servers the other app's port comes from the Vite defines `__PORTAL_DEV_PORT__` (mobile) and `__APP_DEV_PORT__` (portal), `null` in a build.
 - `e2e/portal-membership-requests.spec.ts` follows the link on a laptop and a phone.
+
+## Staging ribbon
+
+Both apps show a purple "STAGING" ribbon, fixed in the window's top-right corner, when `GET /api/version` answers `environment: "staging"` (`PADVINDER_ENVIRONMENT`). The environment comes from the API, not the build: one release tarball runs on staging and production. `EnvironmentRibbon` in `packages/ui` draws it and lets taps through; `StagingRibbon` in each app (`apps/mobile/src/components/`, `apps/portal/src/layout/`) asks the API and sits outside the crash boundary and the version gate.
 
 ## The app's layout
 

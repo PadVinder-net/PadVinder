@@ -856,6 +856,7 @@ export type UpdateSpeciesRequestInput = {
 export type VersionResponseInput = {
     minimumAppVersion: string;
     commit: string;
+    environment: 'production' | 'staging' | 'development';
 };
 
 export type AppMapDrainTransectInput = {
@@ -1761,6 +1762,7 @@ export type UpdateSpeciesRequest = {
 export type VersionResponse = {
     minimumAppVersion: string;
     commit: string;
+    environment: 'production' | 'staging' | 'development';
 };
 
 export type AppMapDrainTransect = {
