@@ -13,7 +13,7 @@ export function SpeciesTile({ name, picture, alive, dead, onChange }: SpeciesTil
     <div
       role="group"
       aria-label={name}
-      className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-muted [--tile-inset:0.5rem] [--tile-radius:1rem]"
+      className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-muted [--tile-inset:0.5rem] [--tile-radius:1rem]"
     >
       <img src={picture} alt="" className="absolute inset-0 size-full object-cover object-top" />
       {/* As high as its content, so a one-line name shows more of the picture. The gradient and
