@@ -1,15 +1,17 @@
-import { isEmailAddress } from "@padvinder/contracts";
+import { isEmailAddress, isWhatsappInviteUrl } from "@padvinder/contracts";
 import { useState, type SubmitEvent } from "react";
 import { FieldError, WideButton, inputClass, labelClass } from "../login/form-parts";
 import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { TextField, invalidEmailMessage, nameProblem } from "./field";
+import { TextField, invalidEmailMessage, invalidWhatsappLinkMessage, nameProblem } from "./field";
 
 export type WorkingGroupFormValues = {
   organizationId: string;
   name: string;
   city: string;
   coordinatorEmail: string;
+  /** Only in edit mode; empty is `null`. */
+  whatsappGroupUrl?: string | null;
 };
 
 export type WorkingGroupFormProps = {
@@ -17,17 +19,22 @@ export type WorkingGroupFormProps = {
   organizations: { id: string; name: string }[];
   /** The address of the person who is logged in; the first coordinator starts as them. */
   ownEmail: string;
-  initial?: { name: string; city: string };
+  initial?: { name: string; city: string; whatsappGroupUrl?: string | null };
   /** Called with trimmed values; `coordinatorEmail` is `""` when editing. */
   onSubmit(values: WorkingGroupFormValues): void;
   pending: boolean;
   /** Messages from the server, in Dutch, per field. */
-  fieldErrors?: { name?: string; city?: string; coordinatorEmail?: string };
+  fieldErrors?: Problems;
   /** A message from the server, in Dutch. */
   error?: string;
 };
 
-type Problems = { name?: string; city?: string; coordinatorEmail?: string };
+type Problems = {
+  name?: string;
+  city?: string;
+  coordinatorEmail?: string;
+  whatsappGroupUrl?: string;
+};
 
 export function WorkingGroupForm({
   mode,
@@ -43,6 +50,7 @@ export function WorkingGroupForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [city, setCity] = useState(initial?.city ?? "");
   const [coordinatorEmail, setCoordinatorEmail] = useState(ownEmail);
+  const [whatsappGroupUrl, setWhatsappGroupUrl] = useState(initial?.whatsappGroupUrl ?? "");
   const [problems, setProblems] = useState<Problems>({});
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -52,6 +60,9 @@ export function WorkingGroupForm({
       name: name.trim(),
       city: city.trim(),
       coordinatorEmail: mode === "create" ? coordinatorEmail.trim() : "",
+      ...(mode === "edit"
+        ? { whatsappGroupUrl: whatsappGroupUrl.trim() === "" ? null : whatsappGroupUrl.trim() }
+        : {}),
     };
     const found: Problems = {
       name: nameProblem(values.name, "naam"),
@@ -60,9 +71,13 @@ export function WorkingGroupForm({
         mode === "create" && !isEmailAddress(values.coordinatorEmail)
           ? invalidEmailMessage
           : undefined,
+      whatsappGroupUrl:
+        values.whatsappGroupUrl && !isWhatsappInviteUrl(values.whatsappGroupUrl)
+          ? invalidWhatsappLinkMessage
+          : undefined,
     };
     setProblems(found);
-    if (found.name || found.city || found.coordinatorEmail) return;
+    if (Object.values(found).some(Boolean)) return;
     onSubmit(values);
   }
 
@@ -113,6 +128,18 @@ export function WorkingGroupForm({
         onChange={setCity}
         message={problems.city ?? fieldErrors?.city}
       />
+      {mode === "edit" ? (
+        <TextField
+          id="working-group-whatsapp-group"
+          name="whatsappGroupUrl"
+          type="url"
+          label="WhatsApp-groep"
+          hint="De uitnodigingslink uit WhatsApp. Alleen leden van deze werkgroep zien hem in de app."
+          value={whatsappGroupUrl}
+          onChange={setWhatsappGroupUrl}
+          message={problems.whatsappGroupUrl ?? fieldErrors?.whatsappGroupUrl}
+        />
+      ) : null}
       {mode === "create" ? (
         <TextField
           id="working-group-coordinator-email"

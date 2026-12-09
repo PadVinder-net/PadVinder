@@ -104,6 +104,7 @@ test("edit mode has no organization and no coordinator field and submits an empt
     name: "Noord",
     city: "Stad",
     coordinatorEmail: "",
+    whatsappGroupUrl: null,
   });
 });
 
@@ -124,4 +125,42 @@ test("markup in a name is shown as text", () => {
   setup({ mode: "edit", initial: { name: "<b>Noord</b>", city: "Stad" } });
   expect(name()).toHaveValue("<b>Noord</b>");
   expect(document.querySelector("b")).toBeNull();
+});
+
+const group = () => screen.getByRole("textbox", { name: "WhatsApp-groep" });
+
+test("create mode has no group link field", () => {
+  setup();
+  expect(screen.queryByRole("textbox", { name: "WhatsApp-groep" })).toBeNull();
+});
+
+test("edit mode shows the group link with its hint and submits it trimmed, or null when emptied", async () => {
+  const onSubmit = setup({
+    mode: "edit",
+    initial: { name: "Noord", city: "Stad", whatsappGroupUrl: "https://chat.whatsapp.com/Oud" },
+  });
+  expect(group()).toHaveValue("https://chat.whatsapp.com/Oud");
+  expect(group()).toHaveAttribute("type", "url");
+  expect(group()).toHaveAccessibleDescription(
+    "De uitnodigingslink uit WhatsApp. Alleen leden van deze werkgroep zien hem in de app.",
+  );
+  await userEvent.clear(group());
+  await userEvent.type(group(), " https://chat.whatsapp.com/Nieuw ");
+  await userEvent.click(save());
+  expect(onSubmit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ whatsappGroupUrl: "https://chat.whatsapp.com/Nieuw" }),
+  );
+  await userEvent.clear(group());
+  await userEvent.click(save());
+  expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ whatsappGroupUrl: null }));
+});
+
+test("a link that is not WhatsApp's shows its text and does not submit", async () => {
+  const onSubmit = setup({ mode: "edit", initial: { name: "Noord", city: "Stad" } });
+  await userEvent.type(group(), "https://wa.me/31600000000");
+  await userEvent.click(save());
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.",
+  );
 });
