@@ -39,7 +39,7 @@ test.each([
 
 Carla heeft je toegevoegd aan werkgroep Noord in PadVinder.
 
-Open PadVinder en log in met dit e-mailadres:
+Open PadVinder en log in met dit e-mailadres (noor@example.test):
 ${appUrl}
 
 Klopt dit niet? Neem contact op met contact@example.test.`,
@@ -60,7 +60,7 @@ Klopt dit niet? Neem contact op met contact@example.test.`,
 
 Je bent toegevoegd aan werkgroep Noord in PadVinder.
 
-Open PadVinder en log in met dit e-mailadres:
+Open PadVinder en log in met dit e-mailadres (noor@example.test):
 ${appUrl}
 
 Klopt dit niet? Neem contact op met contact@example.test.`,
@@ -81,7 +81,7 @@ Klopt dit niet? Neem contact op met contact@example.test.`,
 
 Carla heeft je toegevoegd aan werkgroep Noord in PadVinder.
 
-Open PadVinder en log in met dit e-mailadres:
+Open PadVinder en log in met dit e-mailadres (noor@example.test):
 ${appUrl}`,
   },
   {
@@ -100,7 +100,7 @@ ${appUrl}`,
 
 Carla heeft je coördinator gemaakt van werkgroep Noord in PadVinder.
 
-Open het portaal en log in met dit e-mailadres:
+Open het portaal en log in met dit e-mailadres (noor@example.test):
 ${portalUrl}
 
 Klopt dit niet? Neem contact op met contact@example.test.`,
@@ -121,7 +121,7 @@ Klopt dit niet? Neem contact op met contact@example.test.`,
 
 Je bent coördinator van werkgroep Noord in PadVinder.
 
-Open het portaal en log in met dit e-mailadres:
+Open het portaal en log in met dit e-mailadres (noor@example.test):
 ${portalUrl}`,
   },
   {
@@ -166,7 +166,7 @@ Wil je dat niet? Dan hoef je niets te doen.`,
 
 Je bent beheerder van Paddentrek Voorbeeldstad in PadVinder.
 
-Open het portaal en log in met dit e-mailadres:
+Open het portaal en log in met dit e-mailadres (noor@example.test):
 ${portalUrl}`,
   },
 ])("$name", ({ mail, kind, block }) => {
