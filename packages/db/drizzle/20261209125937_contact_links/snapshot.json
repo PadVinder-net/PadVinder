@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "869dacc2-7ab6-4328-b3c0-a34a20bcf7b8",
+  "prevIds": [
+    "54d5d5bc-f974-47cd-8a5d-0d6901424cd7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organizations",
+        "website_url"
+      ],
+      "writes": [
+        "s|col|public.organizations.website_url",
+        "n|col|public.organizations.website_url",
+        "e|col|public.organizations.website_url"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organizations",
+        "whatsapp_community_url"
+      ],
+      "writes": [
+        "s|col|public.organizations.whatsapp_community_url",
+        "n|col|public.organizations.whatsapp_community_url",
+        "e|col|public.organizations.whatsapp_community_url"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "working_groups",
+        "whatsapp_group_url"
+      ],
+      "writes": [
+        "s|col|public.working_groups.whatsapp_group_url",
+        "n|col|public.working_groups.whatsapp_group_url",
+        "e|col|public.working_groups.whatsapp_group_url"
+      ],
+      "reads": [
+        "n|tbl|public.working_groups",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organizations",
+        "name": "website_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organizations",
+        "name": "whatsapp_community_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "working_groups",
+        "name": "whatsapp_group_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -27,7 +27,10 @@ export const organizations = pgTable(
     id: id(),
     name: text("name").notNull(),
     // The address people are told to write to when something is wrong. Never in the audit log.
+    // The same for the WhatsApp links: invite links work as invitations, never in the audit log.
     contactEmail: text("contact_email"),
+    websiteUrl: text("website_url"),
+    whatsappCommunityUrl: text("whatsapp_community_url"),
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex("organizations_name_key").on(lower(table.name))],
@@ -45,6 +48,7 @@ export const workingGroups = pgTable(
       .references(() => organizations.id),
     name: text("name").notNull(),
     city: text("city").notNull(),
+    whatsappGroupUrl: text("whatsapp_group_url"),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
