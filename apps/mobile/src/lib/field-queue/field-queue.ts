@@ -1,12 +1,17 @@
 import type { CreateDrainCheckRequest, StartRoundRequest } from "@padvinder/contracts";
 import { stopRoundPath } from "./field-writes";
-import type { FieldQueueItem } from "./queue-item";
+import { KEEP_SENT_DAYS, type FieldQueueItem } from "./queue-item";
 import { classifyAnswer } from "./queue-outcome";
 import type { FieldQueueStore } from "./queue-store";
 
 const LOCK_NAME = "padvinder-field-queue";
 
-type Answer = { status: number; code: string | null };
+type Answer = {
+  status: number;
+  code: string | null;
+  /** The server's `Date` header as ISO 8601; `null` when the answer had none. */
+  answeredAt: string | null;
+};
 
 export type FieldQueueDeps = {
   store: FieldQueueStore;
@@ -130,8 +135,9 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
       const result = classifyAnswer(answer.status, answer.code);
       switch (result) {
         case "done":
-          await store.delete(next.id);
+          await store.complete(next.id, answer.answeredAt ?? new Date().toISOString());
           deps.onChange();
+          await pruneKept(account);
           deps.onDone(next);
           break;
         case "refused":
@@ -149,6 +155,13 @@ export function createFieldQueue(deps: FieldQueueDeps): FieldQueue {
       }
       if (session !== mine) return;
     }
+  }
+
+  // Keeping copies is a side job: a failed prune must not stop the sending.
+  async function pruneKept(account: string) {
+    try {
+      await store.pruneSent(account, new Date(Date.now() - KEEP_SENT_DAYS * 86_400_000));
+    } catch {}
   }
 
   /**

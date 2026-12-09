@@ -39,7 +39,9 @@ async function send(request: FieldQueueItem["request"]) {
         (body: unknown) => apiErrorCode(body),
         () => null,
       );
-  return { status: response.status, code };
+  const date = Date.parse(response.headers.get("date") ?? "");
+  const answeredAt = Number.isNaN(date) ? null : new Date(date).toISOString();
+  return { status: response.status, code, answeredAt };
 }
 
 export type FieldQueueValue = {

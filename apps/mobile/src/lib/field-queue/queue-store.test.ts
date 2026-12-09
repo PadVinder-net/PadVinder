@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forceCloseDatabase } from "fake-indexeddb";
 import { deleteDB, openDB } from "idb";
-import { FIELD_QUEUE_DB, FIELD_QUEUE_DB_VERSION, type FieldQueueItem } from "./queue-item";
+import {
+  FIELD_QUEUE_DB,
+  FIELD_QUEUE_DB_VERSION,
+  type FieldQueueItem,
+  type SentCopy,
+} from "./queue-item";
 import { openFieldQueueStore, type FieldQueueStore } from "./queue-store";
 
 function item(id: string, accountId = "account-1"): FieldQueueItem {
@@ -16,6 +21,18 @@ function item(id: string, accountId = "account-1"): FieldQueueItem {
     state: "waiting",
     attempts: 0,
     refusal: null,
+  };
+}
+
+function copy(id: string, answeredAt: string, accountId = "account-1"): SentCopy {
+  return {
+    id,
+    format: 1,
+    accountId,
+    kind: "drainCheck.create",
+    request: { method: "POST", path: "/api/drain-checks", body: { id } },
+    queuedAt: "2027-03-01T20:00:00.000Z",
+    answeredAt,
   };
 }
 
@@ -109,5 +126,86 @@ describe("field queue store", () => {
 
     const later = await openDB(FIELD_QUEUE_DB, FIELD_QUEUE_DB_VERSION + 1);
     later.close();
+  });
+
+  it("upgrading from version 1 keeps the items", async () => {
+    const old = await openDB(FIELD_QUEUE_DB, 1, {
+      upgrade(db) {
+        const items = db.createObjectStore("items", { keyPath: "id" });
+        items.createIndex("byAccount", ["accountId", "id"]);
+      },
+    });
+    await old.put("items", item("a"));
+    await old.put("items", item("b"));
+    old.close();
+
+    const store = await open();
+    expect((await store.list("account-1")).map((i) => i.id)).toEqual(["a", "b"]);
+    expect(await store.listSent("account-1")).toEqual([]);
+  });
+
+  it("complete moves an item in one transaction", async () => {
+    const store = await open();
+    const queued = item("a");
+    await store.put(queued);
+
+    await store.complete("a", "2027-03-12T20:15:00.000Z");
+
+    expect(await store.get("a")).toBeUndefined();
+    expect(await store.listSent("account-1")).toEqual([
+      {
+        id: "a",
+        format: 1,
+        accountId: "account-1",
+        kind: queued.kind,
+        request: queued.request,
+        queuedAt: queued.queuedAt,
+        answeredAt: "2027-03-12T20:15:00.000Z",
+      },
+    ]);
+  });
+
+  it("complete does nothing for a missing item", async () => {
+    const store = await open();
+    await store.complete("missing", "2027-03-12T20:15:00.000Z");
+    expect(await store.listSent("account-1")).toEqual([]);
+  });
+
+  it("copies are per account", async () => {
+    const store = await open();
+    await store.keep(copy("a", "2027-03-12T20:00:00.000Z"));
+    await store.keep(copy("b", "2027-03-12T20:00:00.000Z", "account-2"));
+
+    expect((await store.listSent("account-1")).map((c) => c.id)).toEqual(["a"]);
+    expect((await store.listSent("account-2")).map((c) => c.id)).toEqual(["b"]);
+  });
+
+  it("pruneSent removes copies answered before the time", async () => {
+    const store = await open();
+    await store.keep(copy("a", "2027-03-01T00:00:00.000Z"));
+    await store.keep(copy("b", "2027-03-10T00:00:00.000Z"));
+    await store.keep(copy("c", "2027-03-01T00:00:00.000Z", "account-2"));
+
+    const removed = await store.pruneSent("account-1", new Date("2027-03-05T00:00:00.000Z"));
+
+    expect(removed).toBe(1);
+    expect((await store.listSent("account-1")).map((c) => c.id)).toEqual(["b"]);
+    expect((await store.listSent("account-2")).map((c) => c.id)).toEqual(["c"]);
+  });
+
+  it("markers round-trip per account", async () => {
+    const store = await open();
+    expect(await store.getMarker("account-1")).toBeUndefined();
+    await store.putMarker({ accountId: "account-1", dataRestoreId: "restore-1" });
+    await store.putMarker({ accountId: "account-2", dataRestoreId: null });
+
+    expect(await store.getMarker("account-1")).toEqual({
+      accountId: "account-1",
+      dataRestoreId: "restore-1",
+    });
+    expect(await store.getMarker("account-2")).toEqual({
+      accountId: "account-2",
+      dataRestoreId: null,
+    });
   });
 });

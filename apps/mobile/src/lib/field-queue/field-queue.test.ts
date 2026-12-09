@@ -5,7 +5,7 @@ import { FIELD_QUEUE_DB, type FieldQueueItem } from "./queue-item";
 import { openFieldQueueStore, type FieldQueueStore } from "./queue-store";
 
 type Request = FieldQueueItem["request"];
-type Answer = { status: number; code: string | null };
+type Answer = { status: number; code: string | null; answeredAt?: string | null };
 
 let sequence = 0;
 
@@ -111,7 +111,8 @@ function setup(
     store,
     send: async (request) => {
       sent.push(request);
-      return answer(request);
+      const answered = await answer(request);
+      return { ...answered, answeredAt: answered.answeredAt ?? null };
     },
     locks: options.locks,
     onChange: () => {},
@@ -161,6 +162,73 @@ describe("field queue", () => {
     expect(done).toEqual([a.id, b.id, c.id]);
     expect(most).toBe(1);
     expect(await store.list("account-1")).toEqual([]);
+  });
+
+  it("a 2xx keeps a copy with the server's time", async () => {
+    const { queue } = setup(() => ({
+      status: 201,
+      code: null,
+      answeredAt: "2027-03-12T20:15:00.000Z",
+    }));
+    const queued = check();
+    await putAll(queued);
+
+    void queue.start("account-1");
+    await queue.kick();
+
+    expect(await store.list("account-1")).toEqual([]);
+    expect(await store.listSent("account-1")).toEqual([
+      {
+        id: queued.id,
+        format: 1,
+        accountId: "account-1",
+        kind: queued.kind,
+        request: queued.request,
+        queuedAt: queued.queuedAt,
+        answeredAt: "2027-03-12T20:15:00.000Z",
+      },
+    ]);
+  });
+
+  it("takes the phone's time when the answer has none", async () => {
+    const { queue } = setup(() => ({ status: 201, code: null }));
+    await putAll(check());
+
+    void queue.start("account-1");
+    await queue.kick();
+
+    const [kept] = await store.listSent("account-1");
+    expect(Number.isNaN(Date.parse(kept!.answeredAt))).toBe(false);
+  });
+
+  it("prunes the account's copies older than 14 days after a send", async () => {
+    const old = new Date(Date.now() - 15 * 86_400_000).toISOString();
+    await store.keep({
+      id: "old",
+      format: 1,
+      accountId: "account-1",
+      kind: "drainCheck.create",
+      request: { method: "POST", path: "/api/drain-checks", body: {} },
+      queuedAt: old,
+      answeredAt: old,
+    });
+    const { queue } = setup(() => ({ status: 201, code: null }));
+    await putAll(check());
+
+    void queue.start("account-1");
+    await queue.kick();
+
+    expect((await store.listSent("account-1")).map((c) => c.id)).not.toContain("old");
+  });
+
+  it("a refused item makes no copy", async () => {
+    const { queue } = setup(() => ({ status: 403, code: "safety_test_required" }));
+    await putAll(check());
+
+    void queue.start("account-1");
+    await queue.kick();
+
+    expect(await store.listSent("account-1")).toEqual([]);
   });
 
   it("a network error or a 503 keeps the item and tries again after 2, 4, 8, 16, then 30 seconds", async () => {
