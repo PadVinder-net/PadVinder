@@ -11,3 +11,10 @@ test.each(["production", "development", undefined] as const)("%s shows nothing",
   const { container } = render(<EnvironmentRibbon environment={environment} />);
   expect(container).toBeEmptyDOMElement();
 });
+
+test("compact is a 20×20 corner that still names staging", () => {
+  render(<EnvironmentRibbon environment="staging" compact />);
+  const label = screen.getByText("STAGING");
+  expect(label).toHaveClass("sr-only");
+  expect(label.parentElement).toHaveClass("size-5");
+});
