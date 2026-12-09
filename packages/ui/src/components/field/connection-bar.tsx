@@ -5,6 +5,10 @@ export type ConnectionBarCounts = {
   waitingCheckCount: number;
   refusedCheckCount: number;
   refusedRoundCount: number;
+  /** True while the app sends its kept copies again after a restore. */
+  replaying: boolean;
+  /** The checks among those copies still to send. */
+  replayCheckCount: number;
 };
 
 export type ConnectionBarProps = ConnectionBarCounts & { onOpenRefused(): void };
@@ -31,9 +35,13 @@ export function connectionBarText(counts: ConnectionBarCounts): ConnectionBarTex
   if (counts.refusedRoundCount > 0) {
     return { kind: "refused", title: "Je ronde is niet bewaard", subtitle: null };
   }
-  if (counts.online && counts.waitingCount === 0) return null;
-  const subtitle =
-    counts.waitingCheckCount > 0
+  if (counts.online && counts.waitingCount === 0 && !counts.replaying) return null;
+  // While a replay runs the queue waits for its lock, so the replay's count is what moves.
+  const subtitle = counts.replaying
+    ? counts.replayCheckCount > 0
+      ? checksText(counts.replayCheckCount, "opnieuw versturen", "opnieuw versturen")
+      : null
+    : counts.waitingCheckCount > 0
       ? checksText(counts.waitingCheckCount, "nog te versturen", "nog te versturen")
       : null;
   return counts.online

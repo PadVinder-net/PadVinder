@@ -17,10 +17,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { RunningRoundResponse } from "@padvinder/contracts";
 import { useConnection } from "../../hooks/use-connection";
+import { ownRunningRound } from "../../screens/round/use-reopen-running-round";
 import { createFieldQueue, type FieldQueue } from "./field-queue";
-import type { FieldQueueItem, SentCopy } from "./queue-item";
+import { KEEP_SENT_DAYS, type FieldQueueItem, type SentCopy } from "./queue-item";
 import { openFieldQueueStore, type FieldQueueStore } from "./queue-store";
+import { createReplay } from "./replay";
 import { answeredAtOf } from "./sent-copies";
 
 /** A request that hangs would hold the queue, and the lock of every other tab, until it ends. */
@@ -43,6 +46,23 @@ async function send(request: FieldQueueItem["request"]) {
   return { status: response.status, code, answeredAt: answeredAtOf(response) };
 }
 
+type DataRestore = { id: string; backupTakenAt: string };
+
+/** True when the person has a round running, or when that cannot be told now: then the replay
+ *  waits for its next trigger. */
+async function hasRunningRound(store: FieldQueueStore, accountId: string): Promise<boolean> {
+  try {
+    const response = await requestApi("/api/me/running-round", {
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    if (!response.ok) return true;
+    const { round } = (await response.json()) as RunningRoundResponse;
+    return ownRunningRound(round, await store.list(accountId)) !== null;
+  } catch {
+    return true;
+  }
+}
+
 export type FieldQueueValue = {
   items: FieldQueueItem[];
   waiting: FieldQueueItem[];
@@ -55,6 +75,8 @@ export type FieldQueueValue = {
   remove(itemId: string): Promise<void>;
   /** Writes a copy to the kept log; one copy per `id`, so a resend writes it again in place. */
   keep(copy: SentCopy): Promise<void>;
+  /** While the kept copies are sent again after a restore: the checks among them still to send. */
+  replay: { checksLeft: number } | null;
 };
 
 const missingProvider = () => Promise.reject(new Error("No FieldQueueProvider"));
@@ -69,6 +91,7 @@ const FieldQueueContext = createContext<FieldQueueValue>({
   enqueue: missingProvider,
   remove: missingProvider,
   keep: missingProvider,
+  replay: null,
 });
 
 export function useFieldQueue(): FieldQueueValue {
@@ -79,12 +102,16 @@ export function useFieldQueue(): FieldQueueValue {
  * The field queue of one account. Mount it with `key={accountId}`, so another account gets a
  * queue of its own. It sends from mount on, and again when the connection is back or the app is
  * visible again; then it also reads the store again, as another tab may have changed it.
+ * It sends the kept copies again after a new `dataRestore` (the replay), at the same moments, when
+ * `dataRestore` changes, and after a round's stop was sent.
  */
 export function FieldQueueProvider({
   accountId,
+  dataRestore,
   children,
 }: {
   accountId: string;
+  dataRestore: DataRestore | null;
   children: ReactNode;
 }) {
   const queryClient = useQueryClient();
@@ -92,14 +119,24 @@ export function FieldQueueProvider({
   const [loaded, setLoaded] = useState(false);
   const queue = useRef<Promise<FieldQueue> | null>(null);
   const storeRef = useRef<Promise<FieldQueueStore> | null>(null);
+  const [replay, setReplay] = useState<{ checksLeft: number } | null>(null);
+  const dataRestoreRef = useRef(dataRestore);
+  dataRestoreRef.current = dataRestore;
+  const runReplay = useRef<() => void>(() => {});
   // A failure of the queue goes to Sentry as the error alone: never an item or its body.
   const kick = () =>
     void queue.current?.then((current) => current.kick()).catch(captureHandledError);
-  const { online, reportNetwork } = useConnection({ onBackOnline: kick });
+  const { online, reportNetwork } = useConnection({
+    onBackOnline: () => {
+      kick();
+      runReplay.current();
+    },
+  });
 
   useEffect(() => {
     let closed = false;
     let version = 0;
+    let replaying: Promise<void> | null = null;
     const opened = openFieldQueueStore().then((store) => {
       const refresh = () => {
         const mine = ++version;
@@ -118,6 +155,7 @@ export function FieldQueueProvider({
         locks: navigator.locks,
         onChange: refresh,
         onDone(item) {
+          if (item.kind === "round.stop") runReplay.current();
           void Promise.all([
             refetchAppMap(queryClient),
             refetchRounds(queryClient),
@@ -127,6 +165,29 @@ export function FieldQueueProvider({
         onNetwork: reportNetwork,
         onLoggedOut: () => void refetchMe(queryClient),
       });
+      const replayer = createReplay({
+        store,
+        send,
+        locks: navigator.locks,
+        runningRound: () => hasRunningRound(store, accountId),
+        report: captureHandledError,
+        onProgress(progress) {
+          if (!closed) setReplay(progress);
+        },
+        onLoggedOut: () => void refetchMe(queryClient),
+      });
+      // A run in progress is joined; when the restore changed meanwhile, one more run follows.
+      runReplay.current = () => {
+        if (closed || replaying) return;
+        const target = dataRestoreRef.current;
+        replaying = replayer
+          .run(accountId, target)
+          .then(() => {}, captureHandledError)
+          .finally(() => {
+            replaying = null;
+            if (dataRestoreRef.current?.id !== target?.id) runReplay.current();
+          });
+      };
       return { store, queue: created, refresh };
     });
     storeRef.current = opened.then(({ store }) => store);
@@ -139,6 +200,12 @@ export function FieldQueueProvider({
       }
       return created;
     });
+    // Copies are also removed after each send; this removes those of days without a send.
+    void opened
+      .then(({ store }) =>
+        store.pruneSent(accountId, new Date(Date.now() - KEEP_SENT_DAYS * 86_400_000)),
+      )
+      .then(() => runReplay.current(), captureHandledError);
     // Without a store nothing is sent; `enqueue` and `remove` still reject to their caller.
     queue.current.catch((err: unknown) => {
       captureHandledError(err);
@@ -152,19 +219,20 @@ export function FieldQueueProvider({
         () => {},
       );
       kick();
+      runReplay.current();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       closed = true;
       queue.current = null;
       storeRef.current = null;
+      runReplay.current = () => {};
       document.removeEventListener("visibilitychange", onVisible);
       // The store closes once a send in progress has ended, as that send still writes to it.
       void opened.then(
         ({ store, queue: created }) => {
           created.stop();
-          void created
-            .kick()
+          void Promise.all([created.kick().catch(() => {}), replaying])
             .catch(() => {})
             .finally(() => store.close());
         },
@@ -174,6 +242,8 @@ export function FieldQueueProvider({
     // `kick` reads the ref; `reportNetwork` and the query client never change.
   }, [accountId]);
 
+  useEffect(() => runReplay.current(), [dataRestore?.id]);
+
   const value = useMemo<FieldQueueValue>(
     () => ({
       items,
@@ -181,6 +251,7 @@ export function FieldQueueProvider({
       refused: items.filter((item) => item.state === "refused"),
       online,
       loaded,
+      replay,
       async enqueue(item) {
         if (item.accountId !== accountId) throw new Error("The item belongs to another account");
         if (!queue.current) throw new Error("The field queue is closed");
@@ -196,7 +267,7 @@ export function FieldQueueProvider({
         await (await storeRef.current).keep(copy);
       },
     }),
-    [items, online, loaded, accountId],
+    [items, online, loaded, accountId, replay],
   );
   return <FieldQueueContext.Provider value={value}>{children}</FieldQueueContext.Provider>;
 }

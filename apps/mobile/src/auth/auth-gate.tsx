@@ -105,7 +105,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
         applicant={me.data ? <ApplicantShell me={me.data} /> : null}
       >
         {me.data ? (
-          <FieldQueueProvider key={me.data.user.id} accountId={me.data.user.id}>
+          <FieldQueueProvider
+            key={me.data.user.id}
+            accountId={me.data.user.id}
+            dataRestore={me.data.dataRestore ?? null}
+          >
             <SafetyGateProvider>{children}</SafetyGateProvider>
           </FieldQueueProvider>
         ) : (

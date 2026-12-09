@@ -26,6 +26,7 @@ function value(): FieldQueueValue {
     enqueue: fakeEnqueue,
     remove: fakeRemove,
     keep: fakeKeep,
+    replay: null,
   };
   return snapshot;
 }

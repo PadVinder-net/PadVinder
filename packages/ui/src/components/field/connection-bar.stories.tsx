@@ -10,6 +10,8 @@ const meta = {
     waitingCheckCount: 0,
     refusedCheckCount: 0,
     refusedRoundCount: 0,
+    replaying: false,
+    replayCheckCount: 0,
     onOpenRefused: () => {},
   },
   parameters: { layout: "fullscreen" },
@@ -23,3 +25,7 @@ export const Offline: Story = {
 };
 export const Sending: Story = { args: { waitingCount: 1, waitingCheckCount: 1 } };
 export const Refused: Story = { args: { refusedCheckCount: 2 } };
+export const Replaying: Story = { args: { replaying: true, replayCheckCount: 3 } };
+export const ReplayingOffline: Story = {
+  args: { online: false, replaying: true, replayCheckCount: 3 },
+};

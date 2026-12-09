@@ -94,7 +94,7 @@ async function passTest(user: ReturnType<typeof userEvent.setup>) {
   const next = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <FieldQueueProvider accountId={accountId}>
+      <FieldQueueProvider accountId={accountId} dataRestore={null}>
         <SafetyGateProvider>
           <Probe next={next} />
         </SafetyGateProvider>
