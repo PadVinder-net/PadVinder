@@ -354,6 +354,37 @@ test("the organization contact migration applies to a database that holds organi
   }
 });
 
+test("the contact links migration applies to a database that holds organizations and working groups", async () => {
+  const { old, cleanUp } = await migratedBefore("_contact_links");
+  try {
+    await old.pool.query(
+      "insert into organizations (name) values ('Paddentrek Voorbeeldstad'), ('Paddenwerkgroep Fictiefdorp')",
+    );
+    await old.pool.query(
+      "insert into working_groups (organization_id, name, city) select id, 'Voorbeeldwerkgroep', 'Voorbeeldstad' from organizations limit 1",
+    );
+
+    await runMigrations(old.url);
+
+    const orgs = await old.db
+      .select({
+        websiteUrl: organizations.websiteUrl,
+        whatsappCommunityUrl: organizations.whatsappCommunityUrl,
+      })
+      .from(organizations);
+    expect(orgs).toEqual([
+      { websiteUrl: null, whatsappCommunityUrl: null },
+      { websiteUrl: null, whatsappCommunityUrl: null },
+    ]);
+    const groups = await old.db
+      .select({ whatsappGroupUrl: workingGroups.whatsappGroupUrl })
+      .from(workingGroups);
+    expect(groups).toEqual([{ whatsappGroupUrl: null }]);
+  } finally {
+    await cleanUp();
+  }
+});
+
 test("the organization contact migration fails when two names differ only in capitals", async () => {
   const { old, cleanUp } = await migratedBefore("_organization_contact_and_unique_name");
   try {

@@ -231,6 +231,61 @@ test("a taken name keeps the edit open with the text under Naam", async () => {
   expect(screen.getByRole("dialog", { name: "Werkgroep wijzigen" })).toBeVisible();
 });
 
+test("a coordinator sees the group link in full, without Wijzig", async () => {
+  mockFetch(
+    routesFor(coordinatorMeFixture, {
+      "GET /api/managed-working-groups": { workingGroups: [noord] },
+    }),
+  );
+  renderPortal(noordPath);
+  const link = await screen.findByRole("link", { name: noord.whatsappGroupUrl! });
+  expect(link).toHaveAttribute("href", noord.whatsappGroupUrl);
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(link.parentElement).toHaveTextContent(`WhatsApp-groep: ${noord.whatsappGroupUrl}`);
+  expect(screen.queryByRole("button", { name: "Wijzig" })).toBeNull();
+});
+
+test("an admin sees the line and the field; a refused link shows under it; emptying sends null", async () => {
+  const requests = recordRequests();
+  const routes = routesFor(adminMe, {
+    [`PATCH /api/working-groups/${noord.id}`]: errorResponse(400, "invalid_request", [
+      { path: "whatsappGroupUrl", message: "x" },
+    ]),
+  });
+  mockFetch(routes);
+  renderPortal(noordPath);
+  expect(await screen.findByRole("link", { name: noord.whatsappGroupUrl! })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Wijzig" }));
+  const dialog = await screen.findByRole("dialog", { name: "Werkgroep wijzigen" });
+  const field = within(dialog).getByLabelText("WhatsApp-groep");
+  expect(field).toHaveValue(noord.whatsappGroupUrl);
+  await userEvent.clear(field);
+  await userEvent.type(field, "https://chat.whatsapp.com/Nieuw");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
+  await waitFor(() =>
+    expect(field).toHaveAccessibleDescription(
+      expect.stringContaining(
+        "Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.",
+      ),
+    ),
+  );
+  routes[`PATCH /api/working-groups/${noord.id}`] = { ...noord, whatsappGroupUrl: null };
+  await userEvent.clear(field);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
+  expect(await screen.findByText("Werkgroep Noord is gewijzigd.")).toBeVisible();
+  expect(requestsTo(requests, "PATCH", "/api/working-groups").map((r) => r.body)).toEqual([
+    { whatsappGroupUrl: "https://chat.whatsapp.com/Nieuw" },
+    { whatsappGroupUrl: null },
+  ]);
+});
+
+test("a group without a link says WhatsApp-groep: niet ingesteld", async () => {
+  mockFetch(routesFor(adminMe));
+  renderPortal(`/working-groups/${managedWorkingGroupsFixture[1]!.id}`);
+  expect(await screen.findByText("WhatsApp-groep: niet ingesteld")).toBeVisible();
+});
+
 test("Zet uit asks first; confirming sends active false", async () => {
   const requests = recordRequests();
   const routes = routesFor(adminMe, {

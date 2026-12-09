@@ -3,6 +3,7 @@ import { AppLayout } from "./app";
 import { RouteCrash } from "./components/crash";
 import { RootLayout } from "./components/root-layout";
 import { Spinner } from "./components/spinner";
+import { ContactScreen } from "./screens/more/contact-screen";
 import { JoinAnotherScreen } from "./screens/more/join-another-screen";
 import { MoreScreen } from "./screens/more-screen";
 import { MapSpinner } from "./screens/map/map-spinner";
@@ -118,6 +119,7 @@ const screens: RouteObject[] = [
       { path: "membership-requests/:requestId", element: <MembershipRequestScreen /> },
       { path: "members", element: <MembersScreen /> },
       { path: "members/:membershipId", element: <MemberScreen /> },
+      { path: "contact", element: <ContactScreen /> },
       { path: "system", element: <SystemScreen /> },
       { path: "report-problem", element: <ReportProblemScreen /> },
     ],

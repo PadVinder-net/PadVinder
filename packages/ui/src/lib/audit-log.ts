@@ -90,12 +90,16 @@ const sentences: Record<AuditAction, (entry: AuditLogEntry) => string> = {
     `Organisatie gewijzigd: ${parts(
       change(entry, "organizationName") ?? organization(entry),
       entry.details.contactChanged === true && "contactadres gewijzigd",
+      entry.details.websiteChanged === true && "website gewijzigd",
+      entry.details.whatsappCommunityChanged === true &&
+        "link naar de WhatsApp-community gewijzigd",
     )}`,
   "working_group.created": (entry) => `Werkgroep toegevoegd: ${workingGroup(entry)}`,
   "working_group.updated": (entry) =>
     `Werkgroep gewijzigd: ${parts(
       change(entry, "workingGroupName") ?? workingGroup(entry),
       change(entry, "city", "plaats"),
+      entry.details.whatsappGroupChanged === true && "link naar de WhatsApp-groep gewijzigd",
     )}`,
   "working_group.deactivated": (entry) => `Werkgroep uitgezet: ${workingGroup(entry)}`,
   "working_group.activated": (entry) => `Werkgroep aangezet: ${workingGroup(entry)}`,

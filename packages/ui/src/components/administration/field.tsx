@@ -15,6 +15,9 @@ export function nameProblem(value: string, what: "naam" | "plaats"): string | un
 }
 
 export const invalidEmailMessage = "Vul een geldig e-mailadres in.";
+export const invalidWhatsappLinkMessage =
+  "Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.";
+export const invalidWebsiteMessage = "Vul een webadres in dat begint met https://.";
 
 /** A labelled text field with an optional hint and a message under it. */
 export function TextField({
@@ -33,7 +36,7 @@ export function TextField({
   value: string;
   onChange(value: string): void;
   message?: string;
-  type?: "text" | "email";
+  type?: "text" | "email" | "url";
   name: string;
 }) {
   const describedBy =

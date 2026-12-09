@@ -4,13 +4,13 @@ import { createSession } from "./helpers/session.ts";
 
 // Under the dev server Sentry is off and the API has no SENTRY_BROWSER_DSN: it answers 204 for a report.
 
-test("Meld een probleem in the navigation opens the form in a modal", async ({ page }) => {
+test("Werkt de app niet goed? in the navigation opens the form in a modal", async ({ page }) => {
   // Anyone who sees the portal may report, also someone without a role.
   const address = newAddress("portal-report");
   await createSession(page.context(), address, { name: "Anne de Vries" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Meld een probleem" }).click();
-  const dialog = page.getByRole("dialog", { name: "Meld een probleem" });
+  await page.getByRole("button", { name: "Werkt de app niet goed?" }).click();
+  const dialog = page.getByRole("dialog", { name: "Werkt de app niet goed?" });
   await expect(dialog.getByText(address)).toBeVisible();
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
   await dialog.getByLabel("Wat ging er mis?").fill("De pagina bleef leeg.");

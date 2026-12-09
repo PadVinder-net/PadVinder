@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { whatsappInviteUrlSchema } from "./contact";
 import { emailAddressSchema } from "./email";
 
 /** A working group as the portal's administration shows it. */
@@ -13,6 +14,8 @@ export const managedWorkingGroupSchema = z
     memberCount: z.number().int(),
     /** Requests that wait for a decision. */
     pendingRequestCount: z.number().int(),
+    /** The invite link of the group's WhatsApp group; `null` when there is none. */
+    whatsappGroupUrl: z.string().nullable(),
   })
   .meta({ id: "ManagedWorkingGroup" });
 export type ManagedWorkingGroup = z.infer<typeof managedWorkingGroupSchema>;
@@ -44,12 +47,13 @@ export const createWorkingGroupRequestSchema = z
   .meta({ id: "CreateWorkingGroupRequest" });
 export type CreateWorkingGroupRequest = z.infer<typeof createWorkingGroupRequestSchema>;
 
-/** A `PATCH` body: present keys change, absent keys stay. */
+/** A `PATCH` body: present keys change, absent keys stay, `null` empties the WhatsApp link. */
 export const updateWorkingGroupRequestSchema = z
   .strictObject({
     name: workingGroupNameSchema.optional(),
     city: citySchema.optional(),
     active: z.boolean().optional(),
+    whatsappGroupUrl: whatsappInviteUrlSchema.nullable().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Send at least one field",

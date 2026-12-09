@@ -1,5 +1,6 @@
 import {
   applicantMeFixture,
+  contactFixture,
   coordinatorMeFixture,
   healthyFixture,
   meFixture,
@@ -8,7 +9,11 @@ import {
   workingGroupsFixture,
 } from "@padvinder/contracts/fixtures";
 import type { MeResponse } from "@padvinder/contracts";
-import { backgroundRequestMeta, listMembershipRequestsQueryKey } from "@padvinder/api-client";
+import {
+  backgroundRequestMeta,
+  getContactQueryKey,
+  listMembershipRequestsQueryKey,
+} from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
@@ -19,6 +24,7 @@ vi.mock("../../hooks/use-service-worker", () => ({
 }));
 
 const directory = { workingGroups: workingGroupsFixture };
+const noContact = { organizations: [] };
 const group = (name: string) => workingGroupsFixture.find((g) => g.name === name)!;
 const noord = group("Noord");
 const requestsOf = (id: string) => `/api/working-groups/${id}/membership-requests`;
@@ -34,14 +40,18 @@ const menuLinks = async () =>
     .map((link) => link.textContent);
 
 test("a volunteer's menu has Profiel, Veiligheidstoets, Leden and Log uit", async () => {
-  const { calls } = mockFetch({ "/api/me": meFixture, "/api/working-groups": directory });
+  const { calls } = mockFetch({
+    "/api/me": meFixture,
+    "/api/working-groups": directory,
+    "/api/contact": noContact,
+  });
   renderApp("/app/more");
   await waitFor(async () =>
     expect(await menuLinks()).toEqual([
       "Profiel",
       "Veiligheidstoets",
       "Leden",
-      "Meld een probleem",
+      "Werkt de app niet goed?",
     ]),
   );
   expect(screen.getByRole("link", { name: "Profiel" })).toHaveAttribute(
@@ -49,7 +59,7 @@ test("a volunteer's menu has Profiel, Veiligheidstoets, Leden and Log uit", asyn
     "/app/more/profile",
   );
   expect(screen.getByRole("link", { name: "Leden" })).toHaveAttribute("href", "/app/more/members");
-  expect(screen.getByRole("link", { name: "Meld een probleem" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Werkt de app niet goed?" })).toHaveAttribute(
     "href",
     "/app/more/report-problem",
   );
@@ -62,6 +72,7 @@ test("a coordinator's menu shows Aanmeldingen with the count", async () => {
   mockFetch({
     "/api/me": coordinatorMeFixture,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     [requestsOf(noord.id)]: noordRequests,
   });
   renderApp("/app/more");
@@ -74,7 +85,7 @@ test("a coordinator's menu shows Aanmeldingen with the count", async () => {
     "Veiligheidstoets",
     "Aanmeldingen2",
     "Leden",
-    "Meld een probleem",
+    "Werkt de app niet goed?",
   ]);
 });
 
@@ -82,6 +93,7 @@ test("the count is left out when there are no open requests", async () => {
   mockFetch({
     "/api/me": coordinatorMeFixture,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     [requestsOf(noord.id)]: none,
   });
   const { client } = renderApp("/app/more");
@@ -102,6 +114,7 @@ test("an organization admin without a membership sees Aanmeldingen and Leden for
   const { calls } = mockFetch({
     "/api/me": admin,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     [requestsOf(noord.id)]: noordRequests,
     [requestsOf(group("Salamanderbrug").id)]: none,
     [requestsOf(group("Zuid-Oost").id)]: {
@@ -118,17 +131,21 @@ test("an organization admin without a membership sees Aanmeldingen and Leden for
     "Veiligheidstoets",
     "Aanmeldingen3",
     "Leden",
-    "Meld een probleem",
+    "Werkt de app niet goed?",
   ]);
   // Groups of another organization are not asked for.
   expect(calls).not.toContain(requestsOf(group("Dorp").id));
 });
 
 test("a platform admin's menu shows Systeemstatus", async () => {
-  mockFetch({ "/api/me": platformAdminMeFixture, "/api/working-groups": directory });
+  mockFetch({
+    "/api/me": platformAdminMeFixture,
+    "/api/working-groups": directory,
+    "/api/contact": noContact,
+  });
   renderApp("/app/more");
   await waitFor(async () =>
-    expect(await menuLinks()).toEqual(["Profiel", "Systeemstatus", "Meld een probleem"]),
+    expect(await menuLinks()).toEqual(["Profiel", "Systeemstatus", "Werkt de app niet goed?"]),
   );
   expect(screen.getByRole("link", { name: "Systeemstatus" })).toHaveAttribute(
     "href",
@@ -161,7 +178,11 @@ test("the system status screen shows the load error", async () => {
 
 test("an unconfirmed admin's menu keeps its items, asks for no hidden group and counts nothing", async () => {
   const admin: MeResponse = { ...applicantMeFixture, organizationAdminOf: [noord.organization] };
-  const { calls } = mockFetch({ "/api/me": admin, "/api/working-groups": directory });
+  const { calls } = mockFetch({
+    "/api/me": admin,
+    "/api/working-groups": directory,
+    "/api/contact": noContact,
+  });
   renderApp("/app/more");
   await waitFor(async () =>
     expect(await menuLinks()).toEqual([
@@ -169,7 +190,7 @@ test("an unconfirmed admin's menu keeps its items, asks for no hidden group and 
       "Veiligheidstoets",
       "Aanmeldingen",
       "Leden",
-      "Meld een probleem",
+      "Werkt de app niet goed?",
     ]),
   );
   expect(calls.some((path) => path.endsWith("/membership-requests"))).toBe(false);
@@ -179,10 +200,83 @@ test("the menu's count queries are background requests", async () => {
   mockFetch({
     "/api/me": coordinatorMeFixture,
     "/api/working-groups": directory,
+    "/api/contact": noContact,
     [requestsOf(noord.id)]: noordRequests,
   });
   const { client } = renderApp("/app/more");
   const key = listMembershipRequestsQueryKey({ path: { workingGroupId: noord.id } });
   await waitFor(() => expect(client.getQueryState(key)?.status).toBe("success"));
   expect(client.getQueryCache().find({ queryKey: key })?.meta).toEqual(backgroundRequestMeta);
+});
+
+test("Contact sits right after Leden when there is a link", async () => {
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/working-groups": directory,
+    "/api/contact": contactFixture,
+  });
+  renderApp("/app/more");
+  await waitFor(async () =>
+    expect(await menuLinks()).toEqual([
+      "Profiel",
+      "Veiligheidstoets",
+      "Leden",
+      "Contact",
+      "Werkt de app niet goed?",
+    ]),
+  );
+  expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute(
+    "href",
+    "/app/more/contact",
+  );
+});
+
+test("no Contact without a link, while loading, or when /api/contact fails", async () => {
+  const withoutLinks = {
+    organizations: contactFixture.organizations.map((organization) => ({
+      ...organization,
+      websiteUrl: null,
+      whatsappCommunityUrl: null,
+      workingGroups: organization.workingGroups.map((group) => ({
+        ...group,
+        whatsappGroupUrl: null,
+      })),
+    })),
+  };
+  const answers: Array<[string, unknown]> = [
+    ["without a link", withoutLinks],
+    [
+      "failing",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+  ];
+  for (const [label, answer] of answers) {
+    mockFetch({ "/api/me": meFixture, "/api/working-groups": directory, "/api/contact": answer });
+    const { client, unmount } = renderApp("/app/more");
+    await waitFor(() =>
+      expect(client.getQueryState(getContactQueryKey())?.status, label).toMatch(/success|error/),
+    );
+    await waitFor(async () =>
+      expect(await menuLinks(), label).toEqual([
+        "Profiel",
+        "Veiligheidstoets",
+        "Leden",
+        "Werkt de app niet goed?",
+      ]),
+    );
+    expect(screen.queryByRole("alert"), label).toBeNull();
+    unmount();
+  }
+
+  // /api/contact never answers.
+  mockFetch({
+    "/api/me": meFixture,
+    "/api/working-groups": directory,
+    "/api/contact": () => new Promise(() => {}),
+  });
+  renderApp("/app/more");
+  await waitFor(async () => expect(await menuLinks()).toContain("Leden"));
+  expect(await menuLinks()).not.toContain("Contact");
 });

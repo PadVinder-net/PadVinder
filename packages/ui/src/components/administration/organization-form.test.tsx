@@ -73,7 +73,13 @@ test("edit mode has no admin field and submits an empty admin address", async ()
   expect(contact()).toHaveValue("info@example.test");
   await userEvent.clear(contact());
   await userEvent.click(save());
-  expect(onSubmit).toHaveBeenCalledWith({ name: "Paddentrek", contactEmail: null, adminEmail: "" });
+  expect(onSubmit).toHaveBeenCalledWith({
+    name: "Paddentrek",
+    contactEmail: null,
+    adminEmail: "",
+    websiteUrl: null,
+    whatsappCommunityUrl: null,
+  });
 });
 
 test("edit mode without canRename shows the name as text and submits it unchanged", async () => {
@@ -85,7 +91,13 @@ test("edit mode without canRename shows the name as text and submits it unchange
   expect(screen.queryByRole("textbox", { name: "Naam" })).toBeNull();
   expect(screen.getByText("Paddentrek")).toBeVisible();
   await userEvent.click(save());
-  expect(onSubmit).toHaveBeenCalledWith({ name: "Paddentrek", contactEmail: null, adminEmail: "" });
+  expect(onSubmit).toHaveBeenCalledWith({
+    name: "Paddentrek",
+    contactEmail: null,
+    adminEmail: "",
+    websiteUrl: null,
+    whatsappCommunityUrl: null,
+  });
 });
 
 test("field errors from the server show under their fields", () => {
@@ -116,4 +128,75 @@ test("markup in a name is shown as text", () => {
   });
   expect(screen.getByText("<b>Paddentrek</b>")).toBeVisible();
   expect(document.querySelector("b")).toBeNull();
+});
+
+const website = () => screen.getByRole("textbox", { name: "Website" });
+const community = () => screen.getByRole("textbox", { name: "WhatsApp-community" });
+const linksInitial = {
+  name: "Paddentrek",
+  contactEmail: null,
+  websiteUrl: "https://paddentrek.example.test",
+  whatsappCommunityUrl: "https://chat.whatsapp.com/VoorbeeldGemeenschap",
+};
+
+test("create mode has no link fields", () => {
+  setup();
+  expect(screen.queryByRole("textbox", { name: "Website" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "WhatsApp-community" })).toBeNull();
+});
+
+test("edit mode shows the links with the community hint and submits them trimmed", async () => {
+  const onSubmit = setup({ mode: "edit", initial: linksInitial });
+  expect(website()).toHaveValue("https://paddentrek.example.test");
+  expect(website()).toHaveAttribute("type", "url");
+  expect(community()).toHaveAccessibleDescription(
+    "De uitnodigingslink uit WhatsApp. Alleen leden van de werkgroepen van deze organisatie zien hem in de app.",
+  );
+  await userEvent.clear(community());
+  await userEvent.type(community(), " https://chat.whatsapp.com/Nieuw ");
+  await userEvent.click(save());
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      websiteUrl: "https://paddentrek.example.test",
+      whatsappCommunityUrl: "https://chat.whatsapp.com/Nieuw",
+    }),
+  );
+});
+
+test("an emptied link is submitted as null", async () => {
+  const onSubmit = setup({ mode: "edit", initial: linksInitial });
+  await userEvent.clear(website());
+  await userEvent.clear(community());
+  await userEvent.click(save());
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ websiteUrl: null, whatsappCommunityUrl: null }),
+  );
+});
+
+test("a link that is not WhatsApp's or not https shows its text and does not submit", async () => {
+  const onSubmit = setup({ mode: "edit", initial: linksInitial });
+  await userEvent.clear(website());
+  await userEvent.type(website(), "http://paddentrek.example.test");
+  await userEvent.clear(community());
+  await userEvent.type(community(), "https://wa.me/31600000000");
+  await userEvent.click(save());
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("alert").map((x) => x.textContent)).toEqual([
+    "Vul een webadres in dat begint met https://.",
+    "Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.",
+  ]);
+});
+
+test("a link error from the server shows under its field", () => {
+  setup({
+    mode: "edit",
+    initial: linksInitial,
+    fieldErrors: {
+      whatsappCommunityUrl:
+        "Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.",
+    },
+  });
+  expect(community()).toHaveAccessibleDescription(
+    "De uitnodigingslink uit WhatsApp. Alleen leden van de werkgroepen van deze organisatie zien hem in de app. Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.",
+  );
 });

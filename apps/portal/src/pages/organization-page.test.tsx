@@ -78,6 +78,60 @@ test("without a contact address the page says so; without groups it says that to
   expect(await screen.findByText("Deze organisatie heeft nog geen werkgroepen.")).toBeVisible();
 });
 
+test("the page shows the links in full, opening in a new tab, or niet ingesteld", async () => {
+  mockFetch({
+    "/api/me": platformAdminMeFixture,
+    [path]: { ...organizationDetailFixture, websiteUrl: null },
+    ...baseRoutes,
+  });
+  renderPortal(pagePath);
+  expect(await screen.findByText("Website: niet ingesteld")).toBeVisible();
+  const community = screen.getByRole("link", { name: voorbeeldstad.whatsappCommunityUrl! });
+  expect(community).toHaveAttribute("href", voorbeeldstad.whatsappCommunityUrl);
+  expect(community).toHaveAttribute("target", "_blank");
+  expect(community).toHaveAttribute("rel", "noopener noreferrer");
+  expect(community.parentElement).toHaveTextContent(
+    `WhatsApp-community: ${voorbeeldstad.whatsappCommunityUrl}`,
+  );
+});
+
+test("saving a changed link sends only that link; a refused link shows under its field", async () => {
+  const requests = recordRequests();
+  const routes: Record<string, unknown> = {
+    "/api/me": adminMe,
+    [`GET ${path}`]: organizationDetailFixture,
+    [`PATCH ${path}`]: errorResponse(400, "invalid_request", [
+      { path: "whatsappCommunityUrl", message: "x" },
+    ]),
+    ...baseRoutes,
+  };
+  mockFetch(routes);
+  renderPortal(pagePath);
+  await userEvent.click(await screen.findByRole("button", { name: "Wijzig" }));
+  const dialog = await screen.findByRole("dialog", { name: "Organisatie wijzigen" });
+  const website = within(dialog).getByLabelText("Website");
+  expect(website).toHaveValue(voorbeeldstad.websiteUrl);
+  const community = within(dialog).getByLabelText("WhatsApp-community");
+  await userEvent.clear(community);
+  await userEvent.type(community, " https://chat.whatsapp.com/Nieuw ");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
+  expect(community).toHaveAccessibleDescription(
+    expect.stringContaining(
+      "Plak de uitnodigingslink uit WhatsApp. Die begint met https://chat.whatsapp.com/.",
+    ),
+  );
+  routes[`PATCH ${path}`] = { ...organizationDetailFixture, websiteUrl: null };
+  await userEvent.clear(community);
+  await userEvent.type(community, voorbeeldstad.whatsappCommunityUrl!);
+  await userEvent.clear(website);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Bewaar" }));
+  expect(await screen.findByText(`Organisatie ${voorbeeldstad.name} is gewijzigd.`)).toBeVisible();
+  expect(requestsTo(requests, "PATCH", "/api/organizations").map((r) => r.body)).toEqual([
+    { whatsappCommunityUrl: "https://chat.whatsapp.com/Nieuw" },
+    { websiteUrl: null },
+  ]);
+});
+
 test("while the organization loads the page says so, and a failed load offers Probeer opnieuw", async () => {
   mockFetch({ "/api/me": platformAdminMeFixture });
   neverAnswer((request) => request.url.endsWith(path));

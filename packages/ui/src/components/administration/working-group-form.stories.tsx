@@ -38,6 +38,12 @@ export const WithSeveralOrganizations: Story = {
   },
 };
 export const Edit: Story = { args: { mode: "edit", initial } };
+export const EditWithLink: Story = {
+  args: {
+    mode: "edit",
+    initial: { ...initial, whatsappGroupUrl: "https://chat.whatsapp.com/VoorbeeldNoord" },
+  },
+};
 export const Pending: Story = { args: { mode: "edit", initial, pending: true } };
 export const WithFieldError: Story = {
   args: { initial, fieldErrors: { name: workingGroupNameTakenMessage } },

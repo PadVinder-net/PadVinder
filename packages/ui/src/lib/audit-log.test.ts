@@ -197,6 +197,31 @@ describe("auditLogSentence", () => {
     ).toBe("Organisatie gewijzigd: Paddentrek Voorbeeldstad, contactadres gewijzigd");
   });
 
+  test("organization.updated with websiteChanged and whatsappCommunityChanged names both links", () => {
+    expect(
+      auditLogSentence({
+        ...entry,
+        action: "organization.updated",
+        person: null,
+        workingGroup: null,
+        details: { websiteChanged: true, whatsappCommunityChanged: true },
+      }),
+    ).toBe(
+      "Organisatie gewijzigd: Paddentrek Voorbeeldstad, website gewijzigd, link naar de WhatsApp-community gewijzigd",
+    );
+  });
+
+  test("working_group.updated with whatsappGroupChanged reads 'link naar de WhatsApp-groep gewijzigd'", () => {
+    expect(
+      auditLogSentence({
+        ...entry,
+        action: "working_group.updated",
+        person: null,
+        details: { whatsappGroupChanged: true },
+      }),
+    ).toBe("Werkgroep gewijzigd: Noord, link naar de WhatsApp-groep gewijzigd");
+  });
+
   test("species.updated with only the check reads 'Soort gewijzigd: kamsalamander, betrouwbaarheidscheck uit'", () => {
     expect(
       auditLogSentence({

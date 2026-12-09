@@ -21,6 +21,9 @@ import {
   Button,
   ConfirmDialog,
   invalidEmailMessage,
+  invalidWebsiteMessage,
+  invalidWhatsappLinkMessage,
+  LinkLine,
   Modal,
   nameInSentence,
   nameOrAddress,
@@ -75,7 +78,10 @@ function FindOrganization({ me, organizationId }: { me: MeResponse; organization
 /** As the server stores a name (`normalizeName` in `@padvinder/db`): trimmed, single spaces. */
 const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ");
 
-/** The fields of `values` that differ from what is stored. The server stores addresses in lowercase. */
+/**
+ * The fields of `values` that differ from what is stored. The server stores addresses in
+ * lowercase and links as typed.
+ */
 function changedFields(
   organization: OrganizationDetail,
   values: OrganizationFormValues,
@@ -85,11 +91,23 @@ function changedFields(
   if (canRename && normalizeName(values.name) !== organization.name) patch.name = values.name;
   if ((values.contactEmail?.toLowerCase() ?? null) !== organization.contactEmail)
     patch.contactEmail = values.contactEmail;
+  if (values.websiteUrl !== undefined && values.websiteUrl !== organization.websiteUrl)
+    patch.websiteUrl = values.websiteUrl;
+  if (
+    values.whatsappCommunityUrl !== undefined &&
+    values.whatsappCommunityUrl !== organization.whatsappCommunityUrl
+  )
+    patch.whatsappCommunityUrl = values.whatsappCommunityUrl;
   return patch;
 }
 
 function editErrors(error: unknown): {
-  fieldErrors?: { name?: string; contactEmail?: string };
+  fieldErrors?: {
+    name?: string;
+    contactEmail?: string;
+    websiteUrl?: string;
+    whatsappCommunityUrl?: string;
+  };
   error?: string;
 } {
   if (!error) return {};
@@ -98,6 +116,10 @@ function editErrors(error: unknown): {
   if (code === "name_taken") return { fieldErrors: { name: organizationNameTakenMessage } };
   if (code === "invalid_request" && field === "contactEmail")
     return { fieldErrors: { contactEmail: invalidEmailMessage } };
+  if (code === "invalid_request" && field === "websiteUrl")
+    return { fieldErrors: { websiteUrl: invalidWebsiteMessage } };
+  if (code === "invalid_request" && field === "whatsappCommunityUrl")
+    return { fieldErrors: { whatsappCommunityUrl: invalidWhatsappLinkMessage } };
   return { error: apiErrorMessage(code) };
 }
 
@@ -231,6 +253,8 @@ function OrganizationDetails({
               ? `Contactadres: ${organization.contactEmail}`
               : "Geen contactadres"}
           </p>
+          <LinkLine label="Website" url={organization.websiteUrl} />
+          <LinkLine label="WhatsApp-community" url={organization.whatsappCommunityUrl} />
         </div>
         <Button size="lg" variant="outline" onClick={openEdit}>
           Wijzig
@@ -265,7 +289,12 @@ function OrganizationDetails({
           key={editForm.key}
           mode="edit"
           canRename={isPlatformAdmin}
-          initial={{ name: organization.name, contactEmail: organization.contactEmail }}
+          initial={{
+            name: organization.name,
+            contactEmail: organization.contactEmail,
+            websiteUrl: organization.websiteUrl,
+            whatsappCommunityUrl: organization.whatsappCommunityUrl,
+          }}
           onSubmit={saveEdit}
           pending={edit.isPending}
           {...editErrors(edit.error)}

@@ -25,4 +25,5 @@ export * from "./query-client";
 export * from "./species";
 export * from "./server-events";
 export * from "./app-map";
+export * from "./contact";
 export * from "./raw-request";

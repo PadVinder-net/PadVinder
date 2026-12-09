@@ -377,6 +377,20 @@ export type HealthResponseInput = {
     passkeyReveals?: Array<'database'>;
 };
 
+export type ContactResponseInput = {
+    organizations: Array<{
+        id: string;
+        name: string;
+        websiteUrl: string | null;
+        whatsappCommunityUrl: string | null;
+        workingGroups: Array<{
+            id: string;
+            name: string;
+            whatsappGroupUrl: string | null;
+        }>;
+    }>;
+};
+
 export type ManagedWorkingGroupInput = {
     id: string;
     name: string;
@@ -388,6 +402,7 @@ export type ManagedWorkingGroupInput = {
     };
     memberCount: number;
     pendingRequestCount: number;
+    whatsappGroupUrl: string | null;
 };
 
 export type ManagedWorkingGroupListResponseInput = {
@@ -404,6 +419,7 @@ export type UpdateWorkingGroupRequestInput = {
     name?: string;
     city?: string;
     active?: boolean;
+    whatsappGroupUrl?: string | null;
 };
 
 export type UpdateMembershipRequestInput = {
@@ -512,6 +528,8 @@ export type OrganizationInput = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
 };
 
 export type OrganizationAdminInput = {
@@ -527,6 +545,8 @@ export type OrganizationDetailInput = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
     admins: Array<OrganizationAdminInput>;
 };
 
@@ -543,6 +563,8 @@ export type CreateOrganizationRequestInput = {
 export type UpdateOrganizationRequestInput = {
     name?: string;
     contactEmail?: string | null;
+    websiteUrl?: string | null;
+    whatsappCommunityUrl?: string | null;
 };
 
 export type AddOrganizationAdminRequestInput = {
@@ -1260,6 +1282,20 @@ export type HealthResponse = {
     passkeyReveals?: Array<'database'>;
 };
 
+export type ContactResponse = {
+    organizations: Array<{
+        id: string;
+        name: string;
+        websiteUrl: string | null;
+        whatsappCommunityUrl: string | null;
+        workingGroups: Array<{
+            id: string;
+            name: string;
+            whatsappGroupUrl: string | null;
+        }>;
+    }>;
+};
+
 export type ManagedWorkingGroup = {
     id: string;
     name: string;
@@ -1271,6 +1307,7 @@ export type ManagedWorkingGroup = {
     };
     memberCount: number;
     pendingRequestCount: number;
+    whatsappGroupUrl: string | null;
 };
 
 export type ManagedWorkingGroupListResponse = {
@@ -1287,6 +1324,7 @@ export type UpdateWorkingGroupRequest = {
     name?: string;
     city?: string;
     active?: boolean;
+    whatsappGroupUrl?: string | null;
 };
 
 export type UpdateMembershipRequest = {
@@ -1395,6 +1433,8 @@ export type Organization = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
 };
 
 export type OrganizationAdmin = {
@@ -1410,6 +1450,8 @@ export type OrganizationDetail = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
     admins: Array<OrganizationAdmin>;
 };
 
@@ -1426,6 +1468,8 @@ export type CreateOrganizationRequest = {
 export type UpdateOrganizationRequest = {
     name?: string;
     contactEmail?: string | null;
+    websiteUrl?: string | null;
+    whatsappCommunityUrl?: string | null;
 };
 
 export type AddOrganizationAdminRequest = {
@@ -2471,6 +2515,31 @@ export type CreateWorkingGroupResponses = {
 };
 
 export type CreateWorkingGroupResponse = CreateWorkingGroupResponses[keyof CreateWorkingGroupResponses];
+
+export type GetContactData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/contact';
+};
+
+export type GetContactErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+};
+
+export type GetContactError = GetContactErrors[keyof GetContactErrors];
+
+export type GetContactResponses = {
+    /**
+     * Default Response
+     */
+    200: ContactResponse;
+};
+
+export type GetContactResponse = GetContactResponses[keyof GetContactResponses];
 
 export type ListPlatformAdminsData = {
     body?: never;

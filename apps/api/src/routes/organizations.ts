@@ -134,7 +134,7 @@ export const organizationRoutes: FastifyPluginAsyncZod<{ db: Db; queueMail: Queu
       schema: {
         operationId: "updateOrganization",
         summary:
-          "Change the contact address (its admins) or the name (platform admins). Saving without a change is 200 too",
+          "Change the contact address, the website or the WhatsApp community link (its admins) or the name (platform admins). Saving without a change is 200 too",
         params: organizationParamsSchema,
         body: updateOrganizationRequestSchema,
         response: { 200: organizationDetailSchema, ...errorResponses(400, 401, 403, 404, 409) },

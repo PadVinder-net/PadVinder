@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { organizationNameTakenMessage } from "../../lib/messages";
+import { invalidWhatsappLinkMessage } from "./field";
 import { OrganizationForm } from "./organization-form";
 
 const meta = {
@@ -28,5 +29,19 @@ export const WithFieldError: Story = {
   args: {
     initial: { name: "Paddentrek Voorbeeldstad", contactEmail: null },
     fieldErrors: { name: organizationNameTakenMessage },
+  },
+};
+
+const withLinks = {
+  ...initial,
+  websiteUrl: "https://paddentrek-voorbeeldstad.example",
+  whatsappCommunityUrl: "https://chat.whatsapp.com/VoorbeeldCommunity",
+};
+export const EditWithLinks: Story = { args: { mode: "edit", initial: withLinks } };
+export const WithInvalidLink: Story = {
+  args: {
+    mode: "edit",
+    initial: withLinks,
+    fieldErrors: { whatsappCommunityUrl: invalidWhatsappLinkMessage },
   },
 };

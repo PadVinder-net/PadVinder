@@ -1,29 +1,55 @@
-import { isEmailAddress } from "@padvinder/contracts";
+import { isEmailAddress, isWebsiteUrl, isWhatsappInviteUrl } from "@padvinder/contracts";
 import { useState, type SubmitEvent } from "react";
 import { FieldError, WideButton, labelClass } from "../login/form-parts";
-import { TextField, invalidEmailMessage, nameProblem } from "./field";
+import {
+  TextField,
+  invalidEmailMessage,
+  invalidWebsiteMessage,
+  invalidWhatsappLinkMessage,
+  nameProblem,
+} from "./field";
 
 export type OrganizationFormValues = {
   name: string;
   contactEmail: string | null;
   adminEmail: string;
+  /** Only in edit mode. */
+  websiteUrl?: string | null;
+  /** Only in edit mode. */
+  whatsappCommunityUrl?: string | null;
 };
 
 export type OrganizationFormProps = {
   mode: "create" | "edit";
   /** Whether the name can be changed; without it the name shows as text. */
   canRename: boolean;
-  initial?: { name: string; contactEmail: string | null };
-  /** Called with trimmed values; an empty contact address is `null`, and `adminEmail` is `""` when editing. */
+  initial?: {
+    name: string;
+    contactEmail: string | null;
+    websiteUrl?: string | null;
+    whatsappCommunityUrl?: string | null;
+  };
+  /**
+   * Called with trimmed values; an empty contact address or link is `null`, and `adminEmail` is
+   * `""` when editing.
+   */
   onSubmit(values: OrganizationFormValues): void;
   pending: boolean;
   /** Messages from the server, in Dutch, per field. */
-  fieldErrors?: { name?: string; contactEmail?: string; adminEmail?: string };
+  fieldErrors?: Problems;
   /** A message from the server, in Dutch. */
   error?: string;
 };
 
-type Problems = { name?: string; contactEmail?: string; adminEmail?: string };
+type Problems = {
+  name?: string;
+  contactEmail?: string;
+  adminEmail?: string;
+  websiteUrl?: string;
+  whatsappCommunityUrl?: string;
+};
+
+const emptyIsNull = (value: string) => (value.trim() === "" ? null : value.trim());
 
 export function OrganizationForm({
   mode,
@@ -37,6 +63,10 @@ export function OrganizationForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [contactEmail, setContactEmail] = useState(initial?.contactEmail ?? "");
   const [adminEmail, setAdminEmail] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState(initial?.websiteUrl ?? "");
+  const [whatsappCommunityUrl, setWhatsappCommunityUrl] = useState(
+    initial?.whatsappCommunityUrl ?? "",
+  );
   const [problems, setProblems] = useState<Problems>({});
   const nameIsEditable = mode === "create" || canRename;
 
@@ -46,6 +76,12 @@ export function OrganizationForm({
       name: nameIsEditable ? name.trim() : (initial?.name ?? ""),
       contactEmail: contactEmail.trim() === "" ? null : contactEmail.trim(),
       adminEmail: mode === "create" ? adminEmail.trim() : "",
+      ...(mode === "edit"
+        ? {
+            websiteUrl: emptyIsNull(websiteUrl),
+            whatsappCommunityUrl: emptyIsNull(whatsappCommunityUrl),
+          }
+        : {}),
     };
     const found: Problems = {
       name: nameIsEditable ? nameProblem(values.name, "naam") : undefined,
@@ -55,9 +91,15 @@ export function OrganizationForm({
           : undefined,
       adminEmail:
         mode === "create" && !isEmailAddress(values.adminEmail) ? invalidEmailMessage : undefined,
+      websiteUrl:
+        values.websiteUrl && !isWebsiteUrl(values.websiteUrl) ? invalidWebsiteMessage : undefined,
+      whatsappCommunityUrl:
+        values.whatsappCommunityUrl && !isWhatsappInviteUrl(values.whatsappCommunityUrl)
+          ? invalidWhatsappLinkMessage
+          : undefined,
     };
     setProblems(found);
-    if (found.name || found.contactEmail || found.adminEmail) return;
+    if (Object.values(found).some(Boolean)) return;
     onSubmit(values);
   }
 
@@ -88,6 +130,29 @@ export function OrganizationForm({
         onChange={setContactEmail}
         message={problems.contactEmail ?? fieldErrors?.contactEmail}
       />
+      {mode === "edit" ? (
+        <>
+          <TextField
+            id="organization-website"
+            name="websiteUrl"
+            type="url"
+            label="Website"
+            value={websiteUrl}
+            onChange={setWebsiteUrl}
+            message={problems.websiteUrl ?? fieldErrors?.websiteUrl}
+          />
+          <TextField
+            id="organization-whatsapp-community"
+            name="whatsappCommunityUrl"
+            type="url"
+            label="WhatsApp-community"
+            hint="De uitnodigingslink uit WhatsApp. Alleen leden van de werkgroepen van deze organisatie zien hem in de app."
+            value={whatsappCommunityUrl}
+            onChange={setWhatsappCommunityUrl}
+            message={problems.whatsappCommunityUrl ?? fieldErrors?.whatsappCommunityUrl}
+          />
+        </>
+      ) : null}
       {mode === "create" ? (
         <TextField
           id="organization-admin-email"

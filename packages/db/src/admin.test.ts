@@ -930,6 +930,56 @@ test("a rename writes the old and new name; a contact change writes contactChang
   expect(org).toMatchObject({ name: "Paddentrek Voorbeeldstad", contactEmail: null });
 });
 
+test("a link change writes websiteChanged or whatsappCommunityChanged and never the link", async () => {
+  const { id: organizationId } = await newOrganization();
+  const website = "https://paddentrek-voorbeeldstad.example";
+  const community = "https://chat.whatsapp.com/VoorbeeldCommunity";
+  const before = await entries();
+  expect(
+    await updateOrganization(
+      db(),
+      { organizationId, patch: { websiteUrl: ` ${website} ` } },
+      system,
+    ),
+  ).toEqual({ changed: true });
+  expect(
+    await updateOrganization(
+      db(),
+      { organizationId, patch: { whatsappCommunityUrl: community } },
+      system,
+    ),
+  ).toEqual({ changed: true });
+  const [org] = await db().select().from(organizations);
+  expect(org).toMatchObject({ websiteUrl: website, whatsappCommunityUrl: community });
+  for (const patch of [
+    { websiteUrl: `  ${website}\n` },
+    { whatsappCommunityUrl: ` ${community} ` },
+    { websiteUrl: website, whatsappCommunityUrl: community },
+  ]) {
+    expect(await updateOrganization(db(), { organizationId, patch }, system)).toEqual({
+      changed: false,
+    });
+  }
+  expect(
+    await updateOrganization(
+      db(),
+      { organizationId, patch: { websiteUrl: null, whatsappCommunityUrl: null } },
+      system,
+    ),
+  ).toEqual({ changed: true });
+  const added = (await entries()).slice(before.length);
+  expect(added.map((entry) => entry.details)).toEqual([
+    { websiteChanged: true },
+    { whatsappCommunityChanged: true },
+    { websiteChanged: true, whatsappCommunityChanged: true },
+  ]);
+  for (const entry of added) {
+    expect(JSON.stringify(entry.details)).not.toMatch(/chat\.whatsapp\.com|\.example/);
+  }
+  const [emptied] = await db().select().from(organizations);
+  expect(emptied).toMatchObject({ websiteUrl: null, whatsappCommunityUrl: null });
+});
+
 test("a patch that changes nothing writes no entry", async () => {
   const { id: organizationId } = await createOrganization(
     db(),
@@ -1619,6 +1669,53 @@ test("a changed city writes cityFrom and cityTo and nothing else", async () => {
     },
   ]);
   expect(await groupsOf(orgId)).toMatchObject([{ name: "Noord", city: "Hengelo" }]);
+});
+
+test("a WhatsApp link change writes whatsappGroupChanged and never the link", async () => {
+  const { orgId, groupId } = await setup();
+  const link = "https://chat.whatsapp.com/VoorbeeldNoord";
+  const before = await entries();
+  expect(
+    await updateWorkingGroup(
+      db(),
+      { workingGroupId: groupId, patch: { whatsappGroupUrl: ` ${link} ` } },
+      system,
+    ),
+  ).toEqual({ changed: true });
+  expect(await groupsOf(orgId)).toMatchObject([{ whatsappGroupUrl: link }]);
+  expect(
+    await updateWorkingGroup(
+      db(),
+      { workingGroupId: groupId, patch: { whatsappGroupUrl: `  ${link}\n` } },
+      system,
+    ),
+  ).toEqual({ changed: false });
+  expect(
+    await updateWorkingGroup(
+      db(),
+      { workingGroupId: groupId, patch: { whatsappGroupUrl: null } },
+      system,
+    ),
+  ).toEqual({ changed: true });
+  expect(await groupsOf(orgId)).toMatchObject([{ whatsappGroupUrl: null }]);
+  const added = (await entries()).slice(before.length);
+  expect(added).toEqual([
+    {
+      action: "working_group.updated",
+      organizationId: orgId,
+      subjectType: "working_group",
+      subjectId: groupId,
+      details: { whatsappGroupChanged: true },
+    },
+    {
+      action: "working_group.updated",
+      organizationId: orgId,
+      subjectType: "working_group",
+      subjectId: groupId,
+      details: { whatsappGroupChanged: true },
+    },
+  ]);
+  for (const entry of added) expect(JSON.stringify(entry.details)).not.toContain("whatsapp.com");
 });
 
 test("updating a working group that does not exist is working_group_not_found", async () => {

@@ -18,6 +18,8 @@ const columns = {
   id: organizations.id,
   name: organizations.name,
   contactEmail: organizations.contactEmail,
+  websiteUrl: organizations.websiteUrl,
+  whatsappCommunityUrl: organizations.whatsappCommunityUrl,
 };
 
 const byDutchName = [asc(dutchOrder(organizations.name)), asc(organizations.id)];
