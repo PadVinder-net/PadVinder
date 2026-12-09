@@ -361,11 +361,11 @@ The design leaves these open; each changes what gets built.
 3. **`GET /api/contact` lists groups and organizations without links,** as the design's example shows; the app leaves them out through one function, `contactSections`, which the Meer menu also uses to hide Contact.
 4. **Refetching:** `useContact` reads again on every mount (opening Meer, opening Contact), like `useAppMap`; no live event, since a changed link sends none.
 5. **Contact opened with no links** (a typed address) shows `Er zijn nog geen links ingesteld.`, and the loading text is `Contact laden…`.
-6. **Audit sentences** use lower case inside the existing sentence ("Organisatie gewijzigd: Paddentrek Voorbeeldstad, website gewijzigd"), as `contactadres gewijzigd` does; the design's capitalized texts become these parts.
-7. **Portal lines** use a shared `LinkLine` in `packages/ui`, with a story. The organization page keeps its contact line ("Geen contactadres" when empty).
+6. **Audit sentences** use lower case inside the existing sentence ("Organisatie gewijzigd: Paddentrek Voorbeeldstad, website gewijzigd"), as `contactadres gewijzigd` does; the design's capitalized texts become these parts (the maintainer agreed, 9 December 2026).
+7. **Portal lines** use a shared `LinkLine` in `packages/ui`, with a story. The organization page keeps its contact line ("Geen contactadres" when empty; the maintainer agreed, 9 December 2026).
 8. **Seed data** gets made-up links (Voorbeeldstad and Noord), so a developer sees the Contact screen and its leaving-out rule (Zuid) without setting anything.
 9. **The rename also updates `infra/alwaysdata/README.md`'s two verification rows,** which name the old button, so the staging checks match the screen.
-10. **The design's "a coordinator of another group gets 404"** is tested by logging in the first coordinator of `cast.otherGroup` (no cast member has that role).
+10. **The design's "a coordinator of another group gets 404"** is tested by logging in the first coordinator of `cast.otherGroup` (no cast member has that role; the maintainer agreed, 9 December 2026).
 
 ## Deviations
 
