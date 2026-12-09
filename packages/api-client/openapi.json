@@ -1737,6 +1737,66 @@
           "worker"
         ]
       },
+      "ContactResponseInput": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "websiteUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "whatsappCommunityUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "workingGroups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "whatsappGroupUrl": {
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "whatsappGroupUrl"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "websiteUrl",
+                "whatsappCommunityUrl",
+                "workingGroups"
+              ]
+            }
+          }
+        },
+        "required": [
+          "organizations"
+        ]
+      },
       "ManagedWorkingGroupInput": {
         "type": "object",
         "properties": {
@@ -5630,6 +5690,69 @@
         ],
         "additionalProperties": false
       },
+      "ContactResponse": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "websiteUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "whatsappCommunityUrl": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "workingGroups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "whatsappGroupUrl": {
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "whatsappGroupUrl"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "websiteUrl",
+                "whatsappCommunityUrl",
+                "workingGroups"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "organizations"
+        ],
+        "additionalProperties": false
+      },
       "ManagedWorkingGroup": {
         "type": "object",
         "properties": {
@@ -9049,6 +9172,34 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contact": {
+      "get": {
+        "operationId": "getContact",
+        "summary": "The website and WhatsApp links of the person's organizations and working groups",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Default Response",
             "content": {
               "application/json": {

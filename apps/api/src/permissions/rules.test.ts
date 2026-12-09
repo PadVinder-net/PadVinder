@@ -296,6 +296,7 @@ const newActions = [
   "drainCheck.change",
   "drainCheck.list",
   "safetyTest.pass",
+  "contact.view",
 ] as const;
 
 // One permission per existing action; a new action outside `newActions` is a type error here.
@@ -882,4 +883,23 @@ describe("round and drain check permissions", () => {
       expect(decide(unconfirmed, permission), permission.action).toBe("allowed");
     }
   });
+});
+
+test("contact.view: members and admins of the organization, also unconfirmed; others hidden", () => {
+  const contact = { action: "contact.view", target: { organizationId: "o-a" } } as const;
+  const expected = {
+    platformAdmin: "hidden",
+    organizationAdmin: "allowed",
+    coordinator: "allowed",
+    volunteer: "allowed",
+    volunteerOtherGroup: "allowed",
+    coordinatorOtherOrganization: "hidden",
+    adminOtherOrganization: "hidden",
+    applicant: "hidden",
+  } satisfies Record<Who, string>;
+  for (const [who, decision] of Object.entries(expected)) {
+    expect(decide(actors[who as Who], contact), who).toBe(decision);
+  }
+  expect(decide(withConfirmation(actors.organizationAdmin, "none"), contact)).toBe("allowed");
+  expect(requiredConfirmation(contact)).toBe("none");
 });

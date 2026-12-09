@@ -377,6 +377,20 @@ export type HealthResponseInput = {
     passkeyReveals?: Array<'database'>;
 };
 
+export type ContactResponseInput = {
+    organizations: Array<{
+        id: string;
+        name: string;
+        websiteUrl: string | null;
+        whatsappCommunityUrl: string | null;
+        workingGroups: Array<{
+            id: string;
+            name: string;
+            whatsappGroupUrl: string | null;
+        }>;
+    }>;
+};
+
 export type ManagedWorkingGroupInput = {
     id: string;
     name: string;
@@ -1266,6 +1280,20 @@ export type HealthResponse = {
         lastHeartbeatAt: string | null;
     };
     passkeyReveals?: Array<'database'>;
+};
+
+export type ContactResponse = {
+    organizations: Array<{
+        id: string;
+        name: string;
+        websiteUrl: string | null;
+        whatsappCommunityUrl: string | null;
+        workingGroups: Array<{
+            id: string;
+            name: string;
+            whatsappGroupUrl: string | null;
+        }>;
+    }>;
 };
 
 export type ManagedWorkingGroup = {
@@ -2487,6 +2515,31 @@ export type CreateWorkingGroupResponses = {
 };
 
 export type CreateWorkingGroupResponse = CreateWorkingGroupResponses[keyof CreateWorkingGroupResponses];
+
+export type GetContactData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/contact';
+};
+
+export type GetContactErrors = {
+    /**
+     * Default Response
+     */
+    401: ApiError;
+};
+
+export type GetContactError = GetContactErrors[keyof GetContactErrors];
+
+export type GetContactResponses = {
+    /**
+     * Default Response
+     */
+    200: ContactResponse;
+};
+
+export type GetContactResponse = GetContactResponses[keyof GetContactResponses];
 
 export type ListPlatformAdminsData = {
     body?: never;
