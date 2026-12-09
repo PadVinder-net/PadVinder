@@ -58,9 +58,14 @@ async function keepAll(...copies: SentCopy[]) {
 
 function setup(
   answer: (request: Request, index: number) => Answer | Promise<Answer>,
-  options: { runningRound?: boolean | (() => boolean); locks?: LockManager } = {},
+  options: {
+    runningRound?: boolean | (() => boolean);
+    locks?: LockManager;
+    stopped?: () => boolean;
+  } = {},
 ) {
   const sent: Request[] = [];
+  const network: boolean[] = [];
   const reports: Error[] = [];
   const progress: ({ checksLeft: number } | null)[] = [];
   let loggedOut = 0;
@@ -81,8 +86,10 @@ function setup(
     onLoggedOut: () => {
       loggedOut += 1;
     },
+    onNetwork: (online) => network.push(online),
+    stopped: options.stopped ?? (() => false),
   });
-  return { replay, sent, reports, progress, loggedOut: () => loggedOut };
+  return { replay, sent, reports, progress, network, loggedOut: () => loggedOut };
 }
 
 const accepted = (): Answer => ({ status: 201, code: null });
@@ -207,6 +214,57 @@ describe("createReplay", () => {
     expect(await replay.run("account-1", restore)).toBe("done");
     expect(bodyIds(sent)).toEqual(["c-1", "c-2", "c-1", "c-2", "c-3"]);
     expect((await store.getMarker("account-1"))?.dataRestoreId).toBe("restore-2");
+  });
+
+  it("reports the network as the queue does: down on a failed send, up on any answer", async () => {
+    await keepAll(check("c-1", minutes(1)), check("c-2", minutes(2)));
+    await store.putMarker({ accountId: "account-1", dataRestoreId: "restore-1" });
+    const { replay, network } = setup((_request, index) => {
+      if (index === 1) throw new TypeError("Failed to fetch");
+      return { status: 409, code: "check_locked" };
+    });
+
+    expect(await replay.run("account-1", restore)).toBe("interrupted");
+
+    expect(network).toEqual([true, false]);
+  });
+
+  it("sends nothing more once stopped, and keeps the marker", async () => {
+    await keepAll(check("c-1", minutes(1)), check("c-2", minutes(2)));
+    await store.putMarker({ accountId: "account-1", dataRestoreId: "restore-1" });
+    let stopped = false;
+    const { replay, sent, progress } = setup(
+      () => {
+        stopped = true;
+        return accepted();
+      },
+      { stopped: () => stopped },
+    );
+
+    expect(await replay.run("account-1", restore)).toBe("interrupted");
+
+    expect(bodyIds(sent)).toEqual(["c-1"]);
+    expect(progress.at(-1)).toBeNull();
+    expect((await store.getMarker("account-1"))?.dataRestoreId).toBe("restore-1");
+  });
+
+  it("does nothing when stopped while it waited for the lock", async () => {
+    await keepAll(check("c-1", minutes(1)));
+    await store.putMarker({ accountId: "account-1", dataRestoreId: "restore-1" });
+    let stopped = false;
+    const { replay, sent } = setup(accepted, {
+      stopped: () => stopped,
+      runningRound: () => {
+        stopped = true;
+        return false;
+      },
+      locks: serializingLocks(),
+    });
+
+    expect(await replay.run("account-1", restore)).toBe("interrupted");
+
+    expect(sent).toEqual([]);
+    expect((await store.getMarker("account-1"))?.dataRestoreId).toBe("restore-1");
   });
 
   it("ends a run on an answer to retry", async () => {

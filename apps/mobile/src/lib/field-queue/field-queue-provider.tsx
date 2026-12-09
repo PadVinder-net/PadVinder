@@ -137,6 +137,7 @@ export function FieldQueueProvider({
     let closed = false;
     let version = 0;
     let replaying: Promise<void> | null = null;
+    let rerun = false;
     const opened = openFieldQueueStore().then((store) => {
       const refresh = () => {
         const mine = ++version;
@@ -175,19 +176,28 @@ export function FieldQueueProvider({
           if (!closed) setReplay(progress);
         },
         onLoggedOut: () => void refetchMe(queryClient),
+        onNetwork: reportNetwork,
+        stopped: () => closed,
       });
-      // A run in progress is joined; when the restore changed meanwhile, one more run follows.
-      runReplay.current = () => {
-        if (closed || replaying) return;
-        const target = dataRestoreRef.current;
-        replaying = replayer
-          .run(accountId, target)
-          .then(() => {}, captureHandledError)
-          .finally(() => {
-            replaying = null;
-            if (dataRestoreRef.current?.id !== target?.id) runReplay.current();
-          });
-      };
+      // A trigger during a run may come after that run looked (a new restore, a round's stop
+      // sent while it asked about the round): one more run follows it.
+      if (!closed) {
+        runReplay.current = () => {
+          if (closed) return;
+          if (replaying) {
+            rerun = true;
+            return;
+          }
+          rerun = false;
+          replaying = replayer
+            .run(accountId, dataRestoreRef.current)
+            .then(() => {}, captureHandledError)
+            .finally(() => {
+              replaying = null;
+              if (rerun) runReplay.current();
+            });
+        };
+      }
       return { store, queue: created, refresh };
     });
     storeRef.current = opened.then(({ store }) => store);

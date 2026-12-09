@@ -54,6 +54,10 @@ export type ReplayDeps = {
   report(error: Error): void;
   onProgress(progress: { checksLeft: number } | null): void;
   onLoggedOut(): void;
+  /** Called as the queue's `onNetwork`: false when a send failed, true on any answer. */
+  onNetwork?(online: boolean): void;
+  /** True once the account's queue closed: then another account may hold the cookie. */
+  stopped(): boolean;
 };
 
 export type ReplayResult = "stored" | "nothing" | "waiting" | "done" | "interrupted";
@@ -81,12 +85,15 @@ export function createReplay(deps: ReplayDeps): Replay {
     deps.onProgress({ checksLeft });
     try {
       for (const copy of copies) {
+        if (deps.stopped()) return "interrupted";
         let answer: Awaited<ReturnType<FieldQueueDeps["send"]>>;
         try {
           answer = await deps.send(copy.request);
         } catch {
+          deps.onNetwork?.(false);
           return "interrupted";
         }
+        deps.onNetwork?.(true);
         const result = classifyAnswer(answer.status, answer.code);
         switch (result) {
           case "done":
@@ -122,6 +129,7 @@ export function createReplay(deps: ReplayDeps): Replay {
     accountId: string,
     dataRestore: DataRestore | null,
   ): Promise<ReplayResult> {
+    if (deps.stopped()) return "interrupted";
     const decision = decideReplay(await store.getMarker(accountId), dataRestore);
     if (decision.kind === "none") return "nothing";
     if (decision.kind === "store" || dataRestore === null) {

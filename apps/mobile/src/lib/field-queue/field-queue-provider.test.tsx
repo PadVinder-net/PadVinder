@@ -431,3 +431,42 @@ test("with a round running, the replay waits until the round's stop was sent", a
     expect((await withStore((store) => store.getMarker(account)))?.dataRestoreId).toBe("restore-2"),
   );
 });
+
+test("a trigger during a replay run makes one more run after it ends", async () => {
+  const account = "account-rerun";
+  await withStore(async (store) => {
+    await store.putMarker({ accountId: account, dataRestoreId: "restore-1" });
+    await store.keep(keptCheck(account, 1));
+  });
+  let answerFirst = () => {};
+  const firstAnswered = new Promise<void>((resolve) => (answerFirst = resolve));
+  let asked = 0;
+  const running = {
+    round: {
+      id: "019587a0-0000-7000-8000-0000000000fe",
+      endedAt: null,
+      startedAt: hoursAgo(1),
+      transectName: "Lange Laan",
+    },
+  };
+  const { calls } = mockFetch({
+    "/api/me/running-round": async () => {
+      asked += 1;
+      if (asked > 1) return Response.json(noRound);
+      await firstAnswered;
+      return Response.json(running);
+    },
+    "POST /api/drain-checks": Response.json({}, { status: 201 }),
+  });
+  renderQueue(account, { dataRestore: restoreTwo });
+  await waitFor(() => expect(asked).toBe(1));
+
+  // The round ended while the first run still asked about it: that run waits, the next replays.
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  answerFirst();
+
+  await waitFor(() => expect(calls).toContain("/api/drain-checks"));
+  await waitFor(async () =>
+    expect((await withStore((store) => store.getMarker(account)))?.dataRestoreId).toBe("restore-2"),
+  );
+});
