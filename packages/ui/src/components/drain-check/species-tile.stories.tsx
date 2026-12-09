@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { officialSpeciesIds } from "@padvinder/contracts";
 import { speciesPicture } from "../../lib/species-pictures";
 import { SpeciesTile } from "./species-tile";
 
@@ -7,7 +8,7 @@ const meta = {
   component: SpeciesTile,
   args: {
     name: "Gewone pad",
-    picture: speciesPicture(null),
+    picture: speciesPicture(officialSpeciesIds.gewonePad),
     alive: 0,
     dead: 0,
     onChange: () => {},
