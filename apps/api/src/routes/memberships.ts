@@ -1,4 +1,5 @@
 import {
+  seasonOf,
   apiErrorCodes,
   memberSchema,
   updateMembershipRequestSchema,
@@ -119,7 +120,9 @@ export const membershipRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
           { kind: "user", userId: actor.userId },
         ),
       );
-      const member = await getMember(db, membership.membershipId);
+      const member = await getMember(db, membership.membershipId, {
+        season: seasonOf(actor.now),
+      });
       if (!member) throw apiError(404, apiErrorCodes.notFound, "Not found");
       return member;
     },

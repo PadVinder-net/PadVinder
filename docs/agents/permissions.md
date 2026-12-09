@@ -51,7 +51,7 @@ The apps' modal is in [frontend.md](frontend.md); the Better Auth passkey routes
 
 ## The field rule
 
-`fieldAccess(decision)` (`apps/api/src/permissions/fields.ts`) turns a decision into `{ include, reveal }`: `allowed` includes the field, `confirm` reveals it, anything else neither. With `confirm` the field is left out (keys absent, not null) and the response names it in `passkeyReveals`, never a 403; where the roles forbid it, there is no `passkeyReveals`. Current cases: the member list (`email`, `phone` and `hasLoggedIn` for an unconfirmed admin who is a member of the group) and `/api/health` (the `database` details for an unconfirmed platform admin). A later role-dependent field follows the same rule, with a test of the raw JSON. An old app ignores `passkeyReveals` and shows the plain list.
+`fieldAccess(decision)` (`apps/api/src/permissions/fields.ts`) turns a decision into `{ include, reveal }`: `allowed` includes the field, `confirm` reveals it, anything else neither. With `confirm` the field is left out (keys absent, not null) and the response names it in `passkeyReveals`, never a 403; where the roles forbid it, there is no `passkeyReveals`. Current cases: the member list (`email`, `phone`, `hasLoggedIn` and `safetyClearance` for an unconfirmed admin who is a member of the group) and `/api/health` (the `database` details for an unconfirmed platform admin). A later role-dependent field follows the same rule, with a test of the raw JSON. An old app ignores `passkeyReveals` and shows the plain list.
 
 ## Platform admins
 

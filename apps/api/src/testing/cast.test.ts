@@ -66,7 +66,7 @@ test("the cast has ten members, and each organization its admins", async () => {
 
 test("every working group has its first coordinator; otherGroup's never logged in", async () => {
   const coordinators = async (workingGroupId: string) =>
-    (await listMembers(ctx.t.db, workingGroupId, { contact: true }))
+    (await listMembers(ctx.t.db, workingGroupId, { contact: true, season: 2027 }))
       .filter((member) => member.isCoordinator)
       .map((member) => member.email);
   expect(await coordinators(cast.workingGroup.workingGroupId)).toEqual([

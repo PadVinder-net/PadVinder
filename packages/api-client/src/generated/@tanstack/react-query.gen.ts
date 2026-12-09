@@ -166,7 +166,7 @@ export const listMembershipRequestsOptions = (options: Options<ListMembershipReq
 export const listMembersQueryKey = (options: Options<ListMembersData>) => createQueryKey('listMembers', options);
 
 /**
- * The members of a working group by name. Email and phone only for its coordinators and admins
+ * The members of a working group by name. Email, phone and the safety clearance of this season only for its coordinators and admins
  */
 export const listMembersOptions = (options: Options<ListMembersData>) => queryOptions<ListMembersResponse, ListMembersError, ListMembersResponse, ReturnType<typeof listMembersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

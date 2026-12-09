@@ -104,3 +104,19 @@ test("without onReveal nothing changes", () => {
   expect(screen.queryByText("E-mailadres")).toBeNull();
   expect(screen.queryByRole("button", { name: "Toon met je toegangssleutel" })).toBeNull();
 });
+
+test("a member with contact shows the safety test: the day and season, or Nog niet gedaan", () => {
+  setup(membersWithContactFixture[0]!);
+  expect(screen.getByText("Veiligheidstoets")).toBeVisible();
+  expect(screen.getByText("Gedaan op 14 november 2026 (seizoen 2027)")).toBeVisible();
+});
+
+test("a member who has not passed the safety test says Nog niet gedaan", () => {
+  setup(membersWithContactFixture[1]!);
+  expect(screen.getByText("Nog niet gedaan")).toBeVisible();
+});
+
+test("without contact fields there is no safety test row", () => {
+  setup(membersFixture[1]!, false);
+  expect(screen.queryByText("Veiligheidstoets")).toBeNull();
+});

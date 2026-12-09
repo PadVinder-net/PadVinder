@@ -1,10 +1,12 @@
 import {
   auditLogEntries,
   createWorkingGroup,
+  safetyClearances,
   liveEventsChannel,
   users,
   workingGroupMemberships,
 } from "@padvinder/db";
+import { SAFETY_TEST, seasonOf } from "@padvinder/contracts";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -361,13 +363,13 @@ test("an unconfirmed organization admin who is a volunteer gets the members with
   const res = await list(cast.members.organizationAdminUnconfirmed);
   expect(res.statusCode).toBe(200);
   const body = res.json();
-  expect(body.passkeyReveals).toEqual(["email", "phone", "hasLoggedIn"]);
+  expect(body.passkeyReveals).toEqual(["email", "phone", "hasLoggedIn", "safetyClearance"]);
   expect(body.members.length).toBeGreaterThanOrEqual(2);
   for (const member of body.members) {
     expect(Object.keys(member).sort()).toEqual(["isCoordinator", "membershipId", "name", "userId"]);
   }
   // The raw members hold none of the keys; the names appear only in passkeyReveals.
-  expect(JSON.stringify(body.members)).not.toMatch(/email|phone|hasLoggedIn/);
+  expect(JSON.stringify(body.members)).not.toMatch(/email|phone|hasLoggedIn|safetyClearance/);
   expect(res.body).not.toMatch(/example\.test/);
 });
 
@@ -390,4 +392,47 @@ test("an unconfirmed organization admin who is no member of the group gets passk
   const res = await list(cast.members.organizationAdminUnconfirmed, cast.otherGroup.workingGroupId);
   expect(res.statusCode).toBe(403);
   expect(res.json().code).toBe("passkey_required");
+});
+
+test("a coordinator, an organization admin and a platform admin see who passed the safety test this season", async () => {
+  const passed = await addMember();
+  const notYet = await addMember();
+  const passedAt = new Date(Date.now() - 60_000);
+  await ctx.t.db.insert(safetyClearances).values({
+    id: uuidv7(),
+    userId: passed.userId,
+    season: seasonOf(passedAt),
+    testVersion: SAFETY_TEST.version,
+    passedAt,
+    receivedAt: passedAt,
+  });
+  for (const who of [
+    cast.members.coordinator,
+    cast.members.organizationAdmin,
+    cast.members.platformAdmin,
+  ]) {
+    const res = await list(who);
+    expect(res.statusCode).toBe(200);
+    const raw = JSON.parse(res.body) as { members: Record<string, unknown>[] };
+    const of = (userId: string) => raw.members.find((m) => m.userId === userId)!;
+    expect(of(passed.userId).safetyClearance).toEqual({
+      season: seasonOf(passedAt),
+      passedAt: passedAt.toISOString(),
+    });
+    expect(of(notYet.userId)).toHaveProperty("safetyClearance", null);
+  }
+});
+
+test("a volunteer gets no safetyClearance key, and someone from another organization gets 404 without it", async () => {
+  const volunteer = await list(cast.members.volunteer);
+  expect(volunteer.statusCode).toBe(200);
+  expect(volunteer.body).not.toContain("safetyClearance");
+  for (const who of [
+    cast.members.coordinatorOtherOrganization,
+    cast.members.organizationAdminOtherOrganization,
+  ]) {
+    const res = await list(who);
+    expect(res.statusCode).toBe(404);
+    expect(res.body).not.toContain("safetyClearance");
+  }
 });

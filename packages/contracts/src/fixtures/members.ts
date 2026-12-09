@@ -28,10 +28,37 @@ export const membersFixture: Member[] = [
   },
 ];
 
-/** What a coordinator sees: the same people with email address, phone and whether they logged in. */
+/**
+ * What a coordinator sees: the same people with email address, phone, whether they logged in and
+ * their safety clearance of this season.
+ */
 export const membersWithContactFixture: Member[] = [
-  { ...membersFixture[0]!, email: "anna@example.test", phone: "06 12345678", hasLoggedIn: true },
-  { ...membersFixture[1]!, email: "bram@example.test", phone: null, hasLoggedIn: true },
-  { ...membersFixture[2]!, email: "cigdem@example.test", phone: "06 87654321", hasLoggedIn: true },
-  { ...membersFixture[3]!, email: "nieuw@example.test", phone: null, hasLoggedIn: false },
+  {
+    ...membersFixture[0]!,
+    email: "anna@example.test",
+    phone: "06 12345678",
+    hasLoggedIn: true,
+    safetyClearance: { season: 2027, passedAt: "2026-11-14T19:12:00+01:00" },
+  },
+  {
+    ...membersFixture[1]!,
+    email: "bram@example.test",
+    phone: null,
+    hasLoggedIn: true,
+    safetyClearance: null,
+  },
+  {
+    ...membersFixture[2]!,
+    email: "cigdem@example.test",
+    phone: "06 87654321",
+    hasLoggedIn: true,
+    safetyClearance: { season: 2027, passedAt: "2027-01-05T09:30:00+01:00" },
+  },
+  {
+    ...membersFixture[3]!,
+    email: "nieuw@example.test",
+    phone: null,
+    hasLoggedIn: false,
+    safetyClearance: null,
+  },
 ];

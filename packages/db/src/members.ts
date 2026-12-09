@@ -1,24 +1,25 @@
-import type { Member } from "@padvinder/contracts";
-import { and, eq, isNull } from "drizzle-orm";
+import { SAFETY_TEST, type Member } from "@padvinder/contracts";
+import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import { deleteAccount } from "./accounts";
 import { countCoordinators, lockWorkingGroup } from "./admin";
 import { recordAudit } from "./audit-log";
 import type { Db } from "./client";
 import { notifyAccessChanged } from "./notifications";
 import { userHasLoggedIn } from "./users";
-import { users, workingGroupMemberships, workingGroups } from "./schema";
-import { dutchOrder } from "./sql";
+import { safetyClearances, users, workingGroupMemberships, workingGroups } from "./schema";
+import { always, dutchOrder } from "./sql";
 
 /**
  * The members of a working group, sorted by name in Dutch order, without deleted accounts. With
- * `contact: false` the query does not select the email address and phone, and the objects have no
- * such keys at all (not `undefined`, not `null`). Whether the caller may see contact details is
- * decided by the route.
+ * `contact: false` the query does not select the email address, phone and safety clearance, and the
+ * objects have no such keys at all (not `undefined`, not `null`). Whether the caller may see them
+ * is decided by the route. `season` is the current season, read only with `contact`.
  */
 export async function listMembers(
   db: Db,
   workingGroupId: string,
-  options: { contact: boolean },
+  options: { contact: boolean; season: number },
 ): Promise<Member[]> {
   const order = [dutchOrder(users.name), workingGroupMemberships.id];
   // A deleted account has no memberships (`deleteAccount` removes them); the filter is a guard
@@ -40,13 +41,30 @@ export async function listMembers(
       .where(where)
       .orderBy(...order);
   }
-  return selectMembersWithContact(db)
+  const rows = await selectMembersWithContact(db, options.season)
     .where(where)
     .orderBy(...order);
+  return rows.map(withSafetyClearance);
 }
 
-/** A member with the email address, phone and `hasLoggedIn`: for those who may see contact details. */
-function selectMembersWithContact(db: Db) {
+/**
+ * A member with the email address, phone, `hasLoggedIn` and the newest safety clearance that counts
+ * in `season` (the same rule as `currentSafetyClearance`): for those who may see contact details.
+ */
+function selectMembersWithContact(db: Db, season: number) {
+  const clearance = new QueryBuilder()
+    .select({ season: safetyClearances.season, passedAt: safetyClearances.passedAt })
+    .from(safetyClearances)
+    .where(
+      and(
+        eq(safetyClearances.userId, users.id),
+        eq(safetyClearances.season, season),
+        gte(safetyClearances.testVersion, SAFETY_TEST.minimumVersion),
+      ),
+    )
+    .orderBy(desc(safetyClearances.passedAt), desc(safetyClearances.id))
+    .limit(1)
+    .as("clearance");
   return db
     .select({
       membershipId: workingGroupMemberships.id,
@@ -56,21 +74,46 @@ function selectMembersWithContact(db: Db) {
       email: users.email,
       phone: users.phone,
       hasLoggedIn: userHasLoggedIn,
+      clearanceSeason: clearance.season,
+      clearancePassedAt: clearance.passedAt,
     })
     .from(workingGroupMemberships)
     .innerJoin(users, eq(users.id, workingGroupMemberships.userId))
+    .leftJoinLateral(clearance, always())
     .$dynamic();
 }
 
+function withSafetyClearance({
+  clearanceSeason,
+  clearancePassedAt,
+  ...member
+}: Omit<Member, "safetyClearance"> & {
+  clearanceSeason: number | null;
+  clearancePassedAt: Date | null;
+}): Member {
+  return {
+    ...member,
+    safetyClearance:
+      clearanceSeason === null || clearancePassedAt === null
+        ? null
+        : { season: clearanceSeason, passedAt: clearancePassedAt.toISOString() },
+  };
+}
+
 /**
- * One member with contact details and `hasLoggedIn`; `null` when the membership is gone or its
- * account was deleted. Not scoped: the route decides whether the actor may see it.
+ * One member with contact details, `hasLoggedIn` and the safety clearance of `season`; `null` when
+ * the membership is gone or its account was deleted. Not scoped: the route decides whether the
+ * actor may see it.
  */
-export async function getMember(db: Db, membershipId: string): Promise<Member | null> {
-  const [row] = await selectMembersWithContact(db).where(
+export async function getMember(
+  db: Db,
+  membershipId: string,
+  options: { season: number },
+): Promise<Member | null> {
+  const [row] = await selectMembersWithContact(db, options.season).where(
     and(eq(workingGroupMemberships.id, membershipId), isNull(users.deletedAt)),
   );
-  return row ?? null;
+  return row ? withSafetyClearance(row) : null;
 }
 
 /** The facts the permission check needs about one membership; `null` when it is gone. */
