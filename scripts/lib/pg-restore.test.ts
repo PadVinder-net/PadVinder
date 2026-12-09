@@ -1,12 +1,13 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 import pg from "pg";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { pgEnvFromUrl } from "../../apps/worker/src/backup/pg-env.ts";
 import { PG_DUMP_ARGS } from "../../apps/worker/src/backup/run-backup.ts";
 import { createOrganization } from "../../packages/db/src/admin.ts";
@@ -17,10 +18,16 @@ import {
   type TestDatabase,
 } from "../../packages/db/src/testing.ts";
 import {
+  dumpedFromVersion,
   filterRestoreList,
+  formatVersion,
+  isOlderVersion,
+  POSTGIS_IMAGE,
   restoreBackup,
   restoredTableCount,
+  serverVersion,
   startRestoreContainer,
+  versionFromNum,
 } from "./pg-restore.ts";
 
 type Container = Awaited<ReturnType<typeof startRestoreContainer>>;
@@ -54,8 +61,8 @@ function containerName(): string {
   return `padvinder-restore-test-${randomBytes(4).toString("hex")}`;
 }
 
-async function container(): Promise<Container> {
-  const started = await startRestoreContainer(containerName());
+async function container(image?: string): Promise<Container> {
+  const started = await startRestoreContainer(containerName(), image);
   containers.push(started);
   return started;
 }
@@ -186,3 +193,144 @@ test("restores into a database given by its URL", async () => {
     await empty.drop();
   }
 }, 180_000);
+
+test("dumpedFromVersion reads the server version from the list's header", () => {
+  const header = (line: string) =>
+    [
+      ";",
+      "; Archive created at 2027-03-12 02:00:00 UTC",
+      ";     Format: CUSTOM",
+      line,
+      ";     Dumped by pg_dump version: 18.6",
+      ";",
+      "230; 1259 16400 TABLE public organizations padvinder",
+    ].join("\n");
+  expect(dumpedFromVersion(header(";     Dumped from database version: 18.7"))).toEqual({
+    major: 18,
+    minor: 7,
+  });
+  expect(
+    dumpedFromVersion(
+      header(";     Dumped from database version: 18.12 (Debian 18.12-1.pgdg12+1)"),
+    ),
+  ).toEqual({ major: 18, minor: 12 });
+  expect(dumpedFromVersion(header(";"))).toBeNull();
+  expect(dumpedFromVersion(header(";     Dumped from database version: 19devel"))).toBeNull();
+  expect(dumpedFromVersion("")).toBeNull();
+});
+
+test("server versions compare by major, then minor, as numbers", () => {
+  expect(versionFromNum(180001)).toEqual({ major: 18, minor: 1 });
+  expect(versionFromNum(180012)).toEqual({ major: 18, minor: 12 });
+  expect(formatVersion(versionFromNum(180007))).toBe("18.7");
+  const v = (major: number, minor: number) => ({ major, minor });
+  expect(isOlderVersion(v(18, 1), v(18, 7))).toBe(true);
+  expect(isOlderVersion(v(18, 7), v(18, 7))).toBe(false);
+  expect(isOlderVersion(v(18, 12), v(18, 7))).toBe(false);
+  expect(isOlderVersion(v(18, 9), v(18, 10))).toBe(true);
+  expect(isOlderVersion(v(17, 20), v(18, 1))).toBe(true);
+  expect(isOlderVersion(v(19, 0), v(18, 7))).toBe(false);
+});
+
+// PostgreSQL 18.1: its `pg_dump` writes the `pg_attver` column option of a newer server into the
+// dump, and its server rejects that option. Production's `pg_dump` (18.6) does the same.
+const OLD_POSTGIS_IMAGE = "imresamu/postgis:18-3.6-bookworm";
+
+describe("a backup of a newer server", () => {
+  let source: Container;
+  let backupFile: string;
+
+  beforeAll(async () => {
+    source = await container();
+    await query(
+      source.databaseUrl,
+      "create table attver_test (id integer primary key, name text not null)",
+    );
+    await query(source.databaseUrl, "insert into attver_test values (1, 'Pad')");
+    backupFile = join(workDir, "attver.dump");
+    const { username, password, pathname } = new URL(source.databaseUrl);
+    const child = spawn(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "-i",
+        "--network",
+        `container:${source.name}`,
+        ...["PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"].flatMap((name) => [
+          "-e",
+          name,
+        ]),
+        OLD_POSTGIS_IMAGE,
+        "pg_dump",
+        ...PG_DUMP_ARGS,
+      ],
+      {
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: process.env.HOME ?? "",
+          ...(process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}),
+          PGHOST: "localhost",
+          PGPORT: "5432",
+          PGUSER: username,
+          PGPASSWORD: password,
+          PGDATABASE: pathname.slice(1),
+        },
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    );
+    const exited = new Promise<number | null>((resolve, reject) => {
+      child.on("error", reject);
+      child.on("close", resolve);
+    });
+    await pipeline(child.stdout, createWriteStream(backupFile));
+    expect(await exited).toBe(0);
+
+    const { stdout: script } = await promisify(execFile)(
+      "docker",
+      [
+        "run",
+        "--rm",
+        "-v",
+        `${workDir}:/work:ro`,
+        POSTGIS_IMAGE,
+        "pg_restore",
+        "-f",
+        "-",
+        "/work/attver.dump",
+      ],
+      { maxBuffer: 16 * 1024 * 1024 },
+    );
+    expect(script).toMatch(/ALTER COLUMN .* SET \(pg_attver=/);
+  }, 180_000);
+
+  test("restores into a container of POSTGIS_IMAGE", async () => {
+    const target = await container();
+
+    const report = await restoreBackup(backupFile, { kind: "container", name: target.name });
+
+    expect(report).toEqual({ ok: true, tables: 1, errorLines: 0 });
+    expect(await query(target.databaseUrl, "select id, name from attver_test")).toEqual([
+      { id: 1, name: "Pad" },
+    ]);
+  }, 180_000);
+
+  test("is refused by an older server, with both versions", async () => {
+    const target = await container(OLD_POSTGIS_IMAGE);
+    const targetVersion = await serverVersion({ kind: "container", name: target.name });
+    const backupVersion = await serverVersion({ kind: "container", name: source.name });
+
+    const report = await restoreBackup(backupFile, { kind: "container", name: target.name });
+
+    expect(report).toEqual({
+      ok: false,
+      tables: 0,
+      errorLines: 0,
+      refused: "server_too_old",
+      backupServerVersion: formatVersion(backupVersion),
+      targetServerVersion: formatVersion(targetVersion),
+    });
+    expect(isOlderVersion(targetVersion, backupVersion)).toBe(true);
+    expect(await restoredTableCount({ kind: "container", name: target.name })).toBe(0);
+  }, 180_000);
+});

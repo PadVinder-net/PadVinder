@@ -12,7 +12,12 @@ import { platform, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pgEnvFromUrl, type PgEnv } from "../../apps/worker/src/backup/pg-env.ts";
 
-export const POSTGIS_IMAGE = "imresamu/postgis:18-3.6-bookworm";
+// The restore server must run at least production's minor version. Since 18.7 a server keeps
+// `pg_attver` in each column's options; a `pg_dump` older than 18.7 dumps it as `ALTER COLUMN …
+// SET (pg_attver=…)`, which a server older than 18.7 rejects. The tag 18-3.6-bookworm has been
+// stuck at 18.1 since February 2026; 18-3.6-alpine follows the minor releases (found 9 December
+// 2026, when the weekly restore test failed on this).
+export const POSTGIS_IMAGE = "imresamu/postgis:18-3.6-alpine";
 
 // One transaction: the restore lands completely or not at all.
 export const PG_RESTORE_ARGS = [
@@ -30,10 +35,16 @@ export type RestoreReport = {
   ok: boolean;
   tables: number;
   errorLines: number;
-  refused?: "not_empty";
-  /** With `refused`: the relations already in the database. */
+  refused?: "not_empty" | "server_too_old";
+  /** With `not_empty`: the relations already in the database. */
   relations?: number;
+  /** With `server_too_old`: `major.minor` of the server the backup was dumped from. */
+  backupServerVersion?: string;
+  /** With `server_too_old`: `major.minor` of the target's server. */
+  targetServerVersion?: string;
 };
+
+export type ServerVersion = { major: number; minor: number };
 
 // The made-up credentials of a local restore container; it listens on 127.0.0.1 only.
 const CONTAINER_USER = "restorer";
@@ -64,6 +75,28 @@ export function filterRestoreList(list: string): string {
     .split("\n")
     .map((line) => (EXTENSION_ENTRY.test(line) ? `;${line}` : line))
     .join("\n");
+}
+
+/**
+ * The server version in the header of a `pg_restore --list` text (`Dumped from database version`),
+ * or null without that line.
+ */
+export function dumpedFromVersion(list: string): ServerVersion | null {
+  const match = /^;\s*Dumped from database version: (\d+)\.(\d+)/m.exec(list);
+  return match ? { major: Number(match[1]), minor: Number(match[2]) } : null;
+}
+
+/** The version in PostgreSQL's `server_version_num`, such as 180007 for 18.7. */
+export function versionFromNum(num: number): ServerVersion {
+  return { major: Math.floor(num / 10_000), minor: num % 10_000 };
+}
+
+export function isOlderVersion(version: ServerVersion, than: ServerVersion): boolean {
+  return version.major !== than.major ? version.major < than.major : version.minor < than.minor;
+}
+
+export function formatVersion(version: ServerVersion): string {
+  return `${version.major}.${version.minor}`;
 }
 
 type RunResult = { code: number | null; stdout: string; stderrLines: number };
@@ -172,6 +205,10 @@ export async function queryCount(target: RestoreTarget, query: string): Promise<
   return value;
 }
 
+export async function serverVersion(target: RestoreTarget): Promise<ServerVersion> {
+  return versionFromNum(await queryCount(target, "show server_version_num"));
+}
+
 /** Relations outside the system schemas that are not part of an extension. */
 export function relationsOutsideExtensions(target: RestoreTarget): Promise<number> {
   return queryCount(target, RELATIONS_OUTSIDE_EXTENSIONS);
@@ -185,10 +222,12 @@ export function restoredTableCount(target: RestoreTarget): Promise<number> {
 /**
  * Starts a PostGIS container for a restore: database `padvinder`, owned by the role `restorer`
  * without superuser rights, with PostGIS created by the superuser. Published on a free port of
- * 127.0.0.1. The password is made up: the container is local and disposable.
+ * 127.0.0.1. The password is made up: the container is local and disposable. Tests pass another
+ * `image` for an older server.
  */
 export async function startRestoreContainer(
   name: string,
+  image: string = POSTGIS_IMAGE,
 ): Promise<{ name: string; databaseUrl: string; stop(): Promise<void> }> {
   const stop = async () => {
     await docker(["rm", "-f", "-v", name]);
@@ -206,7 +245,7 @@ export async function startRestoreContainer(
       "POSTGRES_PASSWORD",
       "-e",
       "POSTGRES_INITDB_ARGS",
-      POSTGIS_IMAGE,
+      image,
     ],
     {
       env: { POSTGRES_PASSWORD: CONTAINER_SUPERUSER_PASSWORD, POSTGRES_INITDB_ARGS: INITDB_ARGS },
@@ -292,7 +331,8 @@ async function waitUntilReady(name: string): Promise<void> {
 /**
  * Restores `dumpFile` into `target` with `PG_RESTORE_ARGS`, without the PostGIS entries. Refuses a
  * database that holds any relation outside the system schemas and extensions (the maintainer's
- * decision, 6 December 2026: a restore goes only into an empty database).
+ * decision, 6 December 2026: a restore goes only into an empty database), and a server older than
+ * the backup's, which can reject what a newer server dumps (see `POSTGIS_IMAGE`).
  */
 export async function restoreBackup(
   dumpFile: string,
@@ -315,6 +355,20 @@ export async function restoreBackup(
       "--list",
       `/work/${basename(dumpPath)}`,
     ]);
+    const backupVersion = dumpedFromVersion(list);
+    if (backupVersion !== null) {
+      const targetVersion = await serverVersion(target);
+      if (isOlderVersion(targetVersion, backupVersion)) {
+        return {
+          ok: false,
+          tables: 0,
+          errorLines: 0,
+          refused: "server_too_old",
+          backupServerVersion: formatVersion(backupVersion),
+          targetServerVersion: formatVersion(targetVersion),
+        };
+      }
+    }
     await writeFile(join(listDir, "restore.list"), filterRestoreList(list));
 
     const restored =
