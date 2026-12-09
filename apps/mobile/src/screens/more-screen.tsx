@@ -12,7 +12,7 @@ export function MoreScreen() {
   return (
     <section className="p-4">
       <h1 className="mb-4 text-2xl font-bold">Meer</h1>
-      {/* "Bedankt, je melding is verstuurd." after Meld een probleem. */}
+      {/* "Bedankt, je melding is verstuurd." after Werkt de app niet goed?. */}
       <div className="mb-4 empty:hidden">
         <FlashMessage />
       </div>

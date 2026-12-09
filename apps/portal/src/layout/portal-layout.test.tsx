@@ -248,7 +248,7 @@ const reportBody = (message: string, includeContact: boolean) => ({
   app: "portal",
 });
 
-test("Meld een probleem opens the form in a modal and thanks with a toast", async () => {
+test("Werkt de app niet goed? opens the form in a modal and thanks with a toast", async () => {
   const requests = recordRequests();
   mockFetch({
     "/api/me": coordinatorMeFixture,
@@ -256,8 +256,8 @@ test("Meld een probleem opens the form in a modal and thanks with a toast", asyn
     "POST /api/problem-reports": new Response(null, { status: 204 }),
   });
   renderPortal("/working-groups");
-  await userEvent.click(await screen.findByRole("button", { name: "Meld een probleem" }));
-  const dialog = screen.getByRole("dialog", { name: "Meld een probleem" });
+  await userEvent.click(await screen.findByRole("button", { name: "Werkt de app niet goed?" }));
+  const dialog = screen.getByRole("dialog", { name: "Werkt de app niet goed?" });
   // The modal has the title; the form has no second heading.
   expect(within(dialog).getAllByRole("heading")).toHaveLength(1);
   expect(within(dialog).getByText(coordinatorMeFixture.user.name)).toBeVisible();
@@ -273,8 +273,8 @@ test("Meld een probleem opens the form in a modal and thanks with a toast", asyn
   ]);
 
   // Opened again, the form starts empty and unticked.
-  await userEvent.click(screen.getByRole("button", { name: "Meld een probleem" }));
-  const again = screen.getByRole("dialog", { name: "Meld een probleem" });
+  await userEvent.click(screen.getByRole("button", { name: "Werkt de app niet goed?" }));
+  const again = screen.getByRole("dialog", { name: "Werkt de app niet goed?" });
   expect(within(again).getByLabelText("Wat ging er mis?")).toHaveValue("");
   expect(within(again).getByRole("checkbox")).not.toBeChecked();
 });
@@ -286,8 +286,8 @@ test("a report that was not sent keeps the modal and the text, with the reason",
   });
   renderPortal("/");
   // A volunteer sees no navigation, but can report a problem.
-  await userEvent.click(await screen.findByRole("button", { name: "Meld een probleem" }));
-  const dialog = screen.getByRole("dialog", { name: "Meld een probleem" });
+  await userEvent.click(await screen.findByRole("button", { name: "Werkt de app niet goed?" }));
+  const dialog = screen.getByRole("dialog", { name: "Werkt de app niet goed?" });
   await userEvent.type(within(dialog).getByLabelText("Wat ging er mis?"), "Leeg");
   await userEvent.click(within(dialog).getByRole("button", { name: "Verstuur" }));
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
@@ -297,6 +297,6 @@ test("a report that was not sent keeps the modal and the text, with the reason",
 
   // Closed and opened again, the old error is gone.
   await userEvent.keyboard("{Escape}");
-  await userEvent.click(screen.getByRole("button", { name: "Meld een probleem" }));
+  await userEvent.click(screen.getByRole("button", { name: "Werkt de app niet goed?" }));
   expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
 });

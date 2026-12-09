@@ -27,12 +27,12 @@ export type ProblemReportFormProps = {
 /** The longest message the API takes. */
 const maxMessageLength = 2000;
 
-export const problemReportTitle = "Meld een probleem";
+export const problemReportTitle = "Werkt de app niet goed?";
 /** Shown when a report was sent: as a toast in the portal, on the screen in the app. */
 export const problemReportSentMessage = "Bedankt, je melding is verstuurd.";
 
 /**
- * "Meld een probleem": a message to the makers of PadVinder. The name and address go along only
+ * "Werkt de app niet goed?": a message to the makers of PadVinder. The name and address go along only
  * when the user ticks the box, which starts unticked every time the form opens.
  */
 export function ProblemReportForm({

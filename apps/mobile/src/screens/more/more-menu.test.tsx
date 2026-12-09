@@ -41,7 +41,7 @@ test("a volunteer's menu has Profiel, Veiligheidstoets, Leden and Log uit", asyn
       "Profiel",
       "Veiligheidstoets",
       "Leden",
-      "Meld een probleem",
+      "Werkt de app niet goed?",
     ]),
   );
   expect(screen.getByRole("link", { name: "Profiel" })).toHaveAttribute(
@@ -49,7 +49,7 @@ test("a volunteer's menu has Profiel, Veiligheidstoets, Leden and Log uit", asyn
     "/app/more/profile",
   );
   expect(screen.getByRole("link", { name: "Leden" })).toHaveAttribute("href", "/app/more/members");
-  expect(screen.getByRole("link", { name: "Meld een probleem" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Werkt de app niet goed?" })).toHaveAttribute(
     "href",
     "/app/more/report-problem",
   );
@@ -74,7 +74,7 @@ test("a coordinator's menu shows Aanmeldingen with the count", async () => {
     "Veiligheidstoets",
     "Aanmeldingen2",
     "Leden",
-    "Meld een probleem",
+    "Werkt de app niet goed?",
   ]);
 });
 
@@ -118,7 +118,7 @@ test("an organization admin without a membership sees Aanmeldingen and Leden for
     "Veiligheidstoets",
     "Aanmeldingen3",
     "Leden",
-    "Meld een probleem",
+    "Werkt de app niet goed?",
   ]);
   // Groups of another organization are not asked for.
   expect(calls).not.toContain(requestsOf(group("Dorp").id));
@@ -128,7 +128,7 @@ test("a platform admin's menu shows Systeemstatus", async () => {
   mockFetch({ "/api/me": platformAdminMeFixture, "/api/working-groups": directory });
   renderApp("/app/more");
   await waitFor(async () =>
-    expect(await menuLinks()).toEqual(["Profiel", "Systeemstatus", "Meld een probleem"]),
+    expect(await menuLinks()).toEqual(["Profiel", "Systeemstatus", "Werkt de app niet goed?"]),
   );
   expect(screen.getByRole("link", { name: "Systeemstatus" })).toHaveAttribute(
     "href",
@@ -169,7 +169,7 @@ test("an unconfirmed admin's menu keeps its items, asks for no hidden group and 
       "Veiligheidstoets",
       "Aanmeldingen",
       "Leden",
-      "Meld een probleem",
+      "Werkt de app niet goed?",
     ]),
   );
   expect(calls.some((path) => path.endsWith("/membership-requests"))).toBe(false);

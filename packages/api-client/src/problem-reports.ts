@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { reportProblem, type ProblemReportRequestInput } from "./generated";
 
 /**
- * Sends a problem report ("Meld een probleem"). Resolves on 204; throws the API's error body
+ * Sends a problem report ("Werkt de app niet goed?"). Resolves on 204; throws the API's error body
  * (`report_not_sent` is 502, `too_many_reports` 429), so the form keeps the text. No retry: the
  * user sends again.
  */

@@ -15,7 +15,7 @@ const contact = () => screen.getByRole("checkbox", { name: checkboxLabel });
 
 test("shows the text of the spec; the checkbox starts unchecked with the name and address", () => {
   render(<ProblemReportForm name={name} email={email} onSubmit={vi.fn()} />);
-  expect(screen.getByRole("heading", { name: "Meld een probleem" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Werkt de app niet goed?" })).toBeVisible();
   expect(screen.getByText(intro)).toBeVisible();
   expect(message()).toHaveValue("");
   expect(contact()).not.toBeChecked();

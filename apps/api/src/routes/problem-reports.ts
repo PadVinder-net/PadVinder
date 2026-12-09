@@ -21,7 +21,7 @@ export type ProblemReportOptions = {
 };
 
 /**
- * `POST /problem-reports` ("Meld een probleem"): sends the report to Sentry as user feedback,
+ * `POST /problem-reports` ("Werkt de app niet goed?"): sends the report to Sentry as user feedback,
  * built here (`buildFeedbackEnvelope`) and posted with `forwardEnvelope`, so the answer says
  * whether Sentry took it. The message and the page go through `scrub`; the name and address come
  * only from the actor's profile, only with `includeContact`, and are the one thing not scrubbed.

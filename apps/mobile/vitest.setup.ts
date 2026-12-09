@@ -19,7 +19,7 @@ if (typeof globalThis.EventSource === "undefined") {
   } as unknown as typeof EventSource;
 }
 
-// jsdom has no ResizeObserver; Radix's checkbox (in Meld een probleem) needs one.
+// jsdom has no ResizeObserver; Radix's checkbox (in Werkt de app niet goed?) needs one.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

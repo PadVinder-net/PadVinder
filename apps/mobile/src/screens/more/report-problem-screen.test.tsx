@@ -33,7 +33,7 @@ function recordReports() {
 
 const message = () => screen.findByRole("textbox", { name: "Wat ging er mis?" });
 
-test("Meld een probleem sends the report and goes back to Meer with thanks", async () => {
+test("Werkt de app niet goed? sends the report and goes back to Meer with thanks", async () => {
   const bodies = recordReports();
   mockFetch({
     "/api/me": meFixture,
@@ -41,7 +41,7 @@ test("Meld een probleem sends the report and goes back to Meer with thanks", asy
     "POST /api/problem-reports": new Response(null, { status: 204 }),
   });
   const { router } = renderApp("/app/more/report-problem");
-  expect(await screen.findByRole("heading", { name: "Meld een probleem" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Werkt de app niet goed?" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Terug" })).toHaveAttribute("href", "/app/more");
   expect(screen.getByRole("checkbox")).not.toBeChecked();
   expect(screen.getByText("Noor de Vries")).toBeVisible();

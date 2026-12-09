@@ -13,7 +13,7 @@ test("Vertel wat er gebeurde opens the form in place, and a sent report thanks t
   render(<CrashFlow variant="app" contact={contact} onReload={onReload} onSend={onSend} />);
   await userEvent.click(screen.getByRole("button", { name: "Vertel wat er gebeurde" }));
   // The button that had focus is gone: focus moves to the form's heading.
-  expect(screen.getByRole("heading", { name: "Meld een probleem" })).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Werkt de app niet goed?" })).toHaveFocus();
   expect(screen.getByRole("checkbox")).not.toBeChecked();
   await userEvent.type(
     screen.getByRole("textbox", { name: "Wat ging er mis?" }),

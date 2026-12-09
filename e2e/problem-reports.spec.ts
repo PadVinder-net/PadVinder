@@ -8,16 +8,16 @@ import { createSession } from "./helpers/session.ts";
 
 const contactLabel = "Stuur mijn naam en e-mailadres mee, zodat we je kunnen mailen";
 
-test("Meer, Meld een probleem sends a report and thanks", async ({ page, context }) => {
+test("Meer, Werkt de app niet goed? sends a report and thanks", async ({ page, context }) => {
   // A platform admin gets the tabs without a working group; a fresh account would get the picker.
   const address = newAddress("report");
   runAdmin("grant-platform-admin", "--email", address);
   await createSession(context, address, { name: "Anne de Vries" });
   await confirmSession(context);
   await page.goto("/app/more");
-  await page.getByRole("link", { name: "Meld een probleem" }).click();
+  await page.getByRole("link", { name: "Werkt de app niet goed?" }).click();
   await expect(page).toHaveURL(/\/app\/more\/report-problem$/);
-  await expect(page.getByRole("heading", { name: "Meld een probleem" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Werkt de app niet goed?" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: contactLabel })).not.toBeChecked();
   await expect(page.getByText("Anne de Vries")).toBeVisible();
   await expect(page.getByText(address)).toBeVisible();

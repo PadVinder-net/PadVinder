@@ -1,5 +1,5 @@
 import { memberListWorkingGroups, type MeResponse } from "@padvinder/api-client";
-import { Badge } from "@padvinder/ui";
+import { Badge, problemReportTitle } from "@padvinder/ui";
 import { Link } from "react-router";
 import { useRequestLists, useWorkingGroupDirectory } from "./working-group-lists";
 
@@ -64,7 +64,7 @@ export function MoreMenu({ me }: { me: MeResponse }) {
         ) : null}
         <li>
           <Link to="/more/report-problem" className={itemClass}>
-            Meld een probleem
+            {problemReportTitle}
           </Link>
         </li>
       </ul>
