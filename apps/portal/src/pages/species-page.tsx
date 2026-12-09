@@ -58,6 +58,7 @@ function changedFields(species: Species, values: SpeciesFormValues): UpdateSpeci
     patch.scientificName = values.scientificName;
   if (values.needsVerification !== species.needsVerification)
     patch.needsVerification = values.needsVerification;
+  if (values.defaultTile !== species.defaultTile) patch.defaultTile = values.defaultTile;
   return patch;
 }
 
@@ -193,6 +194,7 @@ export function SpeciesPage() {
                   dutchName: form.species.dutchName,
                   scientificName: form.species.scientificName,
                   needsVerification: form.species.needsVerification,
+                  defaultTile: form.species.defaultTile,
                 }
               : undefined
           }

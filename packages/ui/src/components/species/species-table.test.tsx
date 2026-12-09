@@ -28,9 +28,11 @@ test("shows ja and nee and keeps the given order", () => {
   render(<SpeciesTable species={speciesFixture} onEdit={noop} onSetActive={noop} />);
   const row = within(rowOf("Kamsalamander")).getAllByRole("cell");
   expect(row[2]).toHaveTextContent("ja");
-  expect(row[3]).toHaveTextContent("ja");
+  expect(row[3]).toHaveTextContent("nee");
+  expect(row[4]).toHaveTextContent("ja");
+  expect(within(rowOf("Gewone pad")).getAllByRole("cell")[3]).toHaveTextContent("ja");
   const off = within(rowOf("Vuursalamander")).getAllByRole("cell");
-  expect(off[3]).toHaveTextContent("nee");
+  expect(off[4]).toHaveTextContent("nee");
   const names = screen
     .getAllByRole("row")
     .slice(1)

@@ -579,7 +579,7 @@ export const createSpeciesMutation = (options?: Partial<Options<CreateSpeciesDat
 };
 
 /**
- * Change a species's names, its check, or switch it off or on (platform admins). Saving without a change is 200 too
+ * Change a species's names, its check or its tile, or switch it off or on (platform admins). Saving without a change is 200 too
  */
 export const updateSpeciesMutation = (options?: Partial<Options<UpdateSpeciesData>>): UseMutationOptions<UpdateSpeciesResponse, UpdateSpeciesError, Options<UpdateSpeciesData>> => {
     const mutationOptions: UseMutationOptions<UpdateSpeciesResponse, UpdateSpeciesError, Options<UpdateSpeciesData>> = {

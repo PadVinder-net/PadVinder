@@ -47,9 +47,10 @@ Functions: `packages/db/src/admin.ts`, `organizations.ts`, `managed-working-grou
 `species` (`packages/db/src/schema/species.ts`), functions `packages/db/src/species.ts`, routes `apps/api/src/routes/species.ts`.
 
 - **One official list for all organizations:** the one domain table not scoped by organization. Do not copy that to tenant data. Every logged-in user may read it (`GET /api/species`; not secret); only platform admins add or change one (`platform.manageSpecies`, 403 otherwise).
-- **The first five come from the migration `official_species`** with fixed IDs (`officialSpeciesIds`), in every environment. Never edit it; later changes go through the portal and so the audit log. The seed adds no species.
+- **The first five come from the migration `official_species`** with fixed IDs (`officialSpeciesIds`), in every environment. Never edit it; later changes go through the portal and so the audit log. The seed adds no species; it only takes the default tile away from the two salamanders ([testing.md](testing.md), "Seed data").
 - **Switched off, never deleted:** no delete function, no `DELETE` route; `PATCH /api/species/{speciesId}` with `active: false`. Counting screens (later) offer only active species; earlier counts keep a switched-off one.
 - **Names** are stored as in a sentence ("gewone pad"), trimmed and collapsed (`normalizeSpeciesName`); the apps capitalize the first letter (`capitalizeFirst`). Both names are unique ignoring capitals: 409 `name_taken` with `issues[0].path` `dutchName` or `scientificName`. No `@`, because the audit entry holds it. Sorted by Dutch name `COLLATE "nl-NL-x-icu"`. The server makes the ID: administration, not a field write.
+- **Default tile** (`defaultTile`, "Standaard als tegel tonen"): the Dieren screen of a drain check shows a tile for each active species that has it; the others are listed in the "Ander dier" sheet, after Onbekend, and become a tile when picked. A new species has it unless the request says otherwise; the migration `species_default_tile` gave it to every existing species.
 - **A change and its audit entry share one transaction;** a save that changes nothing answers 200 and writes no entry.
 
 ## Administration tool

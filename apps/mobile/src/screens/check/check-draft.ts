@@ -60,20 +60,44 @@ export function otherTile(name: string): AnimalTileModel {
   };
 }
 
-/** Every active species, by Dutch name. */
+export function speciesTile(speciesId: string, name: string): AnimalTileModel {
+  return {
+    key: `species:${speciesId}`,
+    kind: "species",
+    speciesId,
+    name,
+    picture: speciesPicture(speciesId),
+    alive: 0,
+    dead: 0,
+  };
+}
+
+const byDutchName = (a: Species, b: Species) => a.dutchName.localeCompare(b.dutchName, "nl");
+
+/** Every active species with a default tile, by Dutch name. */
 export function speciesTiles(species: readonly Species[]): AnimalTileModel[] {
   return species
-    .filter((entry) => entry.active)
-    .sort((a, b) => a.dutchName.localeCompare(b.dutchName, "nl"))
-    .map((entry) => ({
-      key: `species:${entry.id}`,
-      kind: "species" as const,
-      speciesId: entry.id,
-      name: entry.dutchName,
-      picture: speciesPicture(entry.id),
-      alive: 0,
-      dead: 0,
-    }));
+    .filter((entry) => entry.active && entry.defaultTile)
+    .sort(byDutchName)
+    .map((entry) => speciesTile(entry.id, entry.dutchName));
+}
+
+/**
+ * The active species without a default tile and not yet on the screen, by Dutch name: the
+ * "Ander dier" sheet offers them.
+ */
+export function speciesWithoutTile(
+  species: readonly Species[],
+  tiles: readonly AnimalTileModel[],
+): Species[] {
+  return species
+    .filter(
+      (entry) =>
+        entry.active &&
+        !entry.defaultTile &&
+        !tiles.some((tile) => tile.key === tileKeyOf({ kind: "species", speciesId: entry.id })),
+    )
+    .sort(byDutchName);
 }
 
 export function newCheckDraft(species: readonly Species[]): CheckDraft {
@@ -95,15 +119,7 @@ export function fromCheck(check: KnownCheck, species: readonly Species[]): Check
           ? unknownTile()
           : animal.kind === "other"
             ? otherTile(animal.otherName)
-            : {
-                key,
-                kind: "species",
-                speciesId: animal.speciesId,
-                name: known?.dutchName ?? "Onbekend",
-                picture: speciesPicture(animal.speciesId),
-                alive: 0,
-                dead: 0,
-              },
+            : speciesTile(animal.speciesId, known?.dutchName ?? "Onbekend"),
       );
       index = tiles.length - 1;
     }

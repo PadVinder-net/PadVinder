@@ -3,14 +3,16 @@ import { useState } from "react";
 import { capitalizeFirst } from "../../lib/text";
 import { BottomSheet } from "../field/bottom-sheet";
 
+/** An official species without a default tile has `kind` `species` and its `speciesId`. */
 export type OtherAnimalEntry = {
-  kind: "unknown" | "other";
+  kind: "unknown" | "other" | "species";
   otherName?: string;
+  speciesId?: string;
   label: string;
 };
 
 export type OtherAnimalSheetProps = {
-  /** Most used first; `Onbekend` is shown first whatever its place here. */
+  /** Shown in the order given; `Onbekend` first whatever its place here. */
   entries: OtherAnimalEntry[];
   /** The Dutch names of the active official species, which are never offered as an other animal. */
   speciesNames: string[];
@@ -101,7 +103,7 @@ export function OtherAnimalSheet({
     >
       <ul className="flex flex-col divide-y">
         {shown.map((entry) => (
-          <li key={`${entry.kind}:${entry.otherName ?? ""}`}>
+          <li key={`${entry.kind}:${entry.speciesId ?? entry.otherName ?? ""}`}>
             <button
               type="button"
               aria-label={`Voeg ${capitalizeFirst(entry.label)} toe`}

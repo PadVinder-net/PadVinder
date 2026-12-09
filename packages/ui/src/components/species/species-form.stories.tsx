@@ -22,6 +22,7 @@ const initial = {
   dutchName: "kamsalamander",
   scientificName: "Triturus cristatus",
   needsVerification: true,
+  defaultTile: false,
 };
 
 export const Create: Story = {};

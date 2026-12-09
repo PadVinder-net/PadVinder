@@ -69,7 +69,7 @@ const adminsOnly = (ok: number): ExpectedStatuses => ({
 test("every logged-in user reads the list", async () =>
   await expectStatuses(cast, everyone, (headers) => list(headers)));
 
-test("the list holds the official species, also switched-off ones, with exactly five fields", async () => {
+test("the list holds the official species, also switched-off ones, with exactly six fields", async () => {
   const created = (await post(cast.members.platformAdmin, newBody())).json();
   await patch(cast.members.platformAdmin, created.id, { active: false });
 
@@ -82,6 +82,7 @@ test("the list holds the official species, also switched-off ones, with exactly 
   expect(rows.find((row) => row.id === created.id)).toMatchObject({ active: false });
   expect(Object.keys(rows[0]!).sort()).toEqual([
     "active",
+    "defaultTile",
     "dutchName",
     "id",
     "needsVerification",
@@ -129,7 +130,20 @@ test("creating answers 201 with the species, names normalized", async () => {
     dutchName: "Vuur salamander",
     scientificName: "Salamandra salamandra",
     needsVerification: true,
+    defaultTile: true,
     active: true,
+  });
+});
+
+test("creating without a tile stores it, and a change gives the tile back", async () => {
+  const created = (await post(cast.members.platformAdmin, newBody({ defaultTile: false }))).json();
+  expect(created).toMatchObject({ defaultTile: false });
+  const changed = await patch(cast.members.platformAdmin, created.id, { defaultTile: true });
+  expect(changed.statusCode).toBe(200);
+  expect(changed.json()).toEqual({ ...created, defaultTile: true });
+  const listed = (await list(cast.members.volunteer.headers)).json().species;
+  expect(listed.find((row: { id: string }) => row.id === created.id)).toMatchObject({
+    defaultTile: true,
   });
 });
 

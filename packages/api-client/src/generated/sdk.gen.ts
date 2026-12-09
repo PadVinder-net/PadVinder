@@ -251,7 +251,7 @@ export const createSpecies = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Change a species's names, its check, or switch it off or on (platform admins). Saving without a change is 200 too
+ * Change a species's names, its check or its tile, or switch it off or on (platform admins). Saving without a change is 200 too
  */
 export const updateSpecies = <ThrowOnError extends boolean = false>(options: Options<UpdateSpeciesData, ThrowOnError>): RequestResult<UpdateSpeciesResponses, UpdateSpeciesErrors, ThrowOnError> => (options.client ?? client).patch<UpdateSpeciesResponses, UpdateSpeciesErrors, ThrowOnError>({
     url: '/api/species/{speciesId}',

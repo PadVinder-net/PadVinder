@@ -8,6 +8,11 @@ export const speciesSchema = z
     scientificName: z.string(),
     /** An observation of this species needs the check of an expert (a rare species). */
     needsVerification: z.boolean(),
+    /**
+     * The Dieren screen of a drain check gives it a tile of its own. Without one it is picked
+     * through "Ander dier", as for a rare species.
+     */
+    defaultTile: z.boolean(),
     /** Switched off: no longer offered for new observations. A species is never deleted. */
     active: z.boolean(),
   })
@@ -36,6 +41,8 @@ export const createSpeciesRequestSchema = z
     dutchName: speciesNameSchema,
     scientificName: speciesNameSchema,
     needsVerification: z.boolean(),
+    /** Absent: a tile. Optional, so a portal opened before this field still works. */
+    defaultTile: z.boolean().optional(),
   })
   .meta({ id: "CreateSpeciesRequest" });
 export type CreateSpeciesRequest = z.infer<typeof createSpeciesRequestSchema>;
@@ -46,6 +53,7 @@ export const updateSpeciesRequestSchema = z
     dutchName: speciesNameSchema.optional(),
     scientificName: speciesNameSchema.optional(),
     needsVerification: z.boolean().optional(),
+    defaultTile: z.boolean().optional(),
     active: z.boolean().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {

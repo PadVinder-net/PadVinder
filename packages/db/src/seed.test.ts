@@ -12,6 +12,7 @@ import {
   workingGroups,
 } from "./schema";
 import { listDrains } from "./drains";
+import { listSpecies, officialSpeciesIds } from "./species";
 import { listTransects } from "./transects";
 import { nobodyViewer } from "./drain-checks-testing";
 import { seedDrainPositions } from "./seed-drains";
@@ -107,6 +108,25 @@ test("running it twice changes nothing", async () => {
   expect(await t!.db.select().from(membershipRequests)).toHaveLength(1);
   expect(await t!.db.select().from(auditLogEntries)).toHaveLength(audit.length);
   expect(await listOrganizations(t!.db)).toHaveLength(2);
+});
+
+test("the seed takes the tiles of the two salamanders away, and a second run changes nothing", async () => {
+  await seed(t!.db);
+  const audit = await t!.db.select().from(auditLogEntries);
+  await seed(t!.db);
+  const withoutTile = (await listSpecies(t!.db))
+    .filter((species) => !species.defaultTile)
+    .map((species) => species.id);
+  expect(withoutTile.sort()).toEqual(
+    [officialSpeciesIds.kamsalamander, officialSpeciesIds.kleineWatersalamander].sort(),
+  );
+  expect(
+    audit.filter((entry) => entry.action === "species.updated").map((entry) => entry.details),
+  ).toEqual([
+    { defaultTileFrom: true, defaultTileTo: false },
+    { defaultTileFrom: true, defaultTileTo: false },
+  ]);
+  expect(await t!.db.select().from(auditLogEntries)).toHaveLength(audit.length);
 });
 
 test("the applicant has a pending request for Zuid", async () => {
