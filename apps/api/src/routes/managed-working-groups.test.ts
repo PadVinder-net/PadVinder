@@ -143,6 +143,7 @@ test("the list: all groups for the platform admin, the organization's for its ad
     "name",
     "organization",
     "pendingRequestCount",
+    "whatsappGroupUrl",
   ]);
 });
 
@@ -192,6 +193,7 @@ test("creating makes the first coordinator; the answer counts one member", async
     organization: { id: cast.organization.id, name: "Cast Organisatie" },
     memberCount: 1,
     pendingRequestCount: 0,
+    whatsappGroupUrl: null,
   });
   const [coordinator] = await db
     .select()

@@ -1,16 +1,20 @@
 import type { Organization, OrganizationDetail } from "../organizations";
 
-/** The two seeded organizations, one with and one without a contact address. */
+/** The two seeded organizations, one with a contact address and links, one without. */
 export const organizationsFixture: Organization[] = [
   {
     id: "0192f3c0-0000-7000-8000-0000000000a2",
     name: "Paddenwerkgroep Fictiefdorp",
     contactEmail: null,
+    websiteUrl: null,
+    whatsappCommunityUrl: null,
   },
   {
     id: "0192f3c0-0000-7000-8000-0000000000a1",
     name: "Paddentrek Voorbeeldstad",
     contactEmail: "contact@example.test",
+    websiteUrl: "https://paddentrek-voorbeeldstad.example",
+    whatsappCommunityUrl: "https://chat.whatsapp.com/VoorbeeldCommunity",
   },
 ];
 

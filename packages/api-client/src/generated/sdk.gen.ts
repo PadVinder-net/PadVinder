@@ -83,7 +83,7 @@ export const addMembers = <ThrowOnError extends boolean = false>(options: Option
 export const listManagedWorkingGroups = <ThrowOnError extends boolean = false>(options?: Options<ListManagedWorkingGroupsData, ThrowOnError>): RequestResult<ListManagedWorkingGroupsResponses, ListManagedWorkingGroupsErrors, ThrowOnError> => (options?.client ?? client).get<ListManagedWorkingGroupsResponses, ListManagedWorkingGroupsErrors, ThrowOnError>({ url: '/api/managed-working-groups', ...options });
 
 /**
- * Change the name, the city or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too
+ * Change the name, the city, the WhatsApp group link or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too
  */
 export const updateWorkingGroup = <ThrowOnError extends boolean = false>(options: Options<UpdateWorkingGroupData, ThrowOnError>): RequestResult<UpdateWorkingGroupResponses, UpdateWorkingGroupErrors, ThrowOnError> => (options.client ?? client).patch<UpdateWorkingGroupResponses, UpdateWorkingGroupErrors, ThrowOnError>({
     url: '/api/working-groups/{workingGroupId}',
@@ -134,7 +134,7 @@ export const createOrganization = <ThrowOnError extends boolean = false>(options
 export const getOrganization = <ThrowOnError extends boolean = false>(options: Options<GetOrganizationData, ThrowOnError>): RequestResult<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError> => (options.client ?? client).get<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError>({ url: '/api/organizations/{organizationId}', ...options });
 
 /**
- * Change the contact address (its admins) or the name (platform admins). Saving without a change is 200 too
+ * Change the contact address, the website or the WhatsApp community link (its admins) or the name (platform admins). Saving without a change is 200 too
  */
 export const updateOrganization = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizationData, ThrowOnError>): RequestResult<UpdateOrganizationResponses, UpdateOrganizationErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizationResponses, UpdateOrganizationErrors, ThrowOnError>({
     url: '/api/organizations/{organizationId}',

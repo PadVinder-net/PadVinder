@@ -329,21 +329,37 @@ export async function createOrganization(
   });
 }
 
+/** Trims a link; `undefined` and `null` stay as they are. */
+function trimLink(link: string | null | undefined): string | null | undefined {
+  return typeof link === "string" ? link.trim() : link;
+}
+
 /**
- * Changes the name or the contact address, the keys present in `patch` (`null` empties the
- * contact address). The name is normalized, the address lowered; only a value that differs from
- * the stored one counts. A change writes one `organization.updated`, with `organizationNameFrom`
- * and `organizationNameTo` when the name changed and `contactChanged: true` when the contact
- * address changed (the address itself is never in the log). A patch that changes nothing writes
- * nothing. Throws `organization_not_found`, `name_taken`, `invalid_email`, and `invalid_name` for a
+ * Changes the name, the contact address or the links, the keys present in `patch` (`null` empties
+ * the contact address or a link). The name is normalized, the address lowered, a link trimmed;
+ * only a value that differs from the stored one counts. A change writes one
+ * `organization.updated`, with `organizationNameFrom` and `organizationNameTo` when the name
+ * changed, and `contactChanged`, `websiteChanged` or `whatsappCommunityChanged: true` when the
+ * contact address or a link changed (the address and the links themselves are never in the log).
+ * A patch that changes nothing writes nothing. Throws `organization_not_found`, `name_taken`, `invalid_email`, and `invalid_name` for a
  * name that is empty after normalizing.
  */
 export async function updateOrganization(
   db: Db,
-  input: { organizationId: string; patch: { name?: string; contactEmail?: string | null } },
+  input: {
+    organizationId: string;
+    patch: {
+      name?: string;
+      contactEmail?: string | null;
+      websiteUrl?: string | null;
+      whatsappCommunityUrl?: string | null;
+    };
+  },
   actor: AuditActor,
 ): Promise<{ changed: boolean }> {
   const { patch } = input;
+  const patchWebsite = trimLink(patch.websiteUrl);
+  const patchCommunity = trimLink(patch.whatsappCommunityUrl);
   const patchName = patch.name === undefined ? undefined : parseName(patch.name, "name");
   const contactEmail =
     patch.contactEmail === undefined || patch.contactEmail === null
@@ -352,13 +368,21 @@ export async function updateOrganization(
   try {
     return await db.transaction(async (tx) => {
       const [stored] = await tx
-        .select({ name: organizations.name, contactEmail: organizations.contactEmail })
+        .select({
+          name: organizations.name,
+          contactEmail: organizations.contactEmail,
+          websiteUrl: organizations.websiteUrl,
+          whatsappCommunityUrl: organizations.whatsappCommunityUrl,
+        })
         .from(organizations)
         .where(eq(organizations.id, input.organizationId))
         .for("no key update");
       if (!stored) throw new AdminError("organization_not_found");
       const name = patchName ?? stored.name;
       const contact = contactEmail === undefined ? stored.contactEmail : contactEmail;
+      const websiteUrl = patchWebsite === undefined ? stored.websiteUrl : patchWebsite;
+      const whatsappCommunityUrl =
+        patchCommunity === undefined ? stored.whatsappCommunityUrl : patchCommunity;
 
       const details: AuditDetails = {};
       if (name !== stored.name) {
@@ -366,11 +390,15 @@ export async function updateOrganization(
         details.organizationNameTo = name;
       }
       if (contact !== stored.contactEmail) details.contactChanged = true;
+      if (websiteUrl !== stored.websiteUrl) details.websiteChanged = true;
+      if (whatsappCommunityUrl !== stored.whatsappCommunityUrl) {
+        details.whatsappCommunityChanged = true;
+      }
       if (Object.keys(details).length === 0) return { changed: false };
 
       await tx
         .update(organizations)
-        .set({ name, contactEmail: contact })
+        .set({ name, contactEmail: contact, websiteUrl, whatsappCommunityUrl })
         .where(eq(organizations.id, input.organizationId));
       await recordAudit(tx, {
         actor,
@@ -559,10 +587,12 @@ export async function createWorkingGroup(
 }
 
 /**
- * Changes the name, the city or the active flag, the keys present in `patch`. Name and city are
- * normalized; only a value that differs from the stored one counts. A changed name or city writes
- * one `working_group.updated` with, for each changed field only, the old and new value
- * (`workingGroupNameFrom`/`To`, `cityFrom`/`To`). A changed `active` writes its own entry,
+ * Changes the name, the city, the WhatsApp link or the active flag, the keys present in `patch`
+ * (`null` empties the link). Name and city are normalized, the link trimmed; only a value that
+ * differs from the stored one counts. A changed name, city or link writes one
+ * `working_group.updated` with, for each changed field only, the old and new value
+ * (`workingGroupNameFrom`/`To`, `cityFrom`/`To`), or `whatsappGroupChanged: true` for the link
+ * (never the link itself). A changed `active` writes its own entry,
  * `working_group.deactivated` or `working_group.activated`, and sends `access-changed` to every
  * member, whose access gains or loses the group. A patch that changes nothing writes and sends
  * nothing. Throws `working_group_not_found`, `name_taken` (another group of the organization has
@@ -571,10 +601,14 @@ export async function createWorkingGroup(
  */
 export async function updateWorkingGroup(
   db: Db,
-  input: { workingGroupId: string; patch: { name?: string; city?: string; active?: boolean } },
+  input: {
+    workingGroupId: string;
+    patch: { name?: string; city?: string; active?: boolean; whatsappGroupUrl?: string | null };
+  },
   actor: AuditActor,
 ): Promise<{ changed: boolean }> {
   const { workingGroupId, patch } = input;
+  const patchLink = trimLink(patch.whatsappGroupUrl);
   const patchName = patch.name === undefined ? undefined : parseName(patch.name, "name");
   const patchCity = patch.city === undefined ? undefined : parseName(patch.city, "city");
   try {
@@ -582,11 +616,16 @@ export async function updateWorkingGroup(
       const group = await lockWorkingGroup(tx, workingGroupId);
       if (!group) throw new AdminError("working_group_not_found");
       const [stored] = await tx
-        .select({ name: workingGroups.name, city: workingGroups.city })
+        .select({
+          name: workingGroups.name,
+          city: workingGroups.city,
+          whatsappGroupUrl: workingGroups.whatsappGroupUrl,
+        })
         .from(workingGroups)
         .where(eq(workingGroups.id, workingGroupId));
       const name = patchName ?? stored!.name;
       const city = patchCity ?? stored!.city;
+      const whatsappGroupUrl = patchLink === undefined ? stored!.whatsappGroupUrl : patchLink;
       const active = patch.active ?? group.active;
 
       const details: AuditDetails = {};
@@ -598,6 +637,7 @@ export async function updateWorkingGroup(
         details.cityFrom = stored!.city;
         details.cityTo = city;
       }
+      if (whatsappGroupUrl !== stored!.whatsappGroupUrl) details.whatsappGroupChanged = true;
       const activeChanged = active !== group.active;
       if (Object.keys(details).length === 0 && !activeChanged) return { changed: false };
       if (activeChanged && active && (await countCoordinators(tx, workingGroupId)) === 0) {
@@ -606,7 +646,7 @@ export async function updateWorkingGroup(
 
       await tx
         .update(workingGroups)
-        .set({ name, city, active })
+        .set({ name, city, active, whatsappGroupUrl })
         .where(eq(workingGroups.id, workingGroupId));
       const subject = { type: "working_group", id: workingGroupId } as const;
       const organizationId = group.organizationId;

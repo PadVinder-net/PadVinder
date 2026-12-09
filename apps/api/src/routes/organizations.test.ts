@@ -124,7 +124,13 @@ test("the list holds all for a platform admin, one for an admin, none for a coor
   expect(await names(cast.members.applicant)).toEqual([]);
   const row = (await send(cast.members.organizationAdmin, "GET", "/api/organizations")).json()
     .organizations[0];
-  expect(Object.keys(row).sort()).toEqual(["contactEmail", "id", "name"]);
+  expect(Object.keys(row).sort()).toEqual([
+    "contactEmail",
+    "id",
+    "name",
+    "websiteUrl",
+    "whatsappCommunityUrl",
+  ]);
 });
 
 test("only its admins and platform admins see an organization", async () => {
@@ -140,6 +146,8 @@ test("only its admins and platform admins see an organization", async () => {
     id: cast.organization.id,
     name: "Cast Organisatie",
     contactEmail: null,
+    websiteUrl: null,
+    whatsappCommunityUrl: null,
     admins: [
       {
         userId: cast.members.organizationAdmin.userId,
@@ -643,4 +651,86 @@ test("the organization answer never says who is a platform admin", async () => {
     "name",
     "userId",
   ]);
+});
+
+const website = "https://paddentrek-voorbeeldstad.example";
+const community = "https://chat.whatsapp.com/VoorbeeldCommunity";
+
+async function organizationEntries(organizationId: string) {
+  return ctx.t.db
+    .select({ details: auditLogEntries.details })
+    .from(auditLogEntries)
+    .where(
+      and(
+        eq(auditLogEntries.action, "organization.updated"),
+        eq(auditLogEntries.subjectId, organizationId),
+      ),
+    );
+}
+
+test("who may set the organization's links", async () =>
+  await expectStatuses(cast, adminsOfIt(200), (headers) =>
+    patch({ headers }, cast.organization.id, {
+      websiteUrl: website,
+      whatsappCommunityUrl: community,
+    }),
+  ));
+
+test("sets and empties both links; the answer and the list carry them", async () => {
+  const { id } = await makeOrganization();
+  const set = await patch(cast.members.platformAdmin, id, {
+    websiteUrl: ` ${website} `,
+    whatsappCommunityUrl: community,
+  });
+  expect(set.statusCode).toBe(200);
+  expect(set.json()).toMatchObject({ websiteUrl: website, whatsappCommunityUrl: community });
+  const listed = (await send(cast.members.platformAdmin, "GET", "/api/organizations"))
+    .json()
+    .organizations.find((o: { id: string }) => o.id === id);
+  expect(listed).toMatchObject({ websiteUrl: website, whatsappCommunityUrl: community });
+
+  const emptied = await patch(cast.members.platformAdmin, id, {
+    websiteUrl: null,
+    whatsappCommunityUrl: null,
+  });
+  expect(emptied.statusCode).toBe(200);
+  expect(emptied.json()).toMatchObject({ websiteUrl: null, whatsappCommunityUrl: null });
+});
+
+test("an invalid link is 400 with issues on the field, and the answer does not hold the link", async () => {
+  const { id } = await makeOrganization();
+  for (const [field, value] of [
+    ["whatsappCommunityUrl", "https://wa.me/31600000000"],
+    ["websiteUrl", "http://wa.me.example"],
+  ] as const) {
+    const res = await patch(cast.members.platformAdmin, id, { [field]: value });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ code: "invalid_request", issues: [{ path: field }] });
+    expect(res.body).not.toContain("wa.me");
+  }
+});
+
+test("the audit entry says websiteChanged and whatsappCommunityChanged, never the link", async () => {
+  const { id } = await makeOrganization();
+  await patch(cast.members.platformAdmin, id, { websiteUrl: website });
+  await patch(cast.members.platformAdmin, id, { whatsappCommunityUrl: community });
+  const details = (await organizationEntries(id)).map((entry) => entry.details);
+  expect(details).toEqual([{ websiteChanged: true }, { whatsappCommunityChanged: true }]);
+  expect(JSON.stringify(details)).not.toContain("chat.whatsapp.com");
+  expect(JSON.stringify(details)).not.toContain(".example");
+});
+
+test("the same link again, with spaces around it, writes no entry", async () => {
+  const { id } = await makeOrganization();
+  await patch(cast.members.platformAdmin, id, {
+    websiteUrl: website,
+    whatsappCommunityUrl: community,
+  });
+  const before = await organizationEntries(id);
+  const res = await patch(cast.members.platformAdmin, id, {
+    websiteUrl: `  ${website} `,
+    whatsappCommunityUrl: ` ${community}\n`,
+  });
+  expect(res.statusCode).toBe(200);
+  expect(await organizationEntries(id)).toEqual(before);
 });

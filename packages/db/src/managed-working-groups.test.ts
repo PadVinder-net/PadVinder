@@ -130,6 +130,7 @@ test("counts members without deleted accounts, and pending requests only", async
     // The first coordinator and the member; not the deleted account.
     memberCount: 2,
     pendingRequestCount: 2,
+    whatsappGroupUrl: null,
   };
   expect(await getManagedWorkingGroup(db(), workingGroupId)).toEqual(expected);
   const list = await listManagedWorkingGroups(db(), await accessOf("hoofd@example.test"));

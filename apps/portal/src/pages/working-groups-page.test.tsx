@@ -35,6 +35,7 @@ const oost: ManagedWorkingGroup = {
   organization: voorbeeldstad,
   memberCount: 1,
   pendingRequestCount: 0,
+  whatsappGroupUrl: null,
 };
 
 const ownMembership: Member = {

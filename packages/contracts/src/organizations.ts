@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { websiteUrlSchema, whatsappInviteUrlSchema } from "./contact";
 import { emailAddressSchema } from "./email";
 
 /** An organization, as its administrators see it. */
@@ -8,6 +9,10 @@ export const organizationSchema = z
     name: z.string(),
     /** Where a coordinator or applicant can ask for help; `null` when there is none. */
     contactEmail: z.string().nullable(),
+    /** The organization's website; `null` when there is none. */
+    websiteUrl: z.string().nullable(),
+    /** The invite link of the organization's WhatsApp community; `null` when there is none. */
+    whatsappCommunityUrl: z.string().nullable(),
   })
   .meta({ id: "Organization" });
 export type Organization = z.infer<typeof organizationSchema>;
@@ -59,11 +64,16 @@ export const createOrganizationRequestSchema = z
   .meta({ id: "CreateOrganizationRequest" });
 export type CreateOrganizationRequest = z.infer<typeof createOrganizationRequestSchema>;
 
-/** A `PATCH` body: present keys change, absent keys stay, `null` empties the contact address. */
+/**
+ * A `PATCH` body: present keys change, absent keys stay, `null` empties the contact address or a
+ * link.
+ */
 export const updateOrganizationRequestSchema = z
   .strictObject({
     name: organizationNameSchema.optional(),
     contactEmail: emailAddressSchema.nullable().optional(),
+    websiteUrl: websiteUrlSchema.nullable().optional(),
+    whatsappCommunityUrl: whatsappInviteUrlSchema.nullable().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Send at least one field",

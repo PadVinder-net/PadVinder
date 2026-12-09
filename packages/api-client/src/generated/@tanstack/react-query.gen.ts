@@ -217,7 +217,7 @@ export const listManagedWorkingGroupsOptions = (options?: Options<ListManagedWor
 });
 
 /**
- * Change the name, the city or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too
+ * Change the name, the city, the WhatsApp group link or whether the group is active (admins of its organization and platform admins). Saving without a change is 200 too
  */
 export const updateWorkingGroupMutation = (options?: Partial<Options<UpdateWorkingGroupData>>): UseMutationOptions<UpdateWorkingGroupResponse, UpdateWorkingGroupError, Options<UpdateWorkingGroupData>> => {
     const mutationOptions: UseMutationOptions<UpdateWorkingGroupResponse, UpdateWorkingGroupError, Options<UpdateWorkingGroupData>> = {
@@ -321,7 +321,7 @@ export const getOrganizationOptions = (options: Options<GetOrganizationData>) =>
 });
 
 /**
- * Change the contact address (its admins) or the name (platform admins). Saving without a change is 200 too
+ * Change the contact address, the website or the WhatsApp community link (its admins) or the name (platform admins). Saving without a change is 200 too
  */
 export const updateOrganizationMutation = (options?: Partial<Options<UpdateOrganizationData>>): UseMutationOptions<UpdateOrganizationResponse, UpdateOrganizationError, Options<UpdateOrganizationData>> => {
     const mutationOptions: UseMutationOptions<UpdateOrganizationResponse, UpdateOrganizationError, Options<UpdateOrganizationData>> = {

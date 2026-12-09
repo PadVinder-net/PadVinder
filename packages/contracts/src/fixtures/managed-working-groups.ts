@@ -10,6 +10,7 @@ export const managedWorkingGroupsFixture: ManagedWorkingGroup[] = [
     organization: { id: "0192f3c0-0000-7000-8000-0000000000a1", name: "Paddentrek Voorbeeldstad" },
     memberCount: 12,
     pendingRequestCount: 2,
+    whatsappGroupUrl: "https://chat.whatsapp.com/VoorbeeldNoord",
   },
   {
     id: "0192f3c0-0000-7000-8000-0000000000b2",
@@ -19,6 +20,7 @@ export const managedWorkingGroupsFixture: ManagedWorkingGroup[] = [
     organization: { id: "0192f3c0-0000-7000-8000-0000000000a1", name: "Paddentrek Voorbeeldstad" },
     memberCount: 3,
     pendingRequestCount: 0,
+    whatsappGroupUrl: null,
   },
   {
     id: "0192f3c0-0000-7000-8000-0000000000b3",
@@ -31,5 +33,6 @@ export const managedWorkingGroupsFixture: ManagedWorkingGroup[] = [
     },
     memberCount: 5,
     pendingRequestCount: 0,
+    whatsappGroupUrl: null,
   },
 ];

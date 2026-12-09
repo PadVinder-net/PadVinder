@@ -388,6 +388,7 @@ export type ManagedWorkingGroupInput = {
     };
     memberCount: number;
     pendingRequestCount: number;
+    whatsappGroupUrl: string | null;
 };
 
 export type ManagedWorkingGroupListResponseInput = {
@@ -404,6 +405,7 @@ export type UpdateWorkingGroupRequestInput = {
     name?: string;
     city?: string;
     active?: boolean;
+    whatsappGroupUrl?: string | null;
 };
 
 export type UpdateMembershipRequestInput = {
@@ -512,6 +514,8 @@ export type OrganizationInput = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
 };
 
 export type OrganizationAdminInput = {
@@ -527,6 +531,8 @@ export type OrganizationDetailInput = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
     admins: Array<OrganizationAdminInput>;
 };
 
@@ -543,6 +549,8 @@ export type CreateOrganizationRequestInput = {
 export type UpdateOrganizationRequestInput = {
     name?: string;
     contactEmail?: string | null;
+    websiteUrl?: string | null;
+    whatsappCommunityUrl?: string | null;
 };
 
 export type AddOrganizationAdminRequestInput = {
@@ -1271,6 +1279,7 @@ export type ManagedWorkingGroup = {
     };
     memberCount: number;
     pendingRequestCount: number;
+    whatsappGroupUrl: string | null;
 };
 
 export type ManagedWorkingGroupListResponse = {
@@ -1287,6 +1296,7 @@ export type UpdateWorkingGroupRequest = {
     name?: string;
     city?: string;
     active?: boolean;
+    whatsappGroupUrl?: string | null;
 };
 
 export type UpdateMembershipRequest = {
@@ -1395,6 +1405,8 @@ export type Organization = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
 };
 
 export type OrganizationAdmin = {
@@ -1410,6 +1422,8 @@ export type OrganizationDetail = {
     id: string;
     name: string;
     contactEmail: string | null;
+    websiteUrl: string | null;
+    whatsappCommunityUrl: string | null;
     admins: Array<OrganizationAdmin>;
 };
 
@@ -1426,6 +1440,8 @@ export type CreateOrganizationRequest = {
 export type UpdateOrganizationRequest = {
     name?: string;
     contactEmail?: string | null;
+    websiteUrl?: string | null;
+    whatsappCommunityUrl?: string | null;
 };
 
 export type AddOrganizationAdminRequest = {
