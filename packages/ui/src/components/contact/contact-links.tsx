@@ -23,7 +23,7 @@ export function ContactLinks({ contact }: { contact: ContactResponse }) {
     organizations.some((organization) => organization.whatsappCommunityUrl !== null);
   return (
     <div className="flex flex-col gap-6 text-lg">
-      {workingGroups.length > 0 || anyWhatsapp ? (
+      {anyWhatsapp ? (
         <div className="flex flex-col gap-3">
           {workingGroups.length > 0 ? (
             <p>Een vraag of een probleem? Stel je vraag in de WhatsApp-groep van je werkgroep.</p>

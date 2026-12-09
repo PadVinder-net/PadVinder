@@ -9,8 +9,11 @@ import {
   workingGroupsFixture,
 } from "@padvinder/contracts/fixtures";
 import type { MeResponse } from "@padvinder/contracts";
-import { backgroundRequestMeta, listMembershipRequestsQueryKey } from "@padvinder/api-client";
-import { getContactQueryKey } from "@padvinder/api-client";
+import {
+  backgroundRequestMeta,
+  getContactQueryKey,
+  listMembershipRequestsQueryKey,
+} from "@padvinder/api-client";
 import { mockFetch } from "@padvinder/api-client/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
