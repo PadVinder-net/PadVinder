@@ -27,6 +27,7 @@ const toSpecies = (record: SpeciesRecord): Species => ({
   dutchName: record.dutchName,
   scientificName: record.scientificName,
   needsVerification: record.needsVerification,
+  defaultTile: record.defaultTile,
   active: record.active,
 });
 
@@ -96,7 +97,7 @@ export const speciesRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
       schema: {
         operationId: "updateSpecies",
         summary:
-          "Change a species's names, its check, or switch it off or on (platform admins). Saving without a change is 200 too",
+          "Change a species's names, its check or its tile, or switch it off or on (platform admins). Saving without a change is 200 too",
         params: speciesParamsSchema,
         body: updateSpeciesRequestSchema,
         response: { 200: speciesSchema, ...errorResponses(400, 401, 403, 404, 409) },

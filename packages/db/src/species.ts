@@ -11,6 +11,7 @@ export type SpeciesRecord = {
   dutchName: string;
   scientificName: string;
   needsVerification: boolean;
+  defaultTile: boolean;
   active: boolean;
 };
 
@@ -29,6 +30,7 @@ export type SpeciesPatch = {
   dutchName?: string;
   scientificName?: string;
   needsVerification?: boolean;
+  defaultTile?: boolean;
   active?: boolean;
 };
 
@@ -45,6 +47,7 @@ const columns = {
   dutchName: species.dutchName,
   scientificName: species.scientificName,
   needsVerification: species.needsVerification,
+  defaultTile: species.defaultTile,
   active: species.active,
 };
 
@@ -75,19 +78,25 @@ export function listSpecies(db: Db): Promise<SpeciesRecord[]> {
 }
 
 /**
- * Adds a species with normalized names and writes `species.created`. A name that another species
- * has, in any capitals, is `name_taken` with the field whose index refused it; that includes a
- * species created at the same moment by someone else.
+ * Adds a species with normalized names and writes `species.created`. Without `defaultTile` it gets
+ * a tile. A name that another species has, in any capitals, is `name_taken` with the field whose
+ * index refused it; that includes a species created at the same moment by someone else.
  */
 export async function createSpecies(
   db: Db,
-  input: { dutchName: string; scientificName: string; needsVerification: boolean },
+  input: {
+    dutchName: string;
+    scientificName: string;
+    needsVerification: boolean;
+    defaultTile?: boolean;
+  },
   actor: AuditActor,
 ): Promise<CreateSpeciesResult> {
   const values = {
     dutchName: normalizeSpeciesName(input.dutchName),
     scientificName: normalizeSpeciesName(input.scientificName),
     needsVerification: input.needsVerification,
+    defaultTile: input.defaultTile ?? true,
   };
   try {
     return await db.transaction(async (tx): Promise<CreateSpeciesResult> => {
@@ -112,8 +121,8 @@ export async function createSpecies(
 /**
  * Changes the fields present in `patch`, with names normalized. Only fields whose value differs
  * from the stored one count: when none does, the result is `unchanged`, with no write and no
- * audit entry. Changed names and `needsVerification` give one `species.updated` with the old and
- * new value of each (`dutchNameFrom`, `dutchNameTo`, ...); a change of `active` is its own entry,
+ * audit entry. Changed names, `needsVerification` and `defaultTile` give one `species.updated` with
+ * the old and new value of each (`dutchNameFrom`, `dutchNameTo`, ...); a change of `active` is its own entry,
  * `species.deactivated` or `species.activated`. A name another species has is `name_taken`.
  */
 export async function updateSpecies(
@@ -151,11 +160,17 @@ async function applySpeciesPatch(
         ? stored.scientificName
         : normalizeSpeciesName(patch.scientificName),
     needsVerification: patch.needsVerification ?? stored.needsVerification,
+    defaultTile: patch.defaultTile ?? stored.defaultTile,
     active: patch.active ?? stored.active,
   };
 
   const details: AuditDetails = {};
-  for (const field of ["dutchName", "scientificName", "needsVerification"] as const) {
+  for (const field of [
+    "dutchName",
+    "scientificName",
+    "needsVerification",
+    "defaultTile",
+  ] as const) {
     if (wanted[field] !== stored[field]) {
       details[`${field}From`] = stored[field];
       details[`${field}To`] = wanted[field];

@@ -131,6 +131,10 @@ describe("jobsFor", () => {
     }
   });
 
+  test("skips everything but check and scan for the restore image", () => {
+    expect(running(["infra/postgis/Dockerfile"])).toEqual([]);
+  });
+
   test("runs the deploy test for the entry points the server starts", () => {
     for (const path of [
       "apps/api/src/migrate.ts",

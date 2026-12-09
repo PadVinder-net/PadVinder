@@ -9,6 +9,12 @@ const entries: OtherAnimalEntry[] = [
   { kind: "other", otherName: "egel", label: "egel" },
 ];
 
+const kamsalamander: OtherAnimalEntry = {
+  kind: "species",
+  speciesId: "01a204b4-08c8-7753-aab2-dc5ce3aaa0bf",
+  label: "kamsalamander",
+};
+
 function open(onPick = vi.fn()) {
   render(
     <OtherAnimalSheet
@@ -108,4 +114,22 @@ test("Return does nothing for an official species or an empty field", async () =
   await userEvent.type(field, "{Enter}");
   await userEvent.type(field, "gewone pad{Enter}");
   expect(onPick).not.toHaveBeenCalled();
+});
+
+test("a species without a tile is listed, picked by a tap or by its typed name", async () => {
+  const onPick = vi.fn();
+  render(
+    <OtherAnimalSheet
+      entries={[{ kind: "unknown", label: "Onbekend" }, kamsalamander]}
+      speciesNames={["gewone pad", "kamsalamander"]}
+      onPick={onPick}
+      onClose={vi.fn()}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Voeg Kamsalamander toe" }));
+  expect(onPick).toHaveBeenLastCalledWith(kamsalamander);
+  await userEvent.type(screen.getByPlaceholderText("Zoek een dier"), "Kamsalamander{Enter}");
+  expect(screen.queryByText(/toevoegen als ander dier/)).toBeNull();
+  expect(onPick).toHaveBeenCalledTimes(2);
+  expect(onPick).toHaveBeenLastCalledWith(kamsalamander);
 });

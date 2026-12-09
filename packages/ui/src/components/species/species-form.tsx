@@ -8,6 +8,7 @@ export type SpeciesFormValues = {
   dutchName: string;
   scientificName: string;
   needsVerification: boolean;
+  defaultTile: boolean;
 };
 
 export type SpeciesFormProps = {
@@ -43,6 +44,7 @@ export function SpeciesForm({
   const [dutchName, setDutchName] = useState(initial?.dutchName ?? "");
   const [scientificName, setScientificName] = useState(initial?.scientificName ?? "");
   const [needsVerification, setNeedsVerification] = useState(initial?.needsVerification ?? false);
+  const [defaultTile, setDefaultTile] = useState(initial?.defaultTile ?? true);
   const [problems, setProblems] = useState<{ dutchName?: string; scientificName?: string }>({});
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -51,6 +53,7 @@ export function SpeciesForm({
       dutchName: dutchName.trim(),
       scientificName: scientificName.trim(),
       needsVerification,
+      defaultTile,
     };
     const found = {
       dutchName: nameProblem(values.dutchName),
@@ -118,6 +121,17 @@ export function SpeciesForm({
             Voor zeldzame of beschermde soorten.
           </p>
         </div>
+      </div>
+      <div className="flex items-start gap-3">
+        <Checkbox
+          id="species-default-tile"
+          checked={defaultTile}
+          onCheckedChange={(checked) => setDefaultTile(checked === true)}
+          className="mt-1 size-6"
+        />
+        <Label htmlFor="species-default-tile" className={labelClass}>
+          Standaard als tegel tonen
+        </Label>
       </div>
       <FieldError id="species-form-error" message={error} />
       <WideButton type="submit" pending={pending}>

@@ -1,0 +1,1 @@
+ALTER TABLE "species" ADD COLUMN "default_tile" boolean DEFAULT true NOT NULL;

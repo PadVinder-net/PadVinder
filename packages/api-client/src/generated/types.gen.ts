@@ -808,6 +808,7 @@ export type SpeciesInput = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile: boolean;
     active: boolean;
 };
 
@@ -819,12 +820,14 @@ export type CreateSpeciesRequestInput = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile?: boolean;
 };
 
 export type UpdateSpeciesRequestInput = {
     dutchName?: string;
     scientificName?: string;
     needsVerification?: boolean;
+    defaultTile?: boolean;
     active?: boolean;
 };
 
@@ -1688,6 +1691,7 @@ export type Species = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile: boolean;
     active: boolean;
 };
 
@@ -1699,12 +1703,14 @@ export type CreateSpeciesRequest = {
     dutchName: string;
     scientificName: string;
     needsVerification: boolean;
+    defaultTile?: boolean;
 };
 
 export type UpdateSpeciesRequest = {
     dutchName?: string;
     scientificName?: string;
     needsVerification?: boolean;
+    defaultTile?: boolean;
     active?: boolean;
 };
 

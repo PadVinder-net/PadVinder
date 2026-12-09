@@ -38,15 +38,11 @@ async function newSpecies(dutchName: string, scientificName: string) {
   return result.species;
 }
 
-test("a migrated database holds exactly the five official species, sorted by Dutch name", async () => {
+test("a migrated database holds exactly the five official species, sorted by Dutch name, each with a tile", async () => {
+  const listed = await listSpecies(t!.db);
+  expect(listed.every((s) => s.defaultTile)).toBe(true);
   expect(
-    (await listSpecies(t!.db)).map((s) => [
-      s.id,
-      s.dutchName,
-      s.scientificName,
-      s.needsVerification,
-      s.active,
-    ]),
+    listed.map((s) => [s.id, s.dutchName, s.scientificName, s.needsVerification, s.active]),
   ).toEqual([
     [officialSpeciesIds.bruineKikker, "bruine kikker", "Rana temporaria", false, true],
     [officialSpeciesIds.gewonePad, "gewone pad", "Bufo bufo", false, true],
@@ -93,12 +89,13 @@ test("creates a species with one audit entry", async () => {
       dutchName: "alpenwatersalamander",
       scientificName: "Ichthyosaura alpestris",
       needsVerification: true,
+      defaultTile: true,
       active: true,
     },
   });
   if (result.outcome !== "created") throw new Error("not created");
   expect(Object.keys(result.species).sort()).toEqual(
-    ["active", "dutchName", "id", "needsVerification", "scientificName"].sort(),
+    ["active", "defaultTile", "dutchName", "id", "needsVerification", "scientificName"].sort(),
   );
   const entries = await entriesOf(result.species.id);
   expect(entries).toHaveLength(1);
@@ -113,11 +110,28 @@ test("creates a species with one audit entry", async () => {
       dutchName: "alpenwatersalamander",
       scientificName: "Ichthyosaura alpestris",
       needsVerification: true,
+      defaultTile: true,
     },
   });
   expect(Object.keys(entries[0]!.details).sort()).toEqual(
-    ["dutchName", "needsVerification", "scientificName"].sort(),
+    ["defaultTile", "dutchName", "needsVerification", "scientificName"].sort(),
   );
+});
+
+test("creates a species without a tile", async () => {
+  const result = await createSpecies(
+    t!.db,
+    {
+      dutchName: "boomkikker",
+      scientificName: "Hyla arborea",
+      needsVerification: true,
+      defaultTile: false,
+    },
+    system,
+  );
+  expect(result).toMatchObject({ outcome: "created", species: { defaultTile: false } });
+  if (result.outcome !== "created") throw new Error("not created");
+  expect((await entriesOf(result.species.id))[0]!.details).toMatchObject({ defaultTile: false });
 });
 
 test.each([
@@ -188,6 +202,7 @@ test("an update of every field records each change and moves updated_at", async 
         dutchName: " Heikikker  (bruin) ",
         scientificName: "Rana  arvalis arvalis",
         needsVerification: true,
+        defaultTile: false,
       },
     },
     system,
@@ -199,6 +214,7 @@ test("an update of every field records each change and moves updated_at", async 
       dutchName: "Heikikker (bruin)",
       scientificName: "Rana arvalis arvalis",
       needsVerification: true,
+      defaultTile: false,
     },
   });
   const entries = await entriesOf(frog.id);
@@ -209,6 +225,8 @@ test("an update of every field records each change and moves updated_at", async 
     scientificNameTo: "Rana arvalis arvalis",
     needsVerificationFrom: false,
     needsVerificationTo: true,
+    defaultTileFrom: true,
+    defaultTileTo: false,
   });
   const [{ updatedAt: after } = { updatedAt: new Date(0) }] = await t!.db
     .select({ updatedAt: species.updatedAt })
@@ -226,7 +244,12 @@ test("a patch that changes nothing is unchanged and writes no entry", async () =
     t!.db,
     {
       id: officialSpeciesIds.gewonePad,
-      patch: { dutchName: " gewone  pad", scientificName: "Bufo bufo", active: true },
+      patch: {
+        dutchName: " gewone  pad",
+        scientificName: "Bufo bufo",
+        defaultTile: true,
+        active: true,
+      },
     },
     system,
   );
@@ -237,6 +260,7 @@ test("a patch that changes nothing is unchanged and writes no entry", async () =
       dutchName: "gewone pad",
       scientificName: "Bufo bufo",
       needsVerification: false,
+      defaultTile: true,
       active: true,
     },
   });

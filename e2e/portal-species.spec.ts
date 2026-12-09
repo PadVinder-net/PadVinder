@@ -44,19 +44,27 @@ test("a platform admin adds, renames and switches off a species", async ({ page 
   const added = page.getByRole("row").filter({ hasText: `Testus ${word}` });
   await expect(added.getByRole("cell").first()).toHaveText(`E2e-soort ${word}`);
 
+  // The columns: Nederlandse naam, Wetenschappelijke naam, Betrouwbaarheidscheck, Standaardtegel,
+  // Actief.
+  await expect(added.getByRole("cell").nth(3)).toHaveText("ja");
+
   await added.getByRole("button", { name: "Wijzig" }).click();
   await page.getByRole("dialog").getByLabel("Nederlandse naam").fill(`e2e-soort ${word} twee`);
+  await page
+    .getByRole("dialog")
+    .getByRole("checkbox", { name: "Standaard als tegel tonen" })
+    .click();
   await page.getByRole("dialog").getByRole("button", { name: "Bewaar" }).click();
   await expect(page.getByText(`E2e-soort ${word} twee is gewijzigd.`)).toBeVisible();
   await expect(added.getByRole("cell").first()).toHaveText(`E2e-soort ${word} twee`);
+  await expect(added.getByRole("cell").nth(3)).toHaveText("nee");
 
   await added.getByRole("button", { name: "Zet uit" }).click();
   const question = page.getByRole("alertdialog");
   await expect(question).toContainText(`E2e-soort ${word} twee uitzetten?`);
   await question.getByRole("button", { name: "Zet uit" }).click();
   await expect(page.getByText(`E2e-soort ${word} twee staat uit.`)).toBeVisible();
-  // The columns: Nederlandse naam, Wetenschappelijke naam, Betrouwbaarheidscheck, Actief.
-  await expect(added.getByRole("cell").nth(3)).toHaveText("nee");
+  await expect(added.getByRole("cell").nth(4)).toHaveText("nee");
   await expect(added.getByRole("button", { name: "Zet aan" })).toBeVisible();
 });
 

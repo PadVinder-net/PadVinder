@@ -707,3 +707,23 @@ test("the transects migration applies to a database that holds drains and an app
     await cleanUp();
   }
 });
+
+test("the default tile migration gives every species that exists, also one switched off, a tile", async () => {
+  const { old, cleanUp } = await migratedBefore("_species_default_tile");
+  try {
+    await old.pool.query(
+      "insert into species (dutch_name, scientific_name, needs_verification, active) values ('vuursalamander', 'Salamandra salamandra', true, false)",
+    );
+
+    await runMigrations(old.url);
+
+    const rows = await old.db
+      .select({ dutchName: species.dutchName, defaultTile: species.defaultTile })
+      .from(species)
+      .orderBy(asc(species.dutchName));
+    expect(rows).toHaveLength(6);
+    expect(rows.every((row) => row.defaultTile)).toBe(true);
+  } finally {
+    await cleanUp();
+  }
+});

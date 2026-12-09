@@ -55,6 +55,10 @@ function print(report: RestoreReport): void {
     console.error(
       `The database is not empty: ${report.relations ?? 0} relations. Restore only into an empty database with PostGIS.`,
     );
+  } else if (report.refused === "server_too_old") {
+    console.error(
+      `The database runs PostgreSQL ${report.targetServerVersion}, older than the backup's ${report.backupServerVersion}. Restore into PostgreSQL ${report.backupServerVersion} or newer; for --container, update POSTGIS_IMAGE in scripts/lib/pg-restore.ts.`,
+    );
   } else if (report.ok) {
     console.log(`Restored ${report.tables} tables.`);
   } else {

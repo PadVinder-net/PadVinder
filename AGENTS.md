@@ -96,6 +96,7 @@ Feature freeze around 1 February each year; during the migration season only fix
 | seizoen                     | `season`                                   | 1 November to 31 October, named after the year it ends in                                                                                                                    |
 | betrouwbaarheidsstatus      | `verificationStatus`                       | Self-registered, checked by coordinator, confirmed by expert, unknown or uncertain                                                                                           |
 | betrouwbaarheidscheck       | `needsVerification`                        | Whether a species needs the check for rare species (slice 8). Set per species by platform admins                                                                             |
+| standaardtegel              | `defaultTile`                              | Whether a species gets a tile of its own when counting (drain checks, later regular transects); one without is picked through "Ander dier". Set by platform admins           |
 | weergave                    | `viewMode`                                 | `beginner`, `standard` or `advanced`. How the input screen looks; not a permission                                                                                           |
 | rol                         | `role`                                     | What a user may do                                                                                                                                                           |
 | bezoeker                    | `visitor`                                  | No account                                                                                                                                                                   |
@@ -153,6 +154,7 @@ packages/
 infra/
   alwaysdata/       Provisioning and deploy scripts for Alwaysdata, and their README
   container/        Dockerfile of the release image
+  postgis/          Dockerfile of the PostGIS image the restore runs in
 e2e/                Playwright tests (portal-*.spec.ts for the portal), helpers in e2e/helpers, uploads in e2e/fixtures
 scripts/            Workspace setup and teardown, env loading, Vitest global setup
 docs/               Repository settings, specs and plans, agent guides (docs/agents), emergency-procedures.md
