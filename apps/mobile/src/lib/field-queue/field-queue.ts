@@ -4,7 +4,7 @@ import { KEEP_SENT_DAYS, type FieldQueueItem } from "./queue-item";
 import { classifyAnswer } from "./queue-outcome";
 import type { FieldQueueStore } from "./queue-store";
 
-const LOCK_NAME = "padvinder-field-queue";
+export const LOCK_NAME = "padvinder-field-queue";
 
 type Answer = {
   status: number;
