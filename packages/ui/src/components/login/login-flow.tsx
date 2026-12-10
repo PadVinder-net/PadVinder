@@ -1,6 +1,7 @@
 import type { LoginResult } from "@padvinder/contracts";
 import { useRef, useState } from "react";
 import { connectionMessage, loginErrorMessage } from "../../lib/messages";
+import { useHashParam } from "../../lib/use-hash-param";
 import { CodeForm } from "./code-form";
 import { EmailForm } from "./email-form";
 
@@ -23,6 +24,8 @@ export function LoginFlow({
   notice,
 }: LoginFlowProps) {
   const [email, setEmail] = useState<string | null>(null);
+  // The address the email step keeps in the hash; gone once logged in or after "Ander e-mailadres".
+  const [, setHashEmail] = useHashParam("email");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [resent, setResent] = useState(false);
@@ -71,7 +74,15 @@ export function LoginFlow({
       error={error}
       resent={resent}
       onOpenMail={onOpenMail}
-      onSubmit={(code) => void run(() => logInWithCode(email, code), onLoggedIn)}
+      onSubmit={(code) =>
+        void run(
+          () => logInWithCode(email, code),
+          () => {
+            setHashEmail(null);
+            onLoggedIn();
+          },
+        )
+      }
       onResend={() =>
         void run(
           () => requestLoginCode(email),
@@ -80,6 +91,7 @@ export function LoginFlow({
       }
       onChangeEmail={() => {
         setEmail(null);
+        setHashEmail(null);
         setError(undefined);
         setResent(false);
       }}

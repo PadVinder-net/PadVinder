@@ -12,6 +12,8 @@ const portalUrl = "https://padvinder.test/";
 const to = "noor@example.test";
 const recipientName = "Noor";
 const contactEmail = "contact@example.test";
+const appLoginUrl = `${appUrl}#email=noor%40example.test`;
+const portalLoginUrl = `${portalUrl}#email=noor%40example.test`;
 
 /** The subject is the first line of the block, the text part the greeting and the rest. */
 function expectMail(mail: Mail, block: string) {
@@ -40,7 +42,7 @@ test.each([
 Carla heeft je toegevoegd aan werkgroep Noord in PadVinder.
 
 Open PadVinder en log in met dit e-mailadres (noor@example.test):
-${appUrl}
+${appLoginUrl}
 
 Klopt dit niet? Neem contact op met contact@example.test.`,
   },
@@ -61,7 +63,7 @@ Klopt dit niet? Neem contact op met contact@example.test.`,
 Je bent toegevoegd aan werkgroep Noord in PadVinder.
 
 Open PadVinder en log in met dit e-mailadres (noor@example.test):
-${appUrl}
+${appLoginUrl}
 
 Klopt dit niet? Neem contact op met contact@example.test.`,
   },
@@ -82,7 +84,7 @@ Klopt dit niet? Neem contact op met contact@example.test.`,
 Carla heeft je toegevoegd aan werkgroep Noord in PadVinder.
 
 Open PadVinder en log in met dit e-mailadres (noor@example.test):
-${appUrl}`,
+${appLoginUrl}`,
   },
   {
     name: "first coordinator, with byName and a contact address",
@@ -101,7 +103,7 @@ ${appUrl}`,
 Carla heeft je coördinator gemaakt van werkgroep Noord in PadVinder.
 
 Open het portaal en log in met dit e-mailadres (noor@example.test):
-${portalUrl}
+${portalLoginUrl}
 
 Klopt dit niet? Neem contact op met contact@example.test.`,
   },
@@ -122,7 +124,7 @@ Klopt dit niet? Neem contact op met contact@example.test.`,
 Je bent coördinator van werkgroep Noord in PadVinder.
 
 Open het portaal en log in met dit e-mailadres (noor@example.test):
-${portalUrl}`,
+${portalLoginUrl}`,
   },
   {
     name: "invited, with byName",
@@ -167,7 +169,7 @@ Wil je dat niet? Dan hoef je niets te doen.`,
 Je bent beheerder van Paddentrek Voorbeeldstad in PadVinder.
 
 Open het portaal en log in met dit e-mailadres (noor@example.test):
-${portalUrl}`,
+${portalLoginUrl}`,
   },
 ])("$name", ({ mail, kind, block }) => {
   const built = mail();
@@ -176,7 +178,12 @@ ${portalUrl}`,
   // The HTML part has the same greeting and one link, to the same address as the text part.
   expect(built.html.startsWith("<p>Hallo Noor,</p>\n<p>")).toBe(true);
   expect(built.html.match(/<a /g)).toHaveLength(1);
-  const url = kind === "first-coordinator" || kind === "organization-admin" ? portalUrl : appUrl;
+  const url = {
+    "added-to-working-group": appLoginUrl,
+    "first-coordinator": portalLoginUrl,
+    "invited-to-working-group": appUrl,
+    "organization-admin": portalLoginUrl,
+  }[kind];
   expect(built.html).toContain(`<a href="${url}">${url}</a>`);
 });
 

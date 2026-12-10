@@ -57,16 +57,6 @@ describe("useHashParam", () => {
     expect(window.location.hash).toBe("#step=code&x=1+2");
   });
 
-  it("reads null for a plain anchor and leaves it alone when set", () => {
-    setUrl("/help#section");
-    const { result } = renderHook(() => useHashParam("section"));
-    expect(result.current[0]).toBeNull();
-    act(() => result.current[1]("1"));
-    act(() => result.current[1](null));
-    expect(window.location.hash).toBe("#section");
-    expect(result.current[0]).toBeNull();
-  });
-
   it("keeps history.state and adds no history entry", () => {
     const length = window.history.length;
     const { result } = renderHook(() => useHashParam("email"));

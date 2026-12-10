@@ -78,3 +78,21 @@ test("the app's login screen offers no passkey", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Stuur code" })).toBeVisible();
   await expect(page.getByText("toegangssleutel")).toHaveCount(0);
 });
+
+test("a mail's link fills in the address, a reload keeps it and logging in removes it", async ({
+  page,
+}) => {
+  const address = newAddress("link");
+  await page.goto(`/app/#email=${encodeURIComponent(address)}`);
+  await expect(page.getByLabel("E-mailadres")).toHaveValue(address);
+  await page.getByRole("button", { name: "Stuur code" }).click();
+  await expect(page.getByRole("heading", { name: "Vul je code in" })).toBeVisible();
+
+  // An iPhone may discard the page while someone reads the code in Mail.
+  await page.reload();
+  await expect(page.getByLabel("E-mailadres")).toHaveValue(address);
+  await page.getByRole("button", { name: "Stuur code" }).click();
+  await page.getByLabel("Code").fill(await readLoginCode(address));
+  await expect(page.getByRole("heading", { name: "Hoe heet je?" })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+});
