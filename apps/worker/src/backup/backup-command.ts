@@ -3,6 +3,7 @@ import { createBackupCheckIns } from "../jobs/database-backup";
 import { BACKUP_REASONS, type BackupReason } from "./object-key";
 import { BackupError, runBackup } from "./run-backup";
 import { BACKUP_SETTING_NAMES, readBackupSettings } from "./settings";
+import { describeUnexpectedError, unexpectedErrorKind } from "./unexpected-error";
 
 const USAGE = `Usage: backup.js --reason <${BACKUP_REASONS.join("|")}>`;
 const NIGHTLY_JOB_ID = "backup-command";
@@ -13,7 +14,9 @@ function parseReason(argv: string[]): BackupReason | undefined {
 }
 
 function describeFailure(error: unknown): string {
-  if (!(error instanceof BackupError)) return "Backup failed";
+  if (!(error instanceof BackupError)) {
+    return `Backup failed (${describeUnexpectedError(unexpectedErrorKind(error))})`;
+  }
   const parts: string[] = [];
   if (error.exitCode !== null) parts.push(`exit code ${error.exitCode}`);
   if (error.s3Status !== null) {

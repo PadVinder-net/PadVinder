@@ -141,8 +141,16 @@ test("a failed dump names the exit code", async () => {
   expect(h.err).toEqual(["Backup failed at dump (exit code 2)"]);
 });
 
-test("an unknown error prints no message", async () => {
-  const h = harness(new Error(`boom ${SECRET}`));
+test("an unknown error prints its kind, never its message", async () => {
+  const error = new Error(`boom ${SECRET}`) as Error & { code: string; syscall: string };
+  error.code = "ENOSPC";
+  error.syscall = "mkdtemp";
+  const h = harness(error);
   expect(await runBackupCommand(["--reason", "manual"], await env(), h.deps)).toBe(1);
+  expect(h.err).toHaveLength(1);
+  expect(h.err[0]).toMatch(
+    /^Backup failed \(Error ENOSPC mkdtemp at backup-command\.test\.ts:\d+:\d+\)$/,
+  );
   expect(h.err.join("")).not.toContain(SECRET);
+  expect(h.err.join("")).not.toContain("boom");
 });

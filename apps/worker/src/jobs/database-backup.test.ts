@@ -146,6 +146,42 @@ test("a failed run logs error with the step and is retried once", async () => {
   expect(text()).not.toContain("backup-bucket-test");
 });
 
+test("an error that is not a BackupError logs its kind, never its message", async () => {
+  const { logger, entries, text } = createTestLogger();
+  await registerDatabaseBackupJob(boss, {
+    databaseUrl: t!.url,
+    environment: "staging",
+    settings,
+    logger,
+    run: async () => {
+      const error = new Error(`EACCES: permission denied, mkdtemp '${t!.url}'`) as Error & {
+        code: string;
+        syscall: string;
+      };
+      error.code = "EACCES";
+      error.syscall = "mkdtemp";
+      throw error;
+    },
+  });
+  await boss.send(BACKUP_QUEUE);
+  await expect
+    .poll(() => entries().some((e) => e.msg === "Backup failed"), { timeout: 10_000 })
+    .toBe(true);
+  const failure = entries().find((e) => e.msg === "Backup failed");
+  expect(failure).toMatchObject({
+    level: "error",
+    step: "unknown",
+    errorName: "Error",
+    errorCode: "EACCES",
+    errorSyscall: "mkdtemp",
+  });
+  expect((failure as { errorFrames: string[] }).errorFrames[0]).toMatch(
+    /^database-backup\.test\.ts:\d+:\d+$/,
+  );
+  expect(text()).not.toContain("permission denied");
+  expect(text()).not.toContain(t!.url);
+});
+
 test("on production a failed first attempt sends only in_progress, a failed retry sends error", async () => {
   const { logger } = createTestLogger();
   const r = recorder();

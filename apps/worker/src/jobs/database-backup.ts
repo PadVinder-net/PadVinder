@@ -16,6 +16,7 @@ import {
   type PgClient,
 } from "../backup/run-backup";
 import type { BackupSettings } from "../backup/settings";
+import { unexpectedErrorKind } from "../backup/unexpected-error";
 
 export const BACKUP_QUEUE = "database-backup";
 
@@ -104,47 +105,48 @@ export async function registerDatabaseBackupJob(boss: PgBoss, deps: BackupJobDep
       const jobLogger = logger.child({ job: { name: job.name, id: job.id } });
       const startedAt = Date.now();
       checkIns.started(job.id);
-      try {
-        const result = await runJobInSpan({ name: job.name, id: job.id }, () =>
-          run({
+      // Inside the job's span, so the error event carries the job's breadcrumbs.
+      await runJobInSpan({ name: job.name, id: job.id }, async () => {
+        try {
+          const result = await run({
             databaseUrl: deps.databaseUrl,
             environment: deps.environment,
             reason: "nightly",
             settings: deps.settings,
             signal: job.signal,
-          }),
-        );
-        jobLogger.info(
-          {
-            keyTime: result.keyTime,
-            sizeBytes: result.sizeBytes,
-            durationMs: result.durationMs,
-            reason: "nightly",
-          },
-          "Backup made",
-        );
-        checkIns.finished(job.id, "ok", (Date.now() - startedAt) / 1000);
-      } catch (error) {
-        const fields =
-          error instanceof BackupError
-            ? {
-                step: error.step,
-                exitCode: error.exitCode,
-                s3Status: error.s3Status,
-                s3Code: error.s3Code,
-                stderrLength: error.stderrLength,
-              }
-            : { step: "unknown" };
-        jobLogger.error(
-          { ...fields, attempt: job.retryCount + 1, willRetry: job.retryCount < job.retryLimit },
-          "Backup failed",
-        );
-        if (job.retryCount >= job.retryLimit) {
-          checkIns.finished(job.id, "error", (Date.now() - startedAt) / 1000);
+          });
+          jobLogger.info(
+            {
+              keyTime: result.keyTime,
+              sizeBytes: result.sizeBytes,
+              durationMs: result.durationMs,
+              reason: "nightly",
+            },
+            "Backup made",
+          );
+          checkIns.finished(job.id, "ok", (Date.now() - startedAt) / 1000);
+        } catch (error) {
+          const fields =
+            error instanceof BackupError
+              ? {
+                  step: error.step,
+                  exitCode: error.exitCode,
+                  s3Status: error.s3Status,
+                  s3Code: error.s3Code,
+                  stderrLength: error.stderrLength,
+                }
+              : { step: "unknown", ...unexpectedErrorKind(error) };
+          jobLogger.error(
+            { ...fields, attempt: job.retryCount + 1, willRetry: job.retryCount < job.retryLimit },
+            "Backup failed",
+          );
+          if (job.retryCount >= job.retryLimit) {
+            checkIns.finished(job.id, "error", (Date.now() - startedAt) / 1000);
+          }
+          // pg_dump's message and the S3 error can hold a setting; pg-boss stores what is thrown.
+          throw new Error(`Backup failed at step ${fields.step}`);
         }
-        // pg_dump's message and the S3 error can hold a setting; pg-boss stores what is thrown.
-        throw new Error(`Backup failed at step ${fields.step}`);
-      }
+      });
     }
   });
 }
