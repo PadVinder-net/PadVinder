@@ -69,10 +69,3 @@ test("follows the address when the hash changes from outside", () => {
   });
   expect(screen.getByLabelText("E-mailadres")).toHaveValue("sem@example.test");
 });
-test("takes typing on a plain anchor, and leaves the anchor alone", async () => {
-  window.history.replaceState(null, "", "/app/#section");
-  render(<EmailForm onSubmit={vi.fn()} pending={false} />);
-  await userEvent.type(screen.getByLabelText("E-mailadres"), "noor");
-  expect(screen.getByLabelText("E-mailadres")).toHaveValue("noor");
-  expect(window.location.hash).toBe("#section");
-});

@@ -19,16 +19,8 @@ export type EmailFormProps = {
  * someone reads the code in Mail.
  */
 export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) {
-  const [hashEmail, setHashEmail] = useHashParam("email");
-  // Own state as well, because the hash may be a plain anchor, which `useHashParam` leaves alone:
-  // the field must still take typing then. A change of the hash from outside (Back, an edited
-  // address) wins.
-  const [email, setEmail] = useState(hashEmail ?? "");
-  const [seenHashEmail, setSeenHashEmail] = useState(hashEmail);
-  if (hashEmail !== seenHashEmail) {
-    setSeenHashEmail(hashEmail);
-    setEmail(hashEmail ?? "");
-  }
+  const [hashEmail, setEmail] = useHashParam("email");
+  const email = hashEmail ?? "";
   const [invalid, setInvalid] = useState(false);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -62,10 +54,7 @@ export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) 
             inputMode="email"
             autoCapitalize="none"
             value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              setHashEmail(event.target.value === "" ? null : event.target.value);
-            }}
+            onChange={(event) => setEmail(event.target.value === "" ? null : event.target.value)}
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "login-email-error" : undefined}
             className={inputClass}
