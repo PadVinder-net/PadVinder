@@ -207,7 +207,7 @@ Shared packages export TypeScript source, with no build step. The api and worker
 | Hosting                | Alwaysdata Plus Small (1 CPU, 1 GB RAM), production and staging on the same plan                                                                                                                                                     | Decided      |
 | Source and CI          | GitHub with GitHub Actions; the repository is public                                                                                                                                                                                 | Decided      |
 | Error tracking         | Sentry (SaaS, EU region, free Developer plan), projects `padvinder-server` and `padvinder-browser`; `@sentry/node` 11.21.0 (exact) in `packages/monitoring`, `@sentry/react` in `packages/ui`; no Sentry Logs, Replay or AI features | Decided      |
-| Realtime               | Server-Sent Events on the API, fed by PostgreSQL `LISTEN`/`NOTIFY`. Works locally; not verified on Alwaysdata                                                                                                                        | Verify first |
+| Realtime               | Server-Sent Events on the API, fed by PostgreSQL `LISTEN`/`NOTIFY`. Verified on Alwaysdata (`infra/alwaysdata/README.md`, "Verification")                                                                                            | Decided      |
 | Background jobs        | pg-boss in the worker: cron, delayed jobs, retries; the API only queues jobs                                                                                                                                                         | Verify first |
 | Processes              | Two services per environment, `padvinder-api` and `padvinder-worker`, talking only through PostgreSQL                                                                                                                                | Verify first |
 | Deployment             | CI builds one artifact with all dependencies, copies it with rsync over SSH, restarts the services through the Alwaysdata API; the same run builds and smoke-tests a container image                                                 | Proposed     |
@@ -380,7 +380,7 @@ Every change has tests, with no exception for small changes. How to write them: 
 
 Do not assume an answer to these; ask or leave a clear note. Settled: the Zod, Fastify and OpenAPI library, Better Auth with Fastify, the Drizzle line column type, and Oxlint/Oxfmt (Oxlint's `correctness` category as errors; type checking separately through `tsc`).
 
-- Whether pg-boss, long-lived SSE connections and `LISTEN`/`NOTIFY` work reliably on Alwaysdata, and whether four processes fit in 1 GB. They work locally.
+- Whether pg-boss works reliably on Alwaysdata, and whether four processes fit in 1 GB. It works locally.
 - Whether the mail queue works on Alwaysdata: the worker sending over Alwaysdata's SMTP, a list of twenty at the pause without landing in spam, and the API's own pg-boss instance ("Mail from the worker" under "Verification" in `infra/alwaysdata/README.md`).
 - Whether Oxfmt sorts Tailwind classes, and whether type-aware linting is worth its cost in CI.
 - Whether Alwaysdata's SMTP delivers well enough; otherwise Lettermint or Brevo.
