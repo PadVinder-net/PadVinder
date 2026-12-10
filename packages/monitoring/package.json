@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@padvinder/logging": "workspace:*",
-    "@sentry/core": "11.21.0",
-    "@sentry/node": "11.21.0"
+    "@sentry/core": "11.23.0",
+    "@sentry/node": "11.23.0"
   },
   "devDependencies": {
     "@padvinder/db": "workspace:*",
