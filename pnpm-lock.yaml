@@ -732,8 +732,8 @@ importers:
         version: 0.0.19
     devDependencies:
       '@maplibre/maplibre-gl-style-spec':
-        specifier: 26.11.0
-        version: 26.11.0
+        specifier: 27.0.0
+        version: 27.0.0
       '@sentry/core':
         specifier: 11.21.0
         version: 11.21.0
@@ -1907,6 +1907,10 @@ packages:
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
     resolution: {integrity: sha512-MQMBqOkmVm7fLLun2l/bwOv9bURkvyEVISo/OYleb9/nsnfjQ6gs29isysARt5FK/k9RFM4SmH4eMTUQGlv0Pw==}
+    hasBin: true
+
+  '@maplibre/maplibre-gl-style-spec@27.0.0':
+    resolution: {integrity: sha512-hNd4aBbIyPmIgCxftG5vIknRa0oSG1aJ349pziQj29iH6OSdplWxibkebHw2WPuKpq8VBNx3bJtC9oKpSxyyoQ==}
     hasBin: true
 
   '@maplibre/mlt@1.4.0':
@@ -4825,6 +4829,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -8186,6 +8191,15 @@ snapshots:
       sort-object: 3.0.3
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
+    dependencies:
+      '@mapbox/jsonlint-lines-primitives': 2.0.3
+      '@mapbox/unitbezier': 1.0.0
+      json-stringify-pretty-compact: 4.0.0
+      minimist: 1.2.8
+      quickselect: 3.0.0
+      tinyqueue: 3.0.0
+
+  '@maplibre/maplibre-gl-style-spec@27.0.0':
     dependencies:
       '@mapbox/jsonlint-lines-primitives': 2.0.3
       '@mapbox/unitbezier': 1.0.0
