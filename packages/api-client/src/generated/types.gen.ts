@@ -517,11 +517,15 @@ export type MemberInput = {
     email?: string;
     phone?: string | null;
     hasLoggedIn?: boolean;
+    safetyClearance?: {
+        season: number;
+        passedAt: string;
+    } | null;
 };
 
 export type MemberListResponseInput = {
     members: Array<MemberInput>;
-    passkeyReveals?: Array<'email' | 'phone' | 'hasLoggedIn'>;
+    passkeyReveals?: Array<'email' | 'phone' | 'hasLoggedIn' | 'safetyClearance'>;
 };
 
 export type OrganizationInput = {
@@ -1423,11 +1427,15 @@ export type Member = {
     email?: string;
     phone?: string | null;
     hasLoggedIn?: boolean;
+    safetyClearance?: {
+        season: number;
+        passedAt: string;
+    } | null;
 };
 
 export type MemberListResponse = {
     members: Array<Member>;
-    passkeyReveals?: Array<'email' | 'phone' | 'hasLoggedIn'>;
+    passkeyReveals?: Array<'email' | 'phone' | 'hasLoggedIn' | 'safetyClearance'>;
 };
 
 export type Organization = {

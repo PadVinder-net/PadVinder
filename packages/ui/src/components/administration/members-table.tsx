@@ -1,5 +1,10 @@
 import type { Member } from "@padvinder/contracts";
 import { displayName } from "../../lib/display-name";
+import {
+  safetyClearanceDone,
+  safetyClearanceSeason,
+  showsSafetyClearance,
+} from "../../lib/safety-clearance";
 import { mailHref, telHref } from "../contact-rows";
 import { PasskeyHidden } from "../passkeys/passkey-hidden";
 import { RowMenu, type RowMenuItem } from "../row-menu";
@@ -28,6 +33,9 @@ export function MembersTable({
   if (members.length === 0) {
     return <p className="text-lg">Deze werkgroep heeft nog geen leden.</p>;
   }
+  // The column shows where the API sent the field, or left it out for a confirmation.
+  const withClearance = showsSafetyClearance(members);
+  const clearanceColumn = withClearance || Boolean(onReveal);
   return (
     <Table>
       <TableHeader>
@@ -35,6 +43,7 @@ export function MembersTable({
           <TableHead>Naam</TableHead>
           <TableHead>E-mailadres</TableHead>
           <TableHead>Telefoonnummer</TableHead>
+          {clearanceColumn ? <TableHead>Veiligheidstoets</TableHead> : null}
           <TableHead />
         </TableRow>
       </TableHeader>
@@ -85,6 +94,22 @@ export function MembersTable({
                   )
                 ) : null}
               </TableCell>
+              {clearanceColumn ? (
+                <TableCell>
+                  {member.safetyClearance ? (
+                    <>
+                      {safetyClearanceDone(member.safetyClearance)}
+                      <span className="block text-sm text-muted-foreground">
+                        {safetyClearanceSeason(member.safetyClearance)}
+                      </span>
+                    </>
+                  ) : member.safetyClearance === null ? (
+                    "Nog niet gedaan"
+                  ) : onReveal ? (
+                    <PasskeyHidden onReveal={onReveal} width="short" />
+                  ) : null}
+                </TableCell>
+              ) : null}
               <TableCell>
                 <div className="flex justify-end">
                   <RowMenu label={`Acties voor ${name}`} items={items} />

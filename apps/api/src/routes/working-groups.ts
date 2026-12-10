@@ -1,4 +1,5 @@
 import {
+  seasonOf,
   addMembersRequestSchema,
   addMembersResponseSchema,
   apiErrorCodes,
@@ -104,7 +105,7 @@ export const workingGroupRoutes: FastifyPluginAsyncZod<{
       schema: {
         operationId: "listMembers",
         summary:
-          "The members of a working group by name. Email and phone only for its coordinators and admins",
+          "The members of a working group by name. Email, phone and the safety clearance of this season only for its coordinators and admins",
         params: workingGroupParamsSchema,
         response: { 200: memberListResponseSchema, ...errorResponses(400, 401, 403, 404) },
       },
@@ -119,8 +120,13 @@ export const workingGroupRoutes: FastifyPluginAsyncZod<{
       const { include: contact, reveal } = fieldAccess(
         decide(request.actor!, { action: "workingGroup.viewMemberContact", target }),
       );
-      const members = await listMembers(db, group.workingGroupId, { contact });
-      return reveal ? { members, passkeyReveals: ["email", "phone", "hasLoggedIn"] } : { members };
+      const members = await listMembers(db, group.workingGroupId, {
+        contact,
+        season: seasonOf(request.actor!.now),
+      });
+      return reveal
+        ? { members, passkeyReveals: ["email", "phone", "hasLoggedIn", "safetyClearance"] }
+        : { members };
     },
   );
 

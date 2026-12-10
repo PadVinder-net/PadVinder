@@ -1,6 +1,7 @@
 import type { Member } from "@padvinder/contracts";
 import { useState } from "react";
 import { displayName, nameInSentence } from "../../lib/display-name";
+import { safetyClearanceSummary } from "../../lib/safety-clearance";
 import { ConfirmDialog } from "../confirm-dialog";
 import { ContactRows, DetailRow } from "../contact-rows";
 import { PasskeyHidden } from "../passkeys/passkey-hidden";
@@ -35,6 +36,13 @@ export function MemberDetail({
       {member.email !== undefined ? (
         <dl className="flex flex-col gap-3">
           <ContactRows email={member.email} phone={member.phone} />
+          {member.safetyClearance !== undefined ? (
+            <DetailRow label="Veiligheidstoets">
+              {member.safetyClearance
+                ? safetyClearanceSummary(member.safetyClearance)
+                : "Nog niet gedaan"}
+            </DetailRow>
+          ) : null}
         </dl>
       ) : onReveal ? (
         <dl className="flex flex-col gap-3">
@@ -42,6 +50,9 @@ export function MemberDetail({
             <PasskeyHidden onReveal={onReveal} />
           </DetailRow>
           <DetailRow label="Telefoonnummer">
+            <PasskeyHidden onReveal={onReveal} width="short" />
+          </DetailRow>
+          <DetailRow label="Veiligheidstoets">
             <PasskeyHidden onReveal={onReveal} width="short" />
           </DetailRow>
         </dl>

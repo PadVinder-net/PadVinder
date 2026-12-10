@@ -124,3 +124,46 @@ test("rows of a revealable group open although canOpen says no", async () => {
   await userEvent.click(screen.getAllByRole("button")[0]!);
   expect(onOpen).toHaveBeenCalledOnce();
 });
+
+test("with the safety clearance, each row says whether the person passed the test", () => {
+  render(<MemberList groups={[{ workingGroup: noord, members: membersWithContactFixture }]} />);
+  expect(
+    screen.getByText("Veiligheidstoets gedaan op 14 november 2026 (seizoen 2027)"),
+  ).toBeVisible();
+  expect(screen.getAllByText("Veiligheidstoets nog niet gedaan")).toHaveLength(2);
+});
+
+test("without the safety clearance, no line and no filter", () => {
+  render(<MemberList groups={[{ workingGroup: noord, members: membersFixture }]} />);
+  expect(screen.queryByText(/Veiligheidstoets/)).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("the filter keeps those who did not pass, and leaves out groups without the field", async () => {
+  render(
+    <MemberList
+      groups={[
+        { workingGroup: noord, members: membersWithContactFixture },
+        { workingGroup: zuidOost, members: membersFixture },
+      ]}
+    />,
+  );
+  await userEvent.click(
+    screen.getByRole("switch", { name: "Alleen wie de veiligheidstoets nog niet deed" }),
+  );
+  expect(screen.queryByText("Anna de Vries")).toBeNull();
+  expect(screen.getByText("Bram Jansen")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: zuidOost.name })).toBeNull();
+});
+
+test("with the filter on and everyone passed, the group says so", () => {
+  render(
+    <MemberList
+      groups={[{ workingGroup: noord, members: membersWithContactFixture.slice(0, 1) }]}
+      initialOnlyWithoutClearance
+    />,
+  );
+  expect(
+    screen.getByText("Iedereen in deze werkgroep heeft de veiligheidstoets gedaan."),
+  ).toBeVisible();
+});

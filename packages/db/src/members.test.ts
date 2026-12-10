@@ -8,7 +8,9 @@ import {
   setCoordinator,
   updateWorkingGroup,
 } from "./admin";
-import { auditLogEntries, users, workingGroupMemberships } from "./schema";
+import { SAFETY_TEST } from "@padvinder/contracts";
+import { v7 as uuidv7 } from "uuid";
+import { auditLogEntries, safetyClearances, users, workingGroupMemberships } from "./schema";
 import { getMember, getMembership, listMembers, removeMembership } from "./members";
 import {
   createTestDatabase,
@@ -17,6 +19,8 @@ import {
   waitUntilBlocked,
   type TestDatabase,
 } from "./testing";
+
+const SEASON = 2027;
 
 let t: TestDatabase | undefined;
 let groupId = "";
@@ -75,7 +79,7 @@ test("lists members in Dutch order, without contact keys at all", async () => {
   const eend = await addMember("Éva");
   await addMember("Zoë");
   await addMember("Anna", "coordinator");
-  const members = await listMembers(t!.db, groupId, { contact: false });
+  const members = await listMembers(t!.db, groupId, { contact: false, season: SEASON });
   // The group's first coordinator never logged in, so has no name yet: it sorts first.
   expect(members.map((m) => m.name)).toEqual(["", "Anna", "Éva", "Zoë"]);
   for (const member of members) {
@@ -90,7 +94,7 @@ test("lists members in Dutch order, without contact keys at all", async () => {
 });
 
 test("with contact, the email address and phone come along", async () => {
-  const members = await listMembers(t!.db, groupId, { contact: true });
+  const members = await listMembers(t!.db, groupId, { contact: true, season: SEASON });
   const zoe = members.find((m) => m.name === "Zoë")!;
   expect(zoe.email).toMatch(/@example\.test$/);
   expect(zoe.phone).toBeNull();
@@ -100,10 +104,10 @@ test("with contact, the email address and phone come along", async () => {
 test("with contact, a member carries hasLoggedIn; without, the key is absent", async () => {
   const never = await addMember("Nooit", "volunteer", { loggedIn: false });
   const been = await addMember("Geweest");
-  const withContact = await listMembers(t!.db, groupId, { contact: true });
+  const withContact = await listMembers(t!.db, groupId, { contact: true, season: SEASON });
   expect(withContact.find((m) => m.userId === never.userId)!.hasLoggedIn).toBe(false);
   expect(withContact.find((m) => m.userId === been.userId)!.hasLoggedIn).toBe(true);
-  for (const member of await listMembers(t!.db, groupId, { contact: false })) {
+  for (const member of await listMembers(t!.db, groupId, { contact: false, season: SEASON })) {
     expect(Object.keys(member)).not.toContain("hasLoggedIn");
   }
 });
@@ -112,7 +116,7 @@ test("a deleted account is never listed, also when a membership was left", async
   const gone = await addMember("Weggegaan");
   await t!.db.update(users).set({ deletedAt: new Date() }).where(eq(users.id, gone.userId));
   for (const contact of [false, true]) {
-    const members = await listMembers(t!.db, groupId, { contact });
+    const members = await listMembers(t!.db, groupId, { contact, season: SEASON });
     expect(members.map((m) => m.userId)).not.toContain(gone.userId);
   }
 });
@@ -337,7 +341,7 @@ test("two removals of the two coordinators at the same moment leave one", async 
 
 test("getMember gives one member with contact details and hasLoggedIn, or null", async () => {
   const m = await addMember("Eén", "volunteer", { loggedIn: false });
-  expect(await getMember(t!.db, m.membershipId)).toEqual({
+  expect(await getMember(t!.db, m.membershipId, { season: SEASON })).toEqual({
     membershipId: m.membershipId,
     userId: m.userId,
     name: "Eén",
@@ -345,10 +349,11 @@ test("getMember gives one member with contact details and hasLoggedIn, or null",
     email: expect.stringMatching(/@example\.test$/),
     phone: "06 11112222",
     hasLoggedIn: false,
+    safetyClearance: null,
   });
-  expect(await getMember(t!.db, randomUUID())).toBeNull();
+  expect(await getMember(t!.db, randomUUID(), { season: SEASON })).toBeNull();
   await t!.db.update(users).set({ deletedAt: new Date() }).where(eq(users.id, m.userId));
-  expect(await getMember(t!.db, m.membershipId)).toBeNull();
+  expect(await getMember(t!.db, m.membershipId, { season: SEASON })).toBeNull();
 });
 
 test("removing someone who never logged in and has nothing else deletes the account", async () => {
@@ -413,4 +418,52 @@ test("when deleting the unused account fails, the removal stands and the error i
   } finally {
     await restore();
   }
+});
+
+async function addClearance(
+  userId: string,
+  passedAt: string,
+  testVersion: number = SAFETY_TEST.version,
+) {
+  const at = new Date(passedAt);
+  await t!.db.insert(safetyClearances).values({
+    id: uuidv7(),
+    userId,
+    season: at < new Date("2026-10-31T23:00:00Z") ? 2026 : 2027,
+    testVersion,
+    passedAt: at,
+    receivedAt: at,
+  });
+}
+
+test("with contact, a member carries the newest clearance of the season, or null", async () => {
+  const twice = await addMember("Tweemaal");
+  const lastSeason = await addMember("Vorig seizoen");
+  const never = await addMember("Nooit getoetst");
+  await addClearance(twice.userId, "2026-11-20T10:00:00Z");
+  await addClearance(twice.userId, "2027-01-05T09:30:00Z");
+  await addClearance(lastSeason.userId, "2026-03-01T10:00:00Z");
+  const members = await listMembers(t!.db, groupId, { contact: true, season: SEASON });
+  const of = (userId: string) => members.find((m) => m.userId === userId)!.safetyClearance;
+  expect(of(twice.userId)).toEqual({ season: 2027, passedAt: "2027-01-05T09:30:00.000Z" });
+  expect(of(lastSeason.userId)).toBeNull();
+  expect(of(never.userId)).toBeNull();
+  expect(await getMember(t!.db, twice.membershipId, { season: SEASON })).toMatchObject({
+    safetyClearance: { season: 2027, passedAt: "2027-01-05T09:30:00.000Z" },
+  });
+  expect(
+    (await listMembers(t!.db, groupId, { contact: true, season: 2026 })).find(
+      (m) => m.userId === lastSeason.userId,
+    )!.safetyClearance,
+  ).toEqual({ season: 2026, passedAt: "2026-03-01T10:00:00.000Z" });
+  for (const member of await listMembers(t!.db, groupId, { contact: false, season: SEASON })) {
+    expect(Object.keys(member)).not.toContain("safetyClearance");
+  }
+});
+
+test("a clearance of a version below the minimum does not count", async () => {
+  const old = await addMember("Oude versie");
+  await addClearance(old.userId, "2026-12-01T10:00:00Z", SAFETY_TEST.minimumVersion - 1);
+  const members = await listMembers(t!.db, groupId, { contact: true, season: SEASON });
+  expect(members.find((m) => m.userId === old.userId)!.safetyClearance).toBeNull();
 });

@@ -106,14 +106,14 @@ test("the members screen of a volunteer-admin opens a member, whose detail shows
     "/api/working-groups": directory,
     [membersPath(noord.id)]: {
       members: [anna, bram],
-      passkeyReveals: ["email", "phone", "hasLoggedIn"],
+      passkeyReveals: ["email", "phone", "hasLoggedIn", "safetyClearance"],
     },
   });
   renderApp("/app/more/members");
   await userEvent.click(await screen.findByRole("button", { name: /Bram Jansen/ }));
   expect(await screen.findByRole("heading", { name: "Bram Jansen" })).toBeVisible();
-  // One bar for the address and one for the phone number.
-  expect(screen.getAllByRole("button", { name: "Toon met je toegangssleutel" })).toHaveLength(2);
+  // One bar each for the address, the phone number and the safety test.
+  expect(screen.getAllByRole("button", { name: "Toon met je toegangssleutel" })).toHaveLength(3);
   expect(screen.queryByRole("link", { name: /@example\.test/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Verwijder/ })).toBeNull();
 });

@@ -61,7 +61,7 @@ export const listWorkingGroups = <ThrowOnError extends boolean = false>(options?
 export const listMembershipRequests = <ThrowOnError extends boolean = false>(options: Options<ListMembershipRequestsData, ThrowOnError>): RequestResult<ListMembershipRequestsResponses, ListMembershipRequestsErrors, ThrowOnError> => (options.client ?? client).get<ListMembershipRequestsResponses, ListMembershipRequestsErrors, ThrowOnError>({ url: '/api/working-groups/{workingGroupId}/membership-requests', ...options });
 
 /**
- * The members of a working group by name. Email and phone only for its coordinators and admins
+ * The members of a working group by name. Email, phone and the safety clearance of this season only for its coordinators and admins
  */
 export const listMembers = <ThrowOnError extends boolean = false>(options: Options<ListMembersData, ThrowOnError>): RequestResult<ListMembersResponses, ListMembersErrors, ThrowOnError> => (options.client ?? client).get<ListMembersResponses, ListMembersErrors, ThrowOnError>({ url: '/api/working-groups/{workingGroupId}/members', ...options });
 

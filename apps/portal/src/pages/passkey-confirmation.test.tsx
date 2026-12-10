@@ -116,7 +116,10 @@ test("a member list with passkeyReveals shows the bars; the eye confirms and the
       Response.json(
         state.confirmed
           ? { members: membersWithContactFixture }
-          : { members: hidden, passkeyReveals: ["email", "phone", "hasLoggedIn"] },
+          : {
+              members: hidden,
+              passkeyReveals: ["email", "phone", "hasLoggedIn", "safetyClearance"],
+            },
       ),
   );
   renderPortal(`/working-groups/${noord.id}`, createQueryClient());

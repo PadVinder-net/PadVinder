@@ -30,7 +30,9 @@ export const Empty: Story = { args: { members: [] } };
 /** An unconfirmed admin: the contact details are left out and a bar asks for the passkey. */
 export const Hidden: Story = {
   args: {
-    members: membersWithContactFixture.map(({ email: _email, phone: _phone, ...rest }) => rest),
+    members: membersWithContactFixture.map(
+      ({ email: _email, phone: _phone, safetyClearance: _safetyClearance, ...rest }) => rest,
+    ),
     onReveal: () => {},
   },
 };

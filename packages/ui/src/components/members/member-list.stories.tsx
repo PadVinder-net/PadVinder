@@ -39,6 +39,13 @@ export const NotOpenable: Story = { args: { onOpen: undefined } };
 export const WithContactRights: Story = {
   args: { groups: [{ workingGroup: noord, members: membersWithContactFixture }] },
 };
+/** A coordinator with the filter on: only who has not passed the safety test this season. */
+export const OnlyWithoutSafetyTest: Story = {
+  args: {
+    groups: [{ workingGroup: noord, members: membersWithContactFixture }],
+    initialOnlyWithoutClearance: true,
+  },
+};
 export const WithHiddenGroups: Story = {
   args: {
     groups: [{ workingGroup: noord, members: membersFixture }],
