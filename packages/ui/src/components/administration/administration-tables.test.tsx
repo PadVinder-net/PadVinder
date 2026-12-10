@@ -206,42 +206,22 @@ test("the members table without onReveal shows no bar", () => {
   expect(screen.queryByRole("button", { name: "Toon met je toegangssleutel" })).toBeNull();
 });
 
-test("the Veiligheidstoets column shows the day and season, or Nog niet, and filters on Nog niet", async () => {
+test("the Veiligheidstoets column shows the day and season, or Nog niet gedaan", () => {
   render(<MembersTable members={membersWithContactFixture} {...memberProps} />);
   expect(screen.getByRole("columnheader", { name: "Veiligheidstoets" })).toBeVisible();
   expect(within(rowOf("Anna de Vries")).getByText("Gedaan op 14 november 2026")).toBeVisible();
   expect(within(rowOf("Anna de Vries")).getByText("Seizoen 2027")).toBeVisible();
-  expect(within(rowOf("Bram Jansen")).getByText("Nog niet")).toBeVisible();
-  await userEvent.click(
-    screen.getByRole("switch", { name: "Alleen wie de veiligheidstoets nog niet deed" }),
-  );
-  expect(screen.queryByText("Anna de Vries")).toBeNull();
-  expect(screen.queryByText("Çiğdem Yıldız")).toBeNull();
-  expect(screen.getByText("Bram Jansen")).toBeVisible();
+  expect(within(rowOf("Bram Jansen")).getByText("Nog niet gedaan")).toBeVisible();
+  expect(screen.queryByRole("switch")).toBeNull();
 });
 
-test("without the field there is no column and no filter; hidden for a confirmation, a bar", () => {
+test("without the field there is no column; hidden for a confirmation, a bar", () => {
   const withoutField = membersWithContactFixture.map(
     ({ safetyClearance: _safetyClearance, ...rest }) => rest,
   );
   const { unmount } = render(<MembersTable members={withoutField} {...memberProps} />);
   expect(screen.queryByRole("columnheader", { name: "Veiligheidstoets" })).toBeNull();
-  expect(screen.queryByRole("switch")).toBeNull();
   unmount();
   render(<MembersTable members={withoutField} {...memberProps} onReveal={noop} />);
   expect(screen.getByRole("columnheader", { name: "Veiligheidstoets" })).toBeVisible();
-  expect(screen.queryByRole("switch")).toBeNull();
-});
-
-test("when everyone passed, the filter says so", () => {
-  render(
-    <MembersTable
-      members={membersWithContactFixture.slice(0, 1)}
-      {...memberProps}
-      initialOnlyWithoutClearance
-    />,
-  );
-  expect(
-    screen.getByText("Iedereen in deze werkgroep heeft de veiligheidstoets gedaan."),
-  ).toBeVisible();
 });
