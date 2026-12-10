@@ -37,7 +37,7 @@
     "storybook:build": "pnpm --filter @padvinder/ui storybook:build"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
     "drizzle-orm": "1.0.0-rc.6",
