@@ -15,7 +15,7 @@ test.each<{ data: MailJobData; subject: string; link: string }>([
       contactEmail: "contact@example.test",
     },
     subject: "Je bent toegevoegd aan werkgroep Noord",
-    link: "https://padvinder.test/app/",
+    link: "https://padvinder.test/app/#email=noor%40example.test",
   },
   {
     data: {
@@ -27,7 +27,7 @@ test.each<{ data: MailJobData; subject: string; link: string }>([
       contactEmail: null,
     },
     subject: "Je bent toegevoegd aan werkgroep Noord",
-    link: "https://padvinder.test/",
+    link: "https://padvinder.test/#email=noor%40example.test",
   },
   {
     data: {
@@ -48,7 +48,7 @@ test.each<{ data: MailJobData; subject: string; link: string }>([
       organizationName: "Org",
     },
     subject: "Je bent beheerder van Org",
-    link: "https://padvinder.test/",
+    link: "https://padvinder.test/#email=noor%40example.test",
   },
   {
     data: {

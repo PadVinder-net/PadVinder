@@ -18,6 +18,7 @@ export { displayName, nameInSentence, nameOrAddress } from "./lib/display-name";
 export { parseEmailLines, type EmailLines } from "./lib/email-lines";
 export { normalizeCode } from "./lib/code";
 export { isPhoneScreen } from "./lib/is-phone";
+export { useHashParam } from "./lib/use-hash-param";
 export { isUuid } from "./lib/is-uuid";
 export { capitalizeFirst } from "./lib/text";
 export { auditActionGroupLabels, auditLogPersonName, auditLogSentence } from "./lib/audit-log";

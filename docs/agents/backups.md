@@ -14,7 +14,7 @@ Design: `docs/superpowers/specs/2026-12-05-export-and-backup-design.md` ("The ba
 
 - `apps/worker/src/backup/`: `settings.ts` (`readBackupSettings`), `s3.ts` (signing with `aws4fetch`, streamed `putObject`), `pg-env.ts` (`pgEnvFromUrl`: the password goes in `PGPASSWORD`, never an argument), `run-backup.ts` (`runBackup`, one run), `backup-command.ts`, and `fake-s3.ts` for tests.
 - `apps/worker/src/backup.ts` is the entry of `worker/dist/backup.js --reason deploy|manual|nightly`, run from a release directory with `release.env` and the env file. The deploy runs it before a production migration; `pnpm infra:deploy --skip-backup` skips it.
-- `apps/worker/src/jobs/database-backup.ts`: queue `database-backup` (`BACKUP_QUEUE`), `registerDatabaseBackupJob`, the Sentry check-ins (`createBackupCheckIns`, production only, and only with `SENTRY_DSN`) and the start-up check (`checkPgDump`: `pg_dump` exists, is not older than the server, and accepts `PG_DUMP_ARGS`; it logs `pg_dump cannot compress the backup` otherwise).
+- `apps/worker/src/jobs/database-backup.ts`: logs a failure inside the job's Sentry span, so the error event carries the job's breadcrumbs. Queue `database-backup` (`BACKUP_QUEUE`), `registerDatabaseBackupJob`, the Sentry check-ins (`createBackupCheckIns`, production only, and only with `SENTRY_DSN`) and the start-up check (`checkPgDump`: `pg_dump` exists, is not older than the server, and accepts `PG_DUMP_ARGS`; it logs `pg_dump cannot compress the backup` otherwise).
 
 ## Settings
 
@@ -40,4 +40,4 @@ The monitor's maximum run time is 20 minutes (the design value). A first attempt
 
 ## Never log
 
-A password, a key or key ID, the bucket name, the endpoint's region, the `age` recipient, `DATABASE_URL`, `pg_dump`'s stderr or any row of data. Allowed: the step that failed, an exit code, an S3 status and B2 error code, the object key's time part, sizes and durations ([monitoring.md](monitoring.md) for the rest).
+A password, a key or key ID, the bucket name, the endpoint's region, the `age` recipient, `DATABASE_URL`, `pg_dump`'s stderr or any row of data. Allowed: the step that failed, an exit code, an S3 status and B2 error code, the object key's time part, sizes and durations. For an error that is not a `BackupError` (step `unknown`): its name, Node's error code and system call, and its top stack frames without directories (`unexpectedErrorKind` in `apps/worker/src/backup/unexpected-error.ts`), never its message ([monitoring.md](monitoring.md) for the rest).

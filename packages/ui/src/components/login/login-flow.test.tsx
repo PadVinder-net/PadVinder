@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { LoginFlow, type LoginResult } from "./login-flow";
@@ -138,4 +138,30 @@ test("shows the notice on the email step only", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("Je account is verwijderd.");
   await toCodeStep();
   expect(screen.queryByText("Je account is verwijderd.")).toBeNull();
+});
+test("starts with the address from the hash, and empties field and hash after Ander e-mailadres", async () => {
+  window.history.replaceState(null, "", "/app/#email=noor%40example.test");
+  const { requestLoginCode } = setup();
+  expect(screen.getByLabelText("E-mailadres")).toHaveValue("noor@example.test");
+  await userEvent.click(screen.getByRole("button", { name: "Stuur code" }));
+  expect(requestLoginCode).toHaveBeenCalledExactlyOnceWith("noor@example.test");
+  await userEvent.click(await screen.findByRole("button", { name: "Ander e-mailadres" }));
+  expect(screen.getByLabelText("E-mailadres")).toHaveValue("");
+  expect(window.location.hash).toBe("");
+});
+test("keeps the address in the hash on the code step, so a reload starts with it", async () => {
+  const first = setup();
+  await toCodeStep();
+  expect(window.location.hash).toBe("#email=noor%40example.test");
+  cleanup();
+  setup();
+  expect(screen.getByLabelText("E-mailadres")).toHaveValue("noor@example.test");
+  expect(first.onLoggedIn).not.toHaveBeenCalled();
+});
+test("removes the address from the hash once logged in", async () => {
+  const { onLoggedIn } = setup();
+  await toCodeStep();
+  await userEvent.type(screen.getByLabelText("Code"), "012345");
+  await vi.waitFor(() => expect(onLoggedIn).toHaveBeenCalledOnce());
+  expect(window.location.hash).toBe("");
 });

@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from "react";
+import { useHashParam } from "../../lib/use-hash-param";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { FieldError, Step, WideButton, inputClass, labelClass } from "./form-parts";
@@ -12,8 +13,14 @@ export type EmailFormProps = {
   notice?: string;
 };
 
+/**
+ * The address lives in the hash (`#email=…`), so a mail's link can fill it in
+ * (`withLoginEmail`) and a reload keeps it, for example when an iPhone discards the page while
+ * someone reads the code in Mail.
+ */
 export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) {
-  const [email, setEmail] = useState("");
+  const [hashEmail, setEmail] = useHashParam("email");
+  const email = hashEmail ?? "";
   const [invalid, setInvalid] = useState(false);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -47,7 +54,7 @@ export function EmailForm({ onSubmit, pending, error, notice }: EmailFormProps) 
             inputMode="email"
             autoCapitalize="none"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => setEmail(event.target.value === "" ? null : event.target.value)}
             aria-invalid={message ? true : undefined}
             aria-describedby={message ? "login-email-error" : undefined}
             className={inputClass}
