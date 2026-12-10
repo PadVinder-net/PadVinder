@@ -22,7 +22,7 @@ function frameOf(line: string): string | undefined {
 /**
  * What can be logged of an error that is not a `BackupError`: its name, Node's error code and
  * system call, and where it was thrown. Never its message: a message can hold a setting or the
- * database URL (backups.md, "Never log"). Values that do not look like an identifier are dropped.
+ * database URL (`docs/agents/backups.md`, "Never log"). Values that do not look like an identifier are dropped.
  */
 export function unexpectedErrorKind(error: unknown): UnexpectedErrorKind {
   if (!(error instanceof Error)) return { errorName: "not an Error", errorFrames: [] };
