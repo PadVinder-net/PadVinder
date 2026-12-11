@@ -19,6 +19,7 @@ import { scrub, withoutDatabaseValues, withoutQueryText } from "@padvinder/loggi
 import type { FastifyBaseLogger } from "fastify";
 import type { ApiEnv } from "../env";
 import { buildLoginCodeMail, describeMailError, type Mailer } from "@padvinder/mail";
+import { AUTH_COOKIE_PREFIX } from "./cookie";
 import {
   checkLoginCodeRequest,
   IP_LIMITS,
@@ -162,7 +163,7 @@ export function createAuth({ env, db, mailer, log }: AuthDeps) {
         }
       : { enabled: false },
     advanced: {
-      cookiePrefix: "padvinder",
+      cookiePrefix: AUTH_COOKIE_PREFIX,
       useSecureCookies: env.PUBLIC_ORIGIN.startsWith("https://"),
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
       // Better Auth skips its own origin check when NODE_ENV is "test"; tests must see production.

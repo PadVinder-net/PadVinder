@@ -56,5 +56,6 @@ test.each([
   expect(answer(code)).toMatchObject({ statusCode: 409, code: expected }),
 );
 
-test("working_group_inactive is rethrown", () =>
-  expect(() => answer("working_group_inactive")).toThrow(AdminError));
+test.each(["working_group_inactive", "load_test_exists"] as const)("%s is rethrown", (code) =>
+  expect(() => answer(code)).toThrow(AdminError),
+);

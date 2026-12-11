@@ -2,6 +2,7 @@ export * from "./access";
 export * from "./add-members";
 export * from "./accounts";
 export * from "./admin";
+export * from "./load-test";
 export * from "./client";
 export * from "./diagnostics";
 export * from "./heartbeats";
