@@ -106,3 +106,9 @@ test("an unknown option is refused", () => {
     UsageError,
   );
 });
+
+test("the -- that pnpm passes on is skipped", () => {
+  expect(parseLoadTestArgs(["--", "--environment", "staging"], noTempDir).environment).toBe(
+    "staging",
+  );
+});

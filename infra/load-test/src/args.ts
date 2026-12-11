@@ -62,7 +62,8 @@ export function parseLoadTestArgs(
   let parsed: ReturnType<typeof parseArgs<{ options: typeof parseOptions }>>;
   try {
     parsed = parseArgs({
-      args: argv,
+      // pnpm passes on the `--` of `pnpm infra:load-test`.
+      args: argv[0] === "--" ? argv.slice(1) : argv,
       strict: true,
       allowPositionals: false,
       options: parseOptions,
