@@ -240,6 +240,10 @@ export {
   type TransectDrainListProps,
 } from "./components/transects/transect-drain-list";
 export { TransectFields, type TransectFieldsProps } from "./components/transects/transect-fields";
+export {
+  TransectRoundsTable,
+  type TransectRoundsTableProps,
+} from "./components/transects/transect-rounds-table";
 export { RouteEditorBox, type RouteEditorBoxProps } from "./components/transects/route-editor-box";
 export { MapSheet, type MapSheetProps } from "./components/app-map/map-sheet";
 export { DrainSheet, type DrainSheetProps } from "./components/app-map/drain-sheet";

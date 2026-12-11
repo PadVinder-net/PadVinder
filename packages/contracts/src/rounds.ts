@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { drainCheckSchema } from "./drain-checks";
+import { checkPersonSchema, drainCheckSchema } from "./drain-checks";
+import { momentCursorSchema } from "./moment-cursor";
 import { lineStringSchema, transectKindSchema } from "./transects";
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -68,3 +69,40 @@ export const runningRoundResponseSchema = z
   .object({ round: roundSchema.extend({ transectName: z.string() }).nullable() })
   .meta({ id: "RunningRoundResponse" });
 export type RunningRoundResponse = z.infer<typeof runningRoundResponseSchema>;
+
+/** A round in the portal's list of a route's rounds. */
+export const transectRoundListItemSchema = z
+  .object({
+    id: z.uuid(),
+    startedAt: timestampSchema,
+    /** Null while it runs. */
+    endedAt: timestampSchema.nullable(),
+    endedBy: z.enum(["person", "system"]).nullable(),
+    person: checkPersonSchema,
+    /** The drains checked in it, each once, whatever the outcome; removed checks left out. */
+    drainCount: z.number().int(),
+    /** Its checks with the outcome `failed`; removed checks left out. */
+    failedCount: z.number().int(),
+  })
+  .meta({ id: "TransectRoundListItem" });
+export type TransectRoundListItem = z.infer<typeof transectRoundListItemSchema>;
+
+/** Rounds per page of a route's rounds. */
+export const TRANSECT_ROUNDS_PAGE_SIZE = 50;
+
+export const transectRoundListQuerySchema = z.strictObject({
+  /** `nextCursor` of the previous page: `{startedAt}_{id}` of its last round. */
+  cursor: momentCursorSchema.optional(),
+});
+
+/**
+ * A route's rounds, newest first (by `startedAt`, then ID), running ones included, a page at a
+ * time. `nextCursor` asks for the rounds after these; `null` on the last page.
+ */
+export const transectRoundListResponseSchema = z
+  .object({
+    rounds: z.array(transectRoundListItemSchema),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: "TransectRoundListResponse" });
+export type TransectRoundListResponse = z.infer<typeof transectRoundListResponseSchema>;

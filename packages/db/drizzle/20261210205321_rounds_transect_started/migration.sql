@@ -1,0 +1,1 @@
+CREATE INDEX "rounds_transect_started_idx" ON "rounds" ("transect_id","started_at","id");

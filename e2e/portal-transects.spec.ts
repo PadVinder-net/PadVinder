@@ -31,7 +31,7 @@ test("an admin draws a drain route along two drains and saves it", async ({ page
   const name = `e2e-traject ${randomWord()}`;
   await page.getByLabel("Naam").fill(name);
   await page.getByRole("button", { name: "Bewaar" }).click();
-  await expect(page).toHaveURL(/\/transects\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/transects\/[0-9a-f-]{36}\/drains$/);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await expect(
     page.getByText(new RegExp(`^Puttenroute · ${group.name} · \\d+ putten · .+ · Actief ✓$`)),
@@ -68,7 +68,7 @@ test("the coordinator of another group sees the transect without Wijzig", async 
   await page.getByRole("combobox", { name: "Werkgroep" }).click();
   await page.getByRole("option", { name: group.name }).click();
   await page.getByRole("button", { name: "Bewaar" }).click();
-  await expect(page).toHaveURL(/\/transects\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/transects\/[0-9a-f-]{36}\/drains$/);
 
   const otherContext = await browser.newContext({ baseURL: page.url().split("/transects")[0] });
   try {

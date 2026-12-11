@@ -35,19 +35,28 @@ import {
   type DrainOrganization,
 } from "./organization-chooser";
 import { TransectEditor } from "./transect-editor";
+import { TransectRounds } from "./transect-rounds";
+import { TransectTabs, type TransectTab } from "./transect-tabs";
 
 export type TransectPageMode = "view" | "edit" | "new";
 
 /**
- * One transect (`/transects/{transectId}`): its name, its drains in walking order and a map; with
- * `edit` (`/transects/{transectId}/edit`) the editor, for someone who may change it. `new`
- * (`/transects/new?organization=`) is the editor for a new transect.
+ * One transect: its name and a map, with the tabs Rondes (`/transects/{transectId}/rounds`, its
+ * rounds) and Putten (`/transects/{transectId}/drains`, its drains in walking order); `tab` says
+ * which is open. With `edit` (`/transects/{transectId}/edit`) the editor, for someone who may
+ * change it. `new` (`/transects/new?organization=`) is the editor for a new transect.
  */
-export function TransectPage({ mode }: { mode: TransectPageMode }) {
-  return mode === "new" ? <NewTransect /> : <ExistingTransect mode={mode} />;
+export function TransectPage({
+  mode,
+  tab = "rounds",
+}: {
+  mode: TransectPageMode;
+  tab?: TransectTab;
+}) {
+  return mode === "new" ? <NewTransect /> : <ExistingTransect mode={mode} tab={tab} />;
 }
 
-function ExistingTransect({ mode }: { mode: "view" | "edit" }) {
+function ExistingTransect({ mode, tab }: { mode: "view" | "edit"; tab: TransectTab }) {
   const { transectId = "" } = useParams();
   const transect = useTransect(transectId);
   if (transect.isPending)
@@ -77,7 +86,7 @@ function ExistingTransect({ mode }: { mode: "view" | "edit" }) {
     );
   }
   // A new page per transect, so nothing of one shows on another.
-  return <TransectView key={transect.data.id} transect={transect.data} />;
+  return <TransectView key={transect.data.id} transect={transect.data} tab={tab} />;
 }
 
 /** The editor for a new transect in the organization of `?organization=`, for whoever may make one there. */
@@ -124,7 +133,7 @@ function NewTransectIn({
   return <TransectEditor key={organizationId} mode="new" organizationId={organizationId} />;
 }
 
-function TransectView({ transect }: { transect: Transect }) {
+function TransectView({ transect, tab }: { transect: Transect; tab: TransectTab }) {
   const transects = useTransectMap(transect.organizationId, {});
   const drainMap = useDrainMap(transect.organizationId, { filter: "all" });
 
@@ -219,18 +228,25 @@ function TransectView({ transect }: { transect: Transect }) {
       </div>
       <MapSplitLayout
         table={
-          <TransectDrainList
-            heading={`Putten op dit traject (${onTransect.length}), in loopvolgorde`}
-            mode="view"
-            drains={onTransect.map((drain) => ({
-              id: drain.id,
-              municipalId: drain.municipalId,
-              street: drain.street,
-              houseNumber: drain.houseNumber,
-              position: { longitude: drain.longitude, latitude: drain.latitude },
-              alongLine: drain.alongLine,
-            }))}
-          />
+          <>
+            <TransectTabs transectId={transect.id} />
+            {tab === "rounds" ? (
+              <TransectRounds transectId={transect.id} />
+            ) : (
+              <TransectDrainList
+                heading={`Putten op dit traject (${onTransect.length}), in loopvolgorde`}
+                mode="view"
+                drains={onTransect.map((drain) => ({
+                  id: drain.id,
+                  municipalId: drain.municipalId,
+                  street: drain.street,
+                  houseNumber: drain.houseNumber,
+                  position: { longitude: drain.longitude, latitude: drain.latitude },
+                  alongLine: drain.alongLine,
+                }))}
+              />
+            )}
+          </>
         }
         map={
           <MapView

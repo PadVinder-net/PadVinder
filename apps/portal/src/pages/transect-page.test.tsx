@@ -5,6 +5,7 @@ import type {
   TransectDrain,
   TransectMapItem,
   TransectMapResponse,
+  TransectRoundListResponse,
 } from "@padvinder/contracts";
 import { coordinatorMeFixture } from "@padvinder/contracts/fixtures";
 import { screen, within } from "@testing-library/react";
@@ -64,7 +65,34 @@ function transectFixture(overrides: Partial<Transect> = {}): Transect {
   };
 }
 
-function api(transect: Transect | Response) {
+const rounds: TransectRoundListResponse = {
+  rounds: [
+    {
+      id: "0192f3c0-0000-7000-8000-0000000000c2",
+      startedAt: "2026-12-02T20:15:00+01:00",
+      endedAt: null,
+      endedBy: null,
+      person: { kind: "named", name: "Sanne de Vries" },
+      drainCount: 2,
+      failedCount: 0,
+    },
+    {
+      id: "0192f3c0-0000-7000-8000-0000000000c1",
+      startedAt: "2026-12-01T19:00:00+01:00",
+      endedAt: "2026-12-01T20:00:00+01:00",
+      endedBy: "system",
+      person: { kind: "memberOf", workingGroupName: "Zuid" },
+      drainCount: 3,
+      failedCount: 1,
+    },
+  ],
+  nextCursor: null,
+};
+
+function api(
+  transect: Transect | Response,
+  roundsAnswer: TransectRoundListResponse | Response = rounds,
+) {
   const drains: DrainMapResponse = {
     drains: ["d1", "d3", "d7", "d9", "d11", "d12"].map((id) => ({
       id,
@@ -106,6 +134,7 @@ function api(transect: Transect | Response) {
   mockFetch({
     "/api/me": coordinatorMeFixture,
     "/api/transects/t1": transect,
+    "/api/transects/t1/rounds": roundsAnswer,
     [`/api/organizations/${organizationId}/transects/map`]: transects,
     [`/api/organizations/${organizationId}/drains/map`]: drains,
   });
@@ -113,7 +142,7 @@ function api(transect: Transect | Response) {
 
 test("shows the name, the subtitle and the drains in walking order", async () => {
   api(transectFixture());
-  renderPortal("/transects/t1");
+  renderPortal("/transects/t1/drains");
   expect(await screen.findByRole("heading", { level: 1, name: "Rondje Noord" })).toBeVisible();
   expect(screen.getByText("Puttenroute · Noord · 3 putten · 1,1 km · Actief ✓")).toBeVisible();
   const list = screen.getByRole("list", { name: /Putten op dit traject \(3\)/ });
@@ -145,6 +174,7 @@ test("the breadcrumb's Trajecten leads to the list of the transect's own organiz
   mockFetch({
     "/api/me": coordinatorMeFixture,
     "/api/transects/t1": transectFixture({ organizationId: second }),
+    "/api/transects/t1/rounds": rounds,
     [`/api/organizations/${second}/transects/map`]: { transects: [] },
     [`/api/organizations/${second}/drains/map`]: { drains: [] },
   });
@@ -174,7 +204,7 @@ test("Wijzig is absent without mayEdit", async () => {
 
 test("a drain no longer along the line is marked", async () => {
   api(transectFixture({ drains: [drain("d1", "VBS-001", 1, false), drain("d3", "VBS-003", 2)] }));
-  renderPortal("/transects/t1");
+  renderPortal("/transects/t1/drains");
   expect(await screen.findByText("ligt niet meer langs het traject")).toBeVisible();
   expect(screen.getAllByText("ligt niet meer langs het traject")).toHaveLength(1);
 });
@@ -255,4 +285,79 @@ test("a regular transect shows no check status", async () => {
   await screen.findByRole("heading", { level: 1, name: "Rondje Noord" });
   expect(screen.queryByText("Kan weer")).toBeNull();
   expect(screen.queryByText(/^Laatste controle/)).toBeNull();
+});
+
+test("the transect's own address opens Rondes, with the route's rounds newest first", async () => {
+  api(transectFixture());
+  const { router } = renderPortal("/transects/t1");
+  const table = await screen.findByRole("table");
+  expect(router.state.location.pathname).toBe("/transects/t1/rounds");
+  const tabs = screen.getByRole("navigation", { name: "Traject" });
+  expect(
+    within(tabs)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["Rondes", "Putten"]);
+  expect(within(tabs).getByRole("link", { name: "Rondes" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.textContent)).toEqual([
+    expect.stringMatching(/Loopt nogSanne de Vries20$/),
+    expect.stringMatching(/Gesloten door het systeemEen lid van Zuid31$/),
+  ]);
+  expect(screen.queryByRole("list", { name: /Putten op dit traject/ })).toBeNull();
+});
+
+test("Putten shows the drains, and Rondes leads back to the rounds", async () => {
+  api(transectFixture());
+  const user = userEvent.setup();
+  const { router } = renderPortal("/transects/t1/rounds");
+  const tabs = await screen.findByRole("navigation", { name: "Traject" });
+  await user.click(within(tabs).getByRole("link", { name: "Putten" }));
+  expect(router.state.location.pathname).toBe("/transects/t1/drains");
+  expect(await screen.findByRole("list", { name: /Putten op dit traject \(3\)/ })).toBeVisible();
+  expect(screen.queryByRole("table")).toBeNull();
+  await user.click(within(tabs).getByRole("link", { name: "Rondes" }));
+  expect(router.state.location.pathname).toBe("/transects/t1/rounds");
+  expect(await screen.findByRole("table")).toBeVisible();
+});
+
+test("more rounds load on Toon meer rondes", async () => {
+  const cursor = "2026-12-01T18:00:00.000000Z_0192f3c0-0000-7000-8000-0000000000c1";
+  const older = {
+    ...rounds.rounds[1]!,
+    id: "0192f3c0-0000-7000-8000-0000000000c0",
+    person: { kind: "deletedAccount" as const },
+  };
+  mockFetch({
+    "/api/me": coordinatorMeFixture,
+    "/api/transects/t1": transectFixture(),
+    "/api/transects/t1/rounds": (request: Request) =>
+      new URL(request.url).searchParams.get("cursor") === cursor
+        ? { rounds: [older], nextCursor: null }
+        : { ...rounds, nextCursor: cursor },
+    [`/api/organizations/${organizationId}/transects/map`]: { transects: [] },
+    [`/api/organizations/${organizationId}/drains/map`]: { drains: [] },
+  });
+  const user = userEvent.setup();
+  renderPortal("/transects/t1/rounds");
+  await user.click(await screen.findByRole("button", { name: "Toon meer rondes" }));
+  expect(await screen.findByText("Verwijderd account")).toBeVisible();
+  expect(screen.getAllByRole("row")).toHaveLength(4);
+  expect(screen.queryByRole("button", { name: "Toon meer rondes" })).toBeNull();
+});
+
+test("a volunteer's 403 on the rounds says so, and the tabs stay", async () => {
+  api(
+    transectFixture(),
+    Response.json(
+      { statusCode: 403, error: "x", message: "x", code: "not_allowed" },
+      { status: 403 },
+    ),
+  );
+  renderPortal("/transects/t1/rounds");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByRole("navigation", { name: "Traject" })).toBeVisible();
 });
