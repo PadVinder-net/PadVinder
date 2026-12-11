@@ -1,7 +1,5 @@
 import { createHmac } from "node:crypto";
-
-/** Better Auth's `advanced.cookiePrefix` (`auth.ts`). */
-export const AUTH_COOKIE_PREFIX = "padvinder";
+import { AUTH_COOKIE_PREFIX } from "./cookie";
 
 /**
  * The session cookie Better Auth 1.7 would set for this token: `token.signature`, the signature

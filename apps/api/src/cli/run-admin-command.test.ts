@@ -543,11 +543,14 @@ type LoadTestOutput = {
   users: { userId: string; cookie: string }[];
 };
 
-test("load-test-setup refuses in production and writes nothing", async () => {
-  expect(
-    await runWith({ ...loadTestEnv, environment: "production" }, "load-test-setup", "--users", "3"),
-  ).toBe(1);
-  expect(err).toHaveLength(1);
+test.each([
+  ["production", { ...loadTestEnv, environment: "production" }],
+  ["an unset environment", { ...loadTestEnv, environment: undefined }],
+])("load-test-setup refuses in %s and writes nothing", async (_name, env) => {
+  expect(await runWith(env, "load-test-setup", "--users", "3")).toBe(1);
+  expect(err).toEqual([
+    "load-test-setup: Runs only when PADVINDER_ENVIRONMENT is staging or development.",
+  ]);
   expect(out).toEqual([]);
   expect(
     await t!.db.select().from(organizations).where(eq(organizations.name, "LoadTest")),

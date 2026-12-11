@@ -19,13 +19,13 @@ import { scrub, withoutDatabaseValues, withoutQueryText } from "@padvinder/loggi
 import type { FastifyBaseLogger } from "fastify";
 import type { ApiEnv } from "../env";
 import { buildLoginCodeMail, describeMailError, type Mailer } from "@padvinder/mail";
+import { AUTH_COOKIE_PREFIX } from "./cookie";
 import {
   checkLoginCodeRequest,
   IP_LIMITS,
   isValidLoginAddress,
   type LoginCodeLimit,
 } from "./login-rate-limit";
-import { AUTH_COOKIE_PREFIX } from "./sign-session-cookie";
 
 export type AuthDeps = { env: ApiEnv; db: Db; mailer: Mailer; log: FastifyBaseLogger };
 

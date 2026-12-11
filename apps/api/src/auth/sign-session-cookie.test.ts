@@ -38,3 +38,8 @@ test("a signed cookie is accepted by the API", async () => {
   });
   expect(unsigned.statusCode).toBe(401);
 });
+
+test("a secure cookie has the __Secure- prefix", () => {
+  const cookie = signSessionCookie({ token: "token", secret: testEnv.AUTH_SECRET, secure: true });
+  expect(cookie.name).toBe("__Secure-padvinder.session_token");
+});
