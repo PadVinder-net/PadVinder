@@ -108,13 +108,17 @@ Two new commands in the administration tool (`apps/api/src/cli/run-admin-command
 
   It prints JSON on stdout: the organization ID, the transect IDs with their drain IDs in order, and per user the cookie value. The session cookies are secrets for made-up accounts on staging. The load script keeps them in memory or in a scratch file outside the repository, never in a log.
 
-- **`load-test-teardown`.** Refuses outside `staging`/`development`. It removes everything under the `LoadTest` organization: rounds, drain checks, drains, transects, memberships, sessions, safety clearances, users and the organization itself. It also removes the audit entries the setup made and those the run made. It is safe to repeat, and prints `changed` or `unchanged`.
+- **`load-test-teardown`.** Refuses outside `staging`/`development`. It removes everything under the `LoadTest` organization: rounds, drain checks, drains, transects, memberships, sessions, safety clearances, users and the organization itself. It is safe to repeat, and prints `changed` or `unchanged`.
 
 If setup finds a `LoadTest` organization, it refuses and says to run teardown first.
 
+**No audit entries.** The audit log is append-only: a trigger refuses every update and delete. It also references `organizations` and `users` by foreign key. Test data created through the audited functions (`createOrganization`, `createWorkingGroup`, `createTransect`, the drain import) could therefore never be removed. So setup inserts its rows directly: organization, working group, memberships, drains, transects with their drains, users, safety clearances and sessions. It writes no audit entry.
+
+This is Claude's call, made on 11 December 2026. The data is made-up test data the system writes on staging only, and no one decides anything about a real person. The field writes of the run (rounds, drain checks) write no audit entries either. A test proves that no audit entry refers to the `LoadTest` organization or its users after setup and a run.
+
 ### 3. The load script
 
-`pnpm infra:load-test --environment staging`, in `infra/alwaysdata/src/cli/load-test.ts`, reusing the SSH and environment helpers there (`remote.ts`, `environments.ts`). It refuses `production`. Steps:
+`pnpm infra:load-test --environment staging`, in a new workspace package `infra/load-test`. It reuses the SSH and environment helpers of `infra/alwaysdata` (`remote.ts`, `environments.ts`, `config.ts`). It is a package of its own because it imports the generated API client, which plain `node` cannot load the way `infra/alwaysdata` runs; it runs with `tsx`. It refuses `production`. Steps:
 
 1. Runs `load-test-setup` over SSH and reads its JSON.
 2. Runs the phases below against `PUBLIC_ORIGIN` of the environment, with the generated client (`packages/api-client`) and an SSE client per virtual user. Every request sends `Origin: <PUBLIC_ORIGIN>`, as the app does. Write IDs are UUIDv7, made once per action, as in the app.
@@ -207,4 +211,4 @@ The administration tool reads only `DATABASE_URL` today. The new commands also n
 - **Statistics:** how the script collects latencies (an in-memory histogram is enough for 100 users).
 - **Sentry readback:** see the end of section 3.
 - **SSE client:** the `EventSource` implementation for Node. Prefer what `packages/api-client/src/server-events.ts` can already take through `EventSourceImpl`; add a dependency only if Node 24 has no usable one.
-- **Composition:** how setup is built from existing helpers (`createOrganization`, `createWorkingGroup`, `createTransect`, `recordSafetyClearance` and so on) without the seed's local-only guard.
+- **Composition:** the direct inserts of setup (see "No audit entries"). The route line of a transect may simply join its drains in order.
