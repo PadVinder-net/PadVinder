@@ -1,6 +1,7 @@
 import { createDb, recordHeartbeat } from "@padvinder/db";
 import type { Logger } from "@padvinder/logging";
 import { createSmtpMailer } from "@padvinder/mail";
+import { startProcessMetrics } from "@padvinder/monitoring";
 import { createQueueMail } from "@padvinder/queues";
 import { PgBoss } from "pg-boss";
 import type { WorkerEnv } from "./env";
@@ -23,9 +24,15 @@ export async function startWorker(
   env: WorkerEnv,
   logger: Logger,
   backup: ReturnType<typeof readBackupSettings> = { status: "off" },
+  options: { processMetricsIntervalMs?: number } = {},
 ): Promise<RunningWorker> {
   const { db, pool } = createDb(env.DATABASE_URL, {
     onError: (error) => logger.error({ err: error }, "Database pool error"),
+  });
+  const stopProcessMetrics = startProcessMetrics({
+    service: "worker",
+    pool,
+    ...(options.processMetricsIntervalMs ? { intervalMs: options.processMetricsIntervalMs } : {}),
   });
   const boss = new PgBoss(env.DATABASE_URL);
   boss.on("error", (error) => logger.error({ err: error }, "pg-boss error"));
@@ -34,6 +41,8 @@ export async function startWorker(
 
   let bossStarted = false;
   const stop = async () => {
+    // First, so no sample reads the pool after it has ended.
+    stopProcessMetrics();
     // A graceful stop lets a mail that is being sent finish first.
     if (bossStarted) await boss.stop({ graceful: true, timeout: 10_000 });
     mailer.close();

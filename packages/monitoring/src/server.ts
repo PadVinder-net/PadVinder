@@ -21,6 +21,10 @@ const UNSAMPLED_JOBS = new Set(["heartbeat"]);
 
 let enabled = false;
 
+export function isMonitoringEnabled(): boolean {
+  return enabled;
+}
+
 const FRAME_PREFIX = "app:///";
 
 /**
@@ -109,6 +113,14 @@ export function startServerMonitoring(options: {
     // 11 ("stream") sends spans one by one and skips `beforeSendTransaction`.
     traceLifecycle: "static",
     tracesSampler,
+    // Metric capture copies the scope's user into the metric; a gauge describes the process only.
+    beforeSendMetric: (metric) => {
+      if (metric.attributes === undefined) return metric;
+      const attributes = Object.fromEntries(
+        Object.entries(metric.attributes).filter(([key]) => !key.startsWith("user.")),
+      );
+      return { ...metric, attributes };
+    },
     beforeSend: scrubEvent,
     beforeSendTransaction: scrubEvent,
     // Load-bearing: the SDK skips beforeSend for its own internal-exception events, which still

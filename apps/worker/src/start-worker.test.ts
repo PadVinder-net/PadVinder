@@ -7,6 +7,8 @@ import {
 } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
 import { createTestLogger } from "@padvinder/logging/testing";
+import { closeMonitoring, flushMonitoring, startServerMonitoring } from "@padvinder/monitoring";
+import { createTestTransport } from "@padvinder/monitoring/testing";
 import { createQueueMail, ensureMailQueue } from "@padvinder/queues";
 import nodemailer from "nodemailer";
 import { PgBoss } from "pg-boss";
@@ -223,3 +225,49 @@ test("a restart with backups off removes the leftover backup schedule", async ()
     await second.stop();
   }
 }, 60_000);
+
+test("the worker sends db.pool gauges with service worker and no sse.connections", async () => {
+  const sentry = createTestTransport();
+  startServerMonitoring({
+    service: "worker",
+    settings: { dsn: undefined, browserDsn: undefined, environment: "development", release: "t" },
+    transport: sentry.transport,
+  });
+  const errors = createTestLogger("error");
+  const worker = await startWorker(
+    {
+      DATABASE_URL: t!.url,
+      LOG_LEVEL: "info",
+      GIT_COMMIT: "dev",
+      PADVINDER_ENVIRONMENT: "development",
+      OVERPASS_ENDPOINTS: [],
+      ...mailSettings,
+    },
+    errors.logger,
+    { status: "off" },
+    { processMetricsIntervalMs: 50 },
+  );
+  try {
+    await expect
+      .poll(
+        async () => {
+          await flushMonitoring();
+          return sentry.metrics().some((metric) => metric.name === "db.pool.total");
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    const names = sentry.metrics().map((metric) => metric.name);
+    expect(names).toContain("process.memory.rss");
+    expect(names).not.toContain("sse.connections");
+    for (const metric of sentry.metrics()) {
+      expect(metric.attributes?.service).toEqual({ value: "worker", type: "string" });
+    }
+  } finally {
+    await worker.stop();
+    await closeMonitoring();
+  }
+  // Several intervals after stop: nothing logged an error.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(errors.text()).toBe("");
+}, 30_000);

@@ -45,6 +45,27 @@ Code: `packages/monitoring`. Two projects: `padvinder-server` (API, worker, upti
 - **Refused sends are logged.** The SDK is silent when Sentry refuses, so both services register `onSentrySendFailure` and log "Sentry did not take an event" at `warn` with `sentryStatus` (status or `no answer`) and `eventType`. The tunnel and problem reports log "Sentry did not take a browser envelope" and "Sentry did not take a problem report" with `sentryStatus` and `sentryAnswer`: Sentry's reason from its body (`forwardEnvelope`'s `detail`, scrubbed, at most 300 characters, e.g. `event submission rejected with_reason: ProjectId`), or the network error's code when no answer came. Warnings, never errors, so Sentry does not capture them again.
 - **Never blocks the app.** Events go in the background; on shutdown API and worker flush about 2 seconds (`flushMonitoring`, `closeMonitoring`), and neither can reject.
 
+## Process metrics
+
+The API and the worker send process gauges to Sentry (`startProcessMetrics`, `packages/monitoring/src/process-metrics.ts`), so the maintainer can see their capacity on the 1 GB plan and set alerts for the migration season. `startApi` and `startWorker` start the sampler and stop it first on shutdown, before the pool ends. The one-off backup command starts none.
+
+| Gauge                          | Unit          | Source                                                                                                                             | Service     |
+| ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `process.memory.rss`           | `byte`        | `process.memoryUsage().rss`                                                                                                        | API, worker |
+| `process.memory.heap_used`     | `byte`        | `process.memoryUsage().heapUsed`                                                                                                   | API, worker |
+| `process.cpu.utilization`      | `ratio`       | `process.cpuUsage()` (user and system) since the last sample ÷ wall time; usually 0–1, above 1 when other threads (GC, libuv) work | API, worker |
+| `process.event_loop.delay_p99` | `millisecond` | `monitorEventLoopDelay`, reset after each sample                                                                                   | API, worker |
+| `sse.connections`              | `none`        | The notification hub's listeners on `liveEventsChannel`                                                                            | API         |
+| `db.pool.total`                | `none`        | `pg.Pool` `totalCount`                                                                                                             | API, worker |
+| `db.pool.idle`                 | `none`        | `pg.Pool` `idleCount`                                                                                                              | API, worker |
+| `db.pool.waiting`              | `none`        | `pg.Pool` `waitingCount`                                                                                                           | API, worker |
+
+- **Every 30 seconds,** on an unreferenced timer, so it never keeps a process alive.
+- **One attribute of our own:** `service` (`api` or `worker`). Environment and release come from Sentry's own `environment` and `release`; the SDK adds its `sentry.*` attributes and `server.address`. No user attribute and nothing about a request, also when the scope has a user.
+- **Only with Sentry on.** Without `SENTRY_DSN` no sampler starts.
+- **Never blocks the app.** A sample that throws is skipped with a `warn`.
+- **Check on Alwaysdata:** "Verification" in `infra/alwaysdata/README.md`.
+
 ## Sentry over IPv4
 
 Google's front end before Sentry's ingest refuses the Alwaysdata service machines' IPv6 address with a 403 HTML page ("Your client does not have permission…"). The services prefer IPv6, so everything was refused (found 27 November 2026; the SSH host is not refused).
