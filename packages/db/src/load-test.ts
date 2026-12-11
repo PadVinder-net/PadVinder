@@ -1,13 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { SAFETY_TEST, seasonOf, TRANSECT_COLORS, type LineString } from "@padvinder/contracts";
-import { eq } from "drizzle-orm";
+import { and, eq, exists, inArray, like, not, or } from "drizzle-orm";
 import { v7 } from "uuid";
 import { AdminError } from "./admin";
 import type { Db } from "./client";
 import {
+  drainChecks,
+  drainImportRows,
   drainImports,
+  drainRevisions,
   drains,
+  membershipRequests,
+  organizationAdmins,
   organizations,
+  rounds,
   safetyClearances,
   sessions,
   transectDrains,
@@ -22,6 +28,9 @@ import { isUniqueViolation } from "./unique-violation";
 
 /** The fixed name that marks the load test's organization; teardown removes only this one. */
 export const LOAD_TEST_ORGANIZATION_NAME = "LoadTest";
+
+const LOAD_TEST_EMAIL_PATTERN = "loadtest-%@example.test";
+const isLoadTestUser = like(users.email, LOAD_TEST_EMAIL_PATTERN);
 
 export type LoadTestData = {
   organizationId: string;
@@ -57,7 +66,7 @@ function drainPosition(row: number, column: number): { longitude: number; latitu
  *
  * Inserted directly, without audit entries, so teardown can remove every row again
  * (`docs/superpowers/specs/2026-12-11-load-test-design.md`, "No audit entries"). Throws
- * `AdminError("load_test_exists")` when the organization exists.
+ * `AdminError("load_test_exists")` when the organization or a `loadtest-*@example.test` user exists.
  */
 export async function createLoadTestData(
   db: Db,
@@ -74,6 +83,12 @@ export async function createLoadTestData(
         .from(organizations)
         .where(eq(lower(organizations.name), LOAD_TEST_ORGANIZATION_NAME.toLowerCase()));
       if (existing) throw new AdminError("load_test_exists");
+      const [leftover] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(isLoadTestUser)
+        .limit(1);
+      if (leftover) throw new AdminError("load_test_exists");
 
       const [organization] = await tx
         .insert(organizations)
@@ -206,4 +221,84 @@ export async function createLoadTestData(
     }
     throw error;
   }
+}
+
+/**
+ * Removes what `createLoadTestData` and a run made, in one transaction: everything under the
+ * `LoadTest` organization, then the `loadtest-*@example.test` users with no membership or admin
+ * role left elsewhere. Also cleans up such users when the organization is gone.
+ */
+export async function removeLoadTestData(db: Db): Promise<{ changed: boolean }> {
+  return db.transaction(async (tx) => {
+    let changed = false;
+    const [organization] = await tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(lower(organizations.name), LOAD_TEST_ORGANIZATION_NAME.toLowerCase()));
+
+    if (organization) {
+      changed = true;
+      const organizationId = organization.id;
+      const groupIds = tx
+        .select({ id: workingGroups.id })
+        .from(workingGroups)
+        .where(eq(workingGroups.organizationId, organizationId));
+      const importIds = tx
+        .select({ id: drainImports.id })
+        .from(drainImports)
+        .where(eq(drainImports.organizationId, organizationId));
+
+      // drain_check_animals and transect_drains go with their parents (on delete cascade).
+      await tx.delete(drainChecks).where(eq(drainChecks.organizationId, organizationId));
+      await tx.delete(rounds).where(eq(rounds.organizationId, organizationId));
+      await tx.delete(transects).where(eq(transects.organizationId, organizationId));
+      await tx.delete(drainRevisions).where(inArray(drainRevisions.drainImportId, importIds));
+      await tx.delete(drainImportRows).where(inArray(drainImportRows.drainImportId, importIds));
+      await tx.delete(drains).where(eq(drains.organizationId, organizationId));
+      await tx.delete(drainImports).where(eq(drainImports.organizationId, organizationId));
+      await tx
+        .delete(membershipRequests)
+        .where(inArray(membershipRequests.workingGroupId, groupIds));
+      await tx
+        .delete(workingGroupMemberships)
+        .where(inArray(workingGroupMemberships.workingGroupId, groupIds));
+      await tx
+        .delete(organizationAdmins)
+        .where(eq(organizationAdmins.organizationId, organizationId));
+      await tx.delete(workingGroups).where(eq(workingGroups.organizationId, organizationId));
+      await tx.delete(organizations).where(eq(organizations.id, organizationId));
+    }
+
+    const userIds = tx
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          isLoadTestUser,
+          not(
+            or(
+              exists(
+                tx
+                  .select({ userId: workingGroupMemberships.userId })
+                  .from(workingGroupMemberships)
+                  .where(eq(workingGroupMemberships.userId, users.id)),
+              ),
+              exists(
+                tx
+                  .select({ userId: organizationAdmins.userId })
+                  .from(organizationAdmins)
+                  .where(eq(organizationAdmins.userId, users.id)),
+              ),
+            )!,
+          ),
+        ),
+      );
+    await tx.delete(safetyClearances).where(inArray(safetyClearances.userId, userIds));
+    // Sessions, passkeys and accounts go with the user (on delete cascade).
+    const removed = await tx
+      .delete(users)
+      .where(inArray(users.id, userIds))
+      .returning({ id: users.id });
+    return { changed: changed || removed.length > 0 };
+  });
 }

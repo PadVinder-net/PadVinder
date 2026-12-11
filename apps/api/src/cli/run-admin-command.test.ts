@@ -617,3 +617,36 @@ test("a user from load-test-setup can start a round and record a check", async (
     await ctx.close();
   }
 });
+
+test("teardown refuses in production", async () => {
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "1")).toBe(0);
+  out = [];
+  expect(await runWith({ ...loadTestEnv, environment: "production" }, "load-test-teardown")).toBe(
+    1,
+  );
+  expect(err).toEqual([
+    "load-test-teardown: Runs only when PADVINDER_ENVIRONMENT is staging or development.",
+  ]);
+  expect(out).toEqual([]);
+  expect(
+    await t!.db.select().from(organizations).where(eq(organizations.name, "LoadTest")),
+  ).toHaveLength(1);
+});
+
+test("teardown twice prints unchanged", async () => {
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "2")).toBe(0);
+  out = [];
+  expect(await runWith(loadTestEnv, "load-test-teardown")).toBe(0);
+  expect(await runWith(loadTestEnv, "load-test-teardown")).toBe(0);
+  expect(err).toEqual([]);
+  expect(out).toEqual(["changed", "unchanged"]);
+  expect(
+    await t!.db.select().from(organizations).where(eq(organizations.name, "LoadTest")),
+  ).toEqual([]);
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "2")).toBe(0);
+});
+
+test("the help lists load-test-teardown", async () => {
+  await run("--help");
+  expect(out.join("\n")).toContain("load-test-teardown");
+});

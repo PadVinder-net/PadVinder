@@ -17,6 +17,7 @@ import {
   listOrganizations,
   markRestored,
   normalizeEmail,
+  removeLoadTestData,
   revokeCoordinator,
   revokeOrganizationAdmin,
   revokePlatformAdmin,
@@ -61,6 +62,13 @@ const adminErrorText: Record<AdminErrorCode, string> = {
  * staging: setup and teardown").
  */
 const LOAD_TEST_ENVIRONMENTS = new Set(["staging", "development"]);
+
+/** False, with the refusal printed, outside staging and development. */
+function loadTestAllowed(command: string, { env, err }: AdminDeps): boolean {
+  if (env.environment && LOAD_TEST_ENVIRONMENTS.has(env.environment)) return true;
+  err(`${command}: Runs only when PADVINDER_ENVIRONMENT is staging or development.`);
+  return false;
+}
 const MAX_LOAD_TEST_USERS = 1000;
 
 const helpLines = [
@@ -88,6 +96,8 @@ const helpLines = [
   "  load-test-setup --users <n>                       Made-up data for the load test: the LoadTest organization, 10 drain",
   "                                                    routes and n volunteers. Prints JSON with a session cookie per user;",
   "                                                    only on staging or development",
+  "  load-test-teardown                                Removes the LoadTest organization, everything under it and its",
+  "                                                    users. Prints changed or unchanged; only on staging or development",
   "",
   "An organization always has an admin, and an active working group a coordinator: the last one",
   "cannot be revoked. list marks data from before that rule with [no admin] or [no coordinator].",
@@ -285,11 +295,9 @@ const commands: Record<string, Handler> = {
   },
   "load-test-setup": {
     options: ["users"],
-    async run(v, { db, out, err, env }) {
-      if (!env.environment || !LOAD_TEST_ENVIRONMENTS.has(env.environment)) {
-        err("load-test-setup: Runs only when PADVINDER_ENVIRONMENT is staging or development.");
-        return 1;
-      }
+    async run(v, deps) {
+      const { db, out, err, env } = deps;
+      if (!loadTestAllowed("load-test-setup", deps)) return 1;
       if (!env.authSecret || !env.publicOrigin) {
         err("load-test-setup: AUTH_SECRET and PUBLIC_ORIGIN must be set.");
         return 1;
@@ -312,6 +320,14 @@ const commands: Record<string, Handler> = {
           }),
         }),
       );
+    },
+  },
+  "load-test-teardown": {
+    options: [],
+    async run(_values, deps) {
+      if (!loadTestAllowed("load-test-teardown", deps)) return 1;
+      const result = await removeLoadTestData(deps.db);
+      deps.out(result.changed ? "changed" : "unchanged");
     },
   },
   "revoke-coordinator": {

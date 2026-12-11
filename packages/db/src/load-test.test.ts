@@ -1,12 +1,20 @@
 import { SAFETY_TEST, seasonOf } from "@padvinder/contracts";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray, or } from "drizzle-orm";
+import { v7 as uuidv7 } from "uuid";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { AdminError } from "./admin";
-import { createLoadTestData, LOAD_TEST_ORGANIZATION_NAME } from "./load-test";
+import { AdminError, createOrganization, createWorkingGroup } from "./admin";
+import { recordDrainCheck } from "./drain-checks";
+import { createLoadTestData, LOAD_TEST_ORGANIZATION_NAME, removeLoadTestData } from "./load-test";
+import { startRound, stopRound } from "./rounds";
 import {
   auditLogEntries,
+  drainCheckAnimals,
+  drainChecks,
+  drainImports,
   drains,
+  organizationAdmins,
   organizations,
+  rounds,
   safetyClearances,
   sessions,
   transectDrains,
@@ -99,4 +107,181 @@ test("refuses when LoadTest exists", async () => {
 test("writes no audit entry", async () => {
   await createLoadTestData(t.db, { users: 2, now });
   expect(await t.db.select().from(auditLogEntries)).toEqual([]);
+});
+
+test("refuses when LoadTest users are left without the organization", async () => {
+  await t.db
+    .insert(users)
+    .values({ email: "loadtest-7@example.test", name: "LoadTest 7", emailVerified: true });
+  const setup = createLoadTestData(t.db, { users: 1, now });
+  await expect(setup).rejects.toMatchObject({ code: "load_test_exists" });
+  expect(await t.db.select().from(organizations)).toEqual([]);
+});
+
+async function runSomeChecks(data: Awaited<ReturnType<typeof createLoadTestData>>) {
+  const [first, second] = data.users;
+  const transect = data.transects[0]!;
+  const roundId = uuidv7();
+  await startRound(t.db, {
+    id: roundId,
+    userId: first!.userId,
+    transectId: transect.transectId,
+    startedAt: now,
+    now,
+  });
+  const check = {
+    roundId,
+    userId: first!.userId,
+    observedAt: now.toISOString(),
+    now,
+    location: null,
+    failureReason: null,
+    failureText: null,
+    note: null,
+  } as const;
+  await recordDrainCheck(t.db, {
+    ...check,
+    id: uuidv7(),
+    drainId: transect.drainIds[0]!,
+    outcome: "empty",
+    animals: [],
+  });
+  await recordDrainCheck(t.db, {
+    ...check,
+    id: uuidv7(),
+    drainId: transect.drainIds[1]!,
+    outcome: "animals",
+    animals: [{ kind: "other", otherName: "muis", condition: "alive", count: 1 }],
+  });
+  const stoppedId = uuidv7();
+  await startRound(t.db, {
+    id: stoppedId,
+    userId: second!.userId,
+    transectId: data.transects[1]!.transectId,
+    startedAt: now,
+    now,
+  });
+  await stopRound(t.db, { roundId: stoppedId, userId: second!.userId, endedAt: now });
+}
+
+test("teardown removes everything setup and a run made", async () => {
+  const data = await createLoadTestData(t.db, { users: 2, now });
+  await runSomeChecks(data);
+  expect(await t.db.select().from(drainCheckAnimals)).toHaveLength(1);
+
+  expect(await removeLoadTestData(t.db)).toEqual({ changed: true });
+
+  const organizationId = data.organizationId;
+  const userIds = data.users.map((user) => user.userId);
+  const transectIds = data.transects.map((transect) => transect.transectId);
+  expect(
+    await t.db.select().from(organizations).where(eq(organizations.id, organizationId)),
+  ).toEqual([]);
+  expect(
+    await t.db.select().from(workingGroups).where(eq(workingGroups.organizationId, organizationId)),
+  ).toEqual([]);
+  expect(
+    await t.db.select().from(transects).where(eq(transects.organizationId, organizationId)),
+  ).toEqual([]);
+  expect(
+    await t.db.select().from(transectDrains).where(inArray(transectDrains.transectId, transectIds)),
+  ).toEqual([]);
+  expect(await t.db.select().from(drains).where(eq(drains.organizationId, organizationId))).toEqual(
+    [],
+  );
+  expect(
+    await t.db.select().from(drainImports).where(eq(drainImports.organizationId, organizationId)),
+  ).toEqual([]);
+  expect(await t.db.select().from(rounds).where(eq(rounds.organizationId, organizationId))).toEqual(
+    [],
+  );
+  expect(
+    await t.db.select().from(drainChecks).where(eq(drainChecks.organizationId, organizationId)),
+  ).toEqual([]);
+  expect(await t.db.select().from(drainCheckAnimals)).toEqual([]);
+  expect(
+    await t.db
+      .select()
+      .from(workingGroupMemberships)
+      .where(inArray(workingGroupMemberships.userId, userIds)),
+  ).toEqual([]);
+  expect(
+    await t.db.select().from(safetyClearances).where(inArray(safetyClearances.userId, userIds)),
+  ).toEqual([]);
+  expect(await t.db.select().from(sessions).where(inArray(sessions.userId, userIds))).toEqual([]);
+  expect(await t.db.select().from(users).where(inArray(users.id, userIds))).toEqual([]);
+  expect(
+    await t.db
+      .select()
+      .from(auditLogEntries)
+      .where(
+        or(
+          eq(auditLogEntries.organizationId, organizationId),
+          inArray(auditLogEntries.actorUserId, userIds),
+        ),
+      ),
+  ).toEqual([]);
+});
+
+test("teardown leaves other organizations alone", async () => {
+  const data = await createLoadTestData(t.db, { users: 2, now });
+  await runSomeChecks(data);
+  const other = await createOrganization(
+    t.db,
+    { name: "Paddentrek Testdorp", adminEmail: "beheer@testdorp.example.test" },
+    { kind: "system" },
+  );
+  // Matches the load test's addresses but is a member elsewhere, so teardown keeps the account.
+  const group = await createWorkingGroup(
+    t.db,
+    {
+      organizationId: other.id,
+      name: "Noord",
+      city: "Testdorp",
+      coordinatorEmail: "loadtest-91@example.test",
+    },
+    { kind: "system" },
+  );
+  const snapshot = async () => ({
+    organizations: await t.db.select().from(organizations).where(eq(organizations.id, other.id)),
+    workingGroups: await t.db.select().from(workingGroups).where(eq(workingGroups.id, group.id)),
+    memberships: await t.db
+      .select()
+      .from(workingGroupMemberships)
+      .where(eq(workingGroupMemberships.workingGroupId, group.id)),
+    admins: await t.db
+      .select()
+      .from(organizationAdmins)
+      .where(eq(organizationAdmins.organizationId, other.id)),
+    users: await t.db
+      .select()
+      .from(users)
+      .where(inArray(users.id, [other.adminUserId, group.coordinatorUserId])),
+    audit: await t.db
+      .select()
+      .from(auditLogEntries)
+      .where(eq(auditLogEntries.organizationId, other.id)),
+  });
+  const before = await snapshot();
+  expect(before.users).toHaveLength(2);
+  expect(before.memberships).toHaveLength(1);
+
+  expect(await removeLoadTestData(t.db)).toEqual({ changed: true });
+
+  expect(await snapshot()).toEqual(before);
+});
+
+test("teardown twice is unchanged the second time", async () => {
+  await createLoadTestData(t.db, { users: 1, now });
+  expect(await removeLoadTestData(t.db)).toEqual({ changed: true });
+  expect(await removeLoadTestData(t.db)).toEqual({ changed: false });
+});
+
+test("teardown removes LoadTest users left without the organization", async () => {
+  await t.db
+    .insert(users)
+    .values({ email: "loadtest-7@example.test", name: "LoadTest 7", emailVerified: true });
+  expect(await removeLoadTestData(t.db)).toEqual({ changed: true });
+  expect(await t.db.select().from(users)).toEqual([]);
+  expect(await createLoadTestData(t.db, { users: 1, now })).toBeTruthy();
 });
