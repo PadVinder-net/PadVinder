@@ -7,7 +7,8 @@
   "type": "module",
   "exports": {
     "./testing/login": "./src/testing/login.ts",
-    "./auth/sign-session-cookie": "./src/auth/sign-session-cookie.ts"
+    "./auth/sign-session-cookie": "./src/auth/sign-session-cookie.ts",
+    "./cli/run-admin-command": "./src/cli/run-admin-command.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local src/main.ts | pino-pretty --singleLine",

@@ -37,8 +37,9 @@ export type LoadTestResult = {
   stoppedUsers: number;
 };
 
-// About 5% of drain checks are sent a second time with the same ID, as the field queue does after
-// a dropped connection (docs/superpowers/specs/2026-12-11-load-test-design.md, "3. The load script").
+// About 5% of drain checks are sent a second time with the same ID, as the field queue does
+// after a dropped connection (docs/superpowers/specs/2026-12-11-load-test-design.md,
+// "3. The load script").
 const RESEND_SHARE = 0.05;
 const REAL_CHECK_INTERVAL_S = 600;
 
@@ -96,6 +97,17 @@ function refusalLine(error: unknown): string | undefined {
   if (line === undefined) return undefined;
   const start = line.lastIndexOf("load-test-setup: ");
   return start === -1 ? line.trim() : line.slice(start).trim();
+}
+
+/**
+ * Waits until every user's task has settled, then rethrows the first rejection. Teardown must not
+ * start while a request is in flight: a round or check stored after its deletes would make them
+ * fail on a foreign key.
+ */
+async function settleAll(tasks: Promise<unknown>[]): Promise<void> {
+  const results = await Promise.allSettled(tasks);
+  const rejected = results.find((result) => result.status === "rejected");
+  if (rejected !== undefined) throw rejected.reason;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -213,14 +225,14 @@ export async function runLoadTest(
         const opening = volunteers.slice(open, planned.users);
         open = planned.users ?? open;
         await runPhase(planned, async () => {
-          await Promise.all(
+          await settleAll(
             opening.map((one) => one.user.openApp().catch((error) => stopUser(one, error))),
           );
         });
       } else if (phase.startsWith("2 ")) {
         const offsets = eveningStartOffsetsMs(volunteers.length);
         await runPhase(planned, async () => {
-          await Promise.all(
+          await settleAll(
             volunteers.map(async (one, i) => {
               await wait(offsets[i] ?? 0);
               if (one.stopped) return;
@@ -234,7 +246,7 @@ export async function runLoadTest(
         });
       } else if (phase.startsWith("3 ")) {
         await runPhase(planned, async () => {
-          await Promise.all(
+          await settleAll(
             volunteers.map(async (one) => {
               if (one.stopped || one.roundId === undefined) return;
               const delays = checkDelaysMs(args.checkIntervalS);
