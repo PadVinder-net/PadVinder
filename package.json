@@ -11,6 +11,7 @@
     "infra:provision": "node infra/alwaysdata/src/cli/provision.ts",
     "infra:deploy": "node infra/alwaysdata/src/cli/deploy.ts",
     "infra:services": "node infra/alwaysdata/src/cli/services.ts",
+    "infra:load-test": "pnpm --silent --filter @padvinder/load-test start --",
     "test:fake-host": "vitest run --project infra-alwaysdata --config infra/alwaysdata/vitest.fake-host.config.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:generated && pnpm test",
     "check:generated": "node scripts/check-generated.ts",

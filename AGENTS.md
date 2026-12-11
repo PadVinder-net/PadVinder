@@ -158,6 +158,7 @@ packages/
 infra/
   alwaysdata/       Provisioning and deploy scripts for Alwaysdata, and their README
   container/        Dockerfile of the release image
+  load-test/        The load test against staging (pnpm infra:load-test), run with tsx
   postgis/          Dockerfile of the PostGIS image the restore runs in
 e2e/                Playwright tests (portal-*.spec.ts for the portal), helpers in e2e/helpers, uploads in e2e/fixtures
 scripts/            Workspace setup and teardown, env loading, Vitest global setup

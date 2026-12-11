@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./generated": "./src/generated/index.ts"
   },
   "scripts": {
     "generate": "openapi-ts",

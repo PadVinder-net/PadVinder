@@ -1,0 +1,20 @@
+{
+  "name": "@padvinder/load-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@padvinder/api-client": "workspace:*",
+    "@padvinder/contracts": "workspace:*",
+    "@padvinder/infra-alwaysdata": "workspace:*",
+    "uuid": "^14.0.3"
+  },
+  "devDependencies": {
+    "@padvinder/api": "workspace:*",
+    "@padvinder/db": "workspace:*",
+    "tsx": "^4.23.15"
+  }
+}
