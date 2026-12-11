@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "515684b5-5426-4c1f-ad98-8aeade6d66cd",
+  "prevIds": [
+    "4d954786-0d48-4d05-9a67-da3efa63ab60"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rounds",
+        "rounds_transect_started_idx"
+      ],
+      "writes": [
+        "s|idx|public.rounds_transect_started_idx",
+        "n|idx|public.rounds_transect_started_idx",
+        "e|idx|public.rounds_transect_started_idx",
+        "n|rel|public.rounds_transect_started_idx"
+      ],
+      "reads": [
+        "n|tbl|public.rounds",
+        "n|sch|public",
+        "n|col|public.rounds.transect_id",
+        "n|col|public.rounds.started_at",
+        "n|col|public.rounds.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rounds",
+        "name": "rounds_transect_started_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "transect_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "started_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

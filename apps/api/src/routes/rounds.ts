@@ -5,15 +5,19 @@ import {
   runningRoundResponseSchema,
   startRoundRequestSchema,
   stopRoundRequestSchema,
+  transectRoundListQuerySchema,
+  transectRoundListResponseSchema,
   type Round,
   type RoundDetail,
   type RunningRoundResponse,
+  type TransectRoundListResponse,
 } from "@padvinder/contracts";
 import {
   findRound,
   getRoundDetail,
   getRoundTarget,
   getRunningRound,
+  listTransectRounds,
   startRound,
   stopRound,
   toRound,
@@ -23,9 +27,11 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { assertNotAhead } from "../clock";
 import { apiError, errorResponses } from "../errors";
+import { effectiveActor } from "../permissions/confirmation";
 import { authorize } from "../permissions/rules";
 
 const roundParamsSchema = z.object({ roundId: z.uuid() });
+const transectParamsSchema = z.object({ transectId: z.uuid() });
 
 const idInUse = () => apiError(409, apiErrorCodes.idInUse, "This id belongs to another round");
 const notFound = () => apiError(404, apiErrorCodes.notFound, "Round not found");
@@ -170,5 +176,37 @@ export const roundRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
     async (request): Promise<RunningRoundResponse> => ({
       round: await getRunningRound(db, request.actor!.userId),
     }),
+  );
+
+  // The portal's list of a route's rounds. It changes nothing, so it needs no passkey.
+  app.get(
+    "/transects/:transectId/rounds",
+    {
+      preHandler: app.requireActor,
+      schema: {
+        operationId: "listTransectRounds",
+        summary:
+          "A route's rounds, running ones included, newest first, a page at a time, for coordinators and admins",
+        params: transectParamsSchema,
+        querystring: transectRoundListQuerySchema,
+        response: { 200: transectRoundListResponseSchema, ...errorResponses(400, 401, 403, 404) },
+      },
+    },
+    async (request): Promise<TransectRoundListResponse> => {
+      const actor = request.actor!;
+      const { transectId } = request.params;
+      const target = await getRoundTarget(db, transectId);
+      if (!target) throw apiError(404, apiErrorCodes.notFound, "Transect not found");
+      authorize(actor, {
+        action: "round.list",
+        target: { organizationId: target.organizationId },
+      });
+      // Names follow what the person may see without the admin power a passkey confirms.
+      return listTransectRounds(db, {
+        transectId,
+        viewer: effectiveActor(actor),
+        cursor: request.query.cursor,
+      });
+    },
   );
 };

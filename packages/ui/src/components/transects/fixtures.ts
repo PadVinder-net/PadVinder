@@ -1,4 +1,4 @@
-import type { TransectSummary } from "@padvinder/contracts";
+import type { TransectRoundListItem, TransectSummary } from "@padvinder/contracts";
 import type { LineDrain } from "../../lib/transect-drains";
 import { mapFixtureEditorDrains } from "../map/fixtures";
 
@@ -95,3 +95,43 @@ export const lineDrainsFixture: LineDrain[] = mapFixtureEditorDrains.flatMap((dr
   const street = streets[drain.id];
   return street ? [{ id: drain.id, position: drain.position, ...street }] : [];
 });
+
+/** A route's rounds, newest first: one running, one stopped, one closed by the system, one by a deleted account. */
+export const transectRoundsFixture: TransectRoundListItem[] = [
+  {
+    id: "round-4",
+    startedAt: "2027-03-15T19:40:00.000Z",
+    endedAt: null,
+    endedBy: null,
+    person: { kind: "named", name: "Sanne Bakker" },
+    drainCount: 3,
+    failedCount: 0,
+  },
+  {
+    id: "round-3",
+    startedAt: "2027-03-14T19:30:00.000Z",
+    endedAt: "2027-03-14T20:45:00.000Z",
+    endedBy: "person",
+    person: { kind: "memberOf", workingGroupName: "Zuid" },
+    drainCount: 8,
+    failedCount: 1,
+  },
+  {
+    id: "round-2",
+    startedAt: "2027-03-11T19:05:00.000Z",
+    endedAt: "2027-03-11T19:50:00.000Z",
+    endedBy: "system",
+    person: { kind: "named", name: "Daan Smit" },
+    drainCount: 5,
+    failedCount: 2,
+  },
+  {
+    id: "round-1",
+    startedAt: "2027-03-08T20:00:00.000Z",
+    endedAt: "2027-03-08T20:30:00.000Z",
+    endedBy: "person",
+    person: { kind: "deletedAccount" },
+    drainCount: 0,
+    failedCount: 0,
+  },
+];

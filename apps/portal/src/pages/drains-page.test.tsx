@@ -521,7 +521,7 @@ test("a click on a transect line opens it", async () => {
   const user = userEvent.setup();
   const { router } = renderPortal("/drains");
   await user.click(await screen.findByRole("button", { name: "Traject t1" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t1"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t1/rounds"));
 });
 
 test.each([
