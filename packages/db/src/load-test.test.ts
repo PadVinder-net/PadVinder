@@ -1,8 +1,8 @@
 import { SAFETY_TEST, seasonOf } from "@padvinder/contracts";
-import { asc, eq, inArray, or } from "drizzle-orm";
+import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { AdminError, createOrganization, createWorkingGroup } from "./admin";
+import { AdminError } from "./admin";
 import { recordDrainCheck } from "./drain-checks";
 import { createLoadTestData, LOAD_TEST_ORGANIZATION_NAME, removeLoadTestData } from "./load-test";
 import { startRound, stopRound } from "./rounds";
@@ -10,8 +10,11 @@ import {
   auditLogEntries,
   drainCheckAnimals,
   drainChecks,
+  drainImportRows,
   drainImports,
+  drainRevisions,
   drains,
+  membershipRequests,
   organizationAdmins,
   organizations,
   rounds,
@@ -118,7 +121,7 @@ test("refuses when LoadTest users are left without the organization", async () =
   expect(await t.db.select().from(organizations)).toEqual([]);
 });
 
-async function runSomeChecks(data: Awaited<ReturnType<typeof createLoadTestData>>) {
+async function runSomeChecks(data: LoadTestData) {
   const [first, second] = data.users;
   const transect = data.transects[0]!;
   const roundId = uuidv7();
@@ -164,9 +167,48 @@ async function runSomeChecks(data: Awaited<ReturnType<typeof createLoadTestData>
   await stopRound(t.db, { roundId: stoppedId, userId: second!.userId, endedAt: now });
 }
 
+type LoadTestData = Awaited<ReturnType<typeof createLoadTestData>>;
+
+/** Rows in the tables teardown deletes from that setup and a run do not fill. */
+async function addSideRows(data: LoadTestData, applicantEmail: string) {
+  const [transect] = await t.db
+    .select({ workingGroupId: transects.workingGroupId })
+    .from(transects)
+    .where(eq(transects.id, data.transects[0]!.transectId));
+  const [drainImport] = await t.db
+    .select({ id: drainImports.id })
+    .from(drainImports)
+    .where(eq(drainImports.organizationId, data.organizationId));
+  const drainId = data.transects[0]!.drainIds[0]!;
+  await t.db.insert(drainImportRows).values({
+    drainImportId: drainImport!.id,
+    municipalId: "LT-1-1",
+    location: { x: 3.8, y: 52.6 },
+    drainId,
+  });
+  await t.db
+    .insert(drainRevisions)
+    .values({ drainId, drainImportId: drainImport!.id, before: {}, after: {} });
+  await t.db
+    .insert(organizationAdmins)
+    .values({ userId: data.users[0]!.userId, organizationId: data.organizationId });
+  const [applicant] = await t.db
+    .insert(users)
+    .values({ email: applicantEmail, name: "Aanvrager", emailVerified: true })
+    .returning({ id: users.id });
+  await t.db.insert(membershipRequests).values({
+    id: uuidv7(),
+    userId: applicant!.id,
+    workingGroupId: transect!.workingGroupId,
+    requestedAt: now,
+  });
+  return { workingGroupId: transect!.workingGroupId, applicantId: applicant!.id };
+}
+
 test("teardown removes everything setup and a run made", async () => {
   const data = await createLoadTestData(t.db, { users: 2, now });
   await runSomeChecks(data);
+  await addSideRows(data, "aanvrager@example.test");
   expect(await t.db.select().from(drainCheckAnimals)).toHaveLength(1);
 
   expect(await removeLoadTestData(t.db)).toEqual({ changed: true });
@@ -199,6 +241,15 @@ test("teardown removes everything setup and a run made", async () => {
     await t.db.select().from(drainChecks).where(eq(drainChecks.organizationId, organizationId)),
   ).toEqual([]);
   expect(await t.db.select().from(drainCheckAnimals)).toEqual([]);
+  expect(await t.db.select().from(drainImportRows)).toEqual([]);
+  expect(await t.db.select().from(drainRevisions)).toEqual([]);
+  expect(await t.db.select().from(membershipRequests)).toEqual([]);
+  expect(
+    await t.db
+      .select()
+      .from(organizationAdmins)
+      .where(eq(organizationAdmins.organizationId, organizationId)),
+  ).toEqual([]);
   expect(
     await t.db
       .select()
@@ -224,51 +275,117 @@ test("teardown removes everything setup and a run made", async () => {
 });
 
 test("teardown leaves other organizations alone", async () => {
+  // The other organization is built like the load test's and then renamed, so it has rows in
+  // every table teardown deletes from.
+  const other = await createLoadTestData(t.db, { users: 2, now });
+  await runSomeChecks(other);
+  const { workingGroupId, applicantId } = await addSideRows(other, "aanvrager@example.test");
+  await t.db
+    .update(organizations)
+    .set({ name: "Paddentrek Testdorp" })
+    .where(eq(organizations.id, other.organizationId));
+  for (const [i, user] of other.users.entries()) {
+    await t.db
+      .update(users)
+      .set({ email: `vrijwilliger-${i + 1}@example.test` })
+      .where(eq(users.id, user.userId));
+  }
+
   const data = await createLoadTestData(t.db, { users: 2, now });
   await runSomeChecks(data);
-  const other = await createOrganization(
-    t.db,
-    { name: "Paddentrek Testdorp", adminEmail: "beheer@testdorp.example.test" },
-    { kind: "system" },
-  );
+  await addSideRows(data, "nog-een-aanvrager@example.test");
   // Matches the load test's addresses but is a member elsewhere, so teardown keeps the account.
-  const group = await createWorkingGroup(
-    t.db,
-    {
-      organizationId: other.id,
-      name: "Noord",
-      city: "Testdorp",
-      coordinatorEmail: "loadtest-91@example.test",
-    },
-    { kind: "system" },
-  );
-  const snapshot = async () => ({
-    organizations: await t.db.select().from(organizations).where(eq(organizations.id, other.id)),
-    workingGroups: await t.db.select().from(workingGroups).where(eq(workingGroups.id, group.id)),
-    memberships: await t.db
-      .select()
-      .from(workingGroupMemberships)
-      .where(eq(workingGroupMemberships.workingGroupId, group.id)),
-    admins: await t.db
-      .select()
-      .from(organizationAdmins)
-      .where(eq(organizationAdmins.organizationId, other.id)),
-    users: await t.db
-      .select()
-      .from(users)
-      .where(inArray(users.id, [other.adminUserId, group.coordinatorUserId])),
-    audit: await t.db
-      .select()
-      .from(auditLogEntries)
-      .where(eq(auditLogEntries.organizationId, other.id)),
-  });
+  const [member] = await t.db
+    .insert(users)
+    .values({ email: "loadtest-91@example.test", name: "LoadTest 91", emailVerified: true })
+    .returning({ id: users.id });
+  await t.db.insert(workingGroupMemberships).values({ userId: member!.id, workingGroupId });
+  // A platform admin is never removed, even with such an address.
+  const [platformAdmin] = await t.db
+    .insert(users)
+    .values({
+      email: "loadtest-92@example.test",
+      name: "LoadTest 92",
+      emailVerified: true,
+      isPlatformAdmin: true,
+    })
+    .returning({ id: users.id });
+
+  const organizationId = other.organizationId;
+  const userIds = [...other.users.map((user) => user.userId), applicantId, member!.id];
+  const transectIds = other.transects.map((transect) => transect.transectId);
+  const drainIds = other.transects.flatMap((transect) => transect.drainIds);
+  const importIds = t.db
+    .select({ id: drainImports.id })
+    .from(drainImports)
+    .where(eq(drainImports.organizationId, organizationId));
+  const checkIds = t.db
+    .select({ id: drainChecks.id })
+    .from(drainChecks)
+    .where(eq(drainChecks.organizationId, organizationId));
+  const rowsOf = (where: Record<string, SQL>) =>
+    Promise.all(
+      Object.entries(where).map(async ([name, condition]) => {
+        const table = tables[name as keyof typeof tables];
+        return [name, await t.db.select().from(table).where(condition)] as const;
+      }),
+    ).then(Object.fromEntries);
+  const tables = {
+    organizations,
+    workingGroups,
+    workingGroupMemberships,
+    organizationAdmins,
+    membershipRequests,
+    transects,
+    transectDrains,
+    drains,
+    drainImports,
+    drainImportRows,
+    drainRevisions,
+    rounds,
+    drainChecks,
+    drainCheckAnimals,
+    safetyClearances,
+    sessions,
+    users,
+    auditLogEntries,
+  };
+  const snapshot = () =>
+    rowsOf({
+      organizations: eq(organizations.id, organizationId),
+      workingGroups: eq(workingGroups.organizationId, organizationId),
+      workingGroupMemberships: eq(workingGroupMemberships.workingGroupId, workingGroupId),
+      organizationAdmins: eq(organizationAdmins.organizationId, organizationId),
+      membershipRequests: eq(membershipRequests.workingGroupId, workingGroupId),
+      transects: eq(transects.organizationId, organizationId),
+      transectDrains: inArray(transectDrains.transectId, transectIds),
+      drains: eq(drains.organizationId, organizationId),
+      drainImports: eq(drainImports.organizationId, organizationId),
+      drainImportRows: inArray(drainImportRows.drainImportId, importIds),
+      drainRevisions: inArray(drainRevisions.drainId, drainIds),
+      rounds: eq(rounds.organizationId, organizationId),
+      drainChecks: eq(drainChecks.organizationId, organizationId),
+      drainCheckAnimals: inArray(drainCheckAnimals.drainCheckId, checkIds),
+      safetyClearances: inArray(safetyClearances.userId, userIds),
+      sessions: inArray(sessions.userId, userIds),
+      users: inArray(users.id, [...userIds, platformAdmin!.id]),
+      auditLogEntries: or(
+        eq(auditLogEntries.organizationId, organizationId),
+        inArray(auditLogEntries.actorUserId, userIds),
+      )!,
+    });
   const before = await snapshot();
-  expect(before.users).toHaveLength(2);
-  expect(before.memberships).toHaveLength(1);
+  for (const [name, rows] of Object.entries(before)) {
+    if (name !== "auditLogEntries") expect(rows, name).not.toEqual([]);
+  }
+  expect(before.users).toHaveLength(5);
 
   expect(await removeLoadTestData(t.db)).toEqual({ changed: true });
 
   expect(await snapshot()).toEqual(before);
+  expect(
+    await t.db.select().from(organizations).where(eq(organizations.id, data.organizationId)),
+  ).toEqual([]);
 });
 
 test("teardown twice is unchanged the second time", async () => {

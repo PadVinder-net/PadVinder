@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { SAFETY_TEST, seasonOf, TRANSECT_COLORS, type LineString } from "@padvinder/contracts";
-import { and, eq, exists, inArray, like, not, or } from "drizzle-orm";
+import { and, eq, inArray, like, notExists } from "drizzle-orm";
 import { v7 } from "uuid";
 import { AdminError } from "./admin";
 import type { Db } from "./client";
@@ -226,7 +226,7 @@ export async function createLoadTestData(
 /**
  * Removes what `createLoadTestData` and a run made, in one transaction: everything under the
  * `LoadTest` organization, then the `loadtest-*@example.test` users with no membership or admin
- * role left elsewhere. Also cleans up such users when the organization is gone.
+ * role left elsewhere and no platform admin power. Also cleans up such users when the organization is gone.
  */
 export async function removeLoadTestData(db: Db): Promise<{ changed: boolean }> {
   return db.transaction(async (tx) => {
@@ -275,21 +275,18 @@ export async function removeLoadTestData(db: Db): Promise<{ changed: boolean }> 
       .where(
         and(
           isLoadTestUser,
-          not(
-            or(
-              exists(
-                tx
-                  .select({ userId: workingGroupMemberships.userId })
-                  .from(workingGroupMemberships)
-                  .where(eq(workingGroupMemberships.userId, users.id)),
-              ),
-              exists(
-                tx
-                  .select({ userId: organizationAdmins.userId })
-                  .from(organizationAdmins)
-                  .where(eq(organizationAdmins.userId, users.id)),
-              ),
-            )!,
+          eq(users.isPlatformAdmin, false),
+          notExists(
+            tx
+              .select({ userId: workingGroupMemberships.userId })
+              .from(workingGroupMemberships)
+              .where(eq(workingGroupMemberships.userId, users.id)),
+          ),
+          notExists(
+            tx
+              .select({ userId: organizationAdmins.userId })
+              .from(organizationAdmins)
+              .where(eq(organizationAdmins.userId, users.id)),
           ),
         ),
       );

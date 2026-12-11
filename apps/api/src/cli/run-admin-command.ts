@@ -54,7 +54,8 @@ const adminErrorText: Record<AdminErrorCode, string> = {
   no_coordinator: "That working group has no coordinator. Make someone coordinator first.",
   person_outside_organization:
     "That person has an account outside the organization. Choose someone else.",
-  load_test_exists: "A LoadTest organization exists. Run load-test-teardown first.",
+  load_test_exists:
+    "LoadTest data or loadtest-*@example.test accounts exist. Run load-test-teardown first; remove by hand an account that is a member elsewhere.",
 };
 
 /**

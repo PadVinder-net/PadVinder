@@ -569,7 +569,7 @@ test("load-test-setup prints the data with a cookie per user", async () => {
   }
   expect(await runWith(loadTestEnv, "load-test-setup", "--users", "3")).toBe(1);
   expect(err).toEqual([
-    "load-test-setup: A LoadTest organization exists. Run load-test-teardown first.",
+    "load-test-setup: LoadTest data or loadtest-*@example.test accounts exist. Run load-test-teardown first; remove by hand an account that is a member elsewhere.",
   ]);
 });
 
@@ -621,12 +621,13 @@ test("a user from load-test-setup can start a round and record a check", async (
   }
 });
 
-test("teardown refuses in production", async () => {
+test.each([
+  ["production", { ...loadTestEnv, environment: "production" }],
+  ["an unset environment", { ...loadTestEnv, environment: undefined }],
+])("teardown refuses in %s", async (_name, env) => {
   expect(await runWith(loadTestEnv, "load-test-setup", "--users", "1")).toBe(0);
   out = [];
-  expect(await runWith({ ...loadTestEnv, environment: "production" }, "load-test-teardown")).toBe(
-    1,
-  );
+  expect(await runWith(env, "load-test-teardown")).toBe(1);
   expect(err).toEqual([
     "load-test-teardown: Runs only when PADVINDER_ENVIRONMENT is staging or development.",
   ]);
