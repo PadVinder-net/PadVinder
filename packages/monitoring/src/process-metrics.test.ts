@@ -92,14 +92,39 @@ test("reads the pool counts at each sample", async () => {
   expect(totals.map((metric) => metric.value)).toEqual([1, 9]);
 });
 
-test("the first CPU value is a ratio between 0 and 1", async () => {
+test("the first CPU value is the ratio since the start, not since the process began", async () => {
   const t = start();
+  const cpuUsage = vi.spyOn(process, "cpuUsage");
+  cpuUsage.mockReturnValueOnce({ user: 50_000_000, system: 10_000_000 });
   begin({ service: "worker", intervalMs: 1000 });
+  // 100 ms of CPU in the 1000 ms interval, on top of a cumulative 60 s.
+  cpuUsage.mockReturnValue({ user: 50_070_000, system: 10_030_000 });
   await vi.advanceTimersByTimeAsync(1000);
   await flushMonitoring();
+  cpuUsage.mockRestore();
   const cpu = t.metrics().find((metric) => metric.name === "process.cpu.utilization");
-  expect(cpu?.value).toBeGreaterThanOrEqual(0);
-  expect(cpu?.value).toBeLessThanOrEqual(1);
+  expect(cpu?.value).toBeCloseTo(0.1, 5);
+});
+
+test("a sample that throws is skipped and the next interval still sends", async () => {
+  const t = start();
+  let calls = 0;
+  begin({
+    service: "api",
+    sseConnections: () => {
+      calls += 1;
+      if (calls === 1) throw new Error("boom");
+      return 5;
+    },
+    intervalMs: 1000,
+  });
+  await vi.advanceTimersByTimeAsync(1000);
+  await vi.advanceTimersByTimeAsync(1000);
+  await flushMonitoring();
+  const sse = t.metrics().filter((metric) => metric.name === "sse.connections");
+  expect(sse.map((metric) => metric.value)).toEqual([5]);
+  const cpu = t.metrics().filter((metric) => metric.name === "process.cpu.utilization");
+  expect(cpu).toHaveLength(2);
 });
 
 test("no user attribute even when a user is set", async () => {

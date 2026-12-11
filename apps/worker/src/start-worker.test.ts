@@ -267,7 +267,7 @@ test("the worker sends db.pool gauges with service worker and no sse.connections
     await worker.stop();
     await closeMonitoring();
   }
-  // Several intervals after the pool has ended: no sample runs, so nothing fails.
+  // Several intervals after stop: nothing logged an error.
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(errors.text()).toBe("");
 }, 30_000);
