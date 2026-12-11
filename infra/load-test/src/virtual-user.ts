@@ -39,9 +39,10 @@ const CHECK_LOCATION = { longitude: 3.8, latitude: 52.6, accuracyM: 8 };
 type Result = { response?: Response; error?: unknown };
 
 function statusOf(result: Result): Sample["status"] {
-  if (result.response) return result.response.status;
+  // A timeout while the body is read has a response already; it still counts as a timeout.
   const name = (result.error as { name?: unknown } | undefined)?.name;
-  return name === "TimeoutError" ? "timeout" : "network";
+  if (name === "TimeoutError") return "timeout";
+  return result.response?.status ?? "network";
 }
 
 export function createVirtualUser(input: {
@@ -50,6 +51,9 @@ export function createVirtualUser(input: {
   cookie: string;
   organizationId: string;
   record(sample: Sample): void;
+  onReconnect?(): void;
+  /** Defaults to `REQUEST_TIMEOUT_MS`; tests make it short. */
+  requestTimeoutMs?: number;
 }): VirtualUser {
   const headers = { cookie: input.cookie, origin: input.origin };
   const client = createClient({ baseUrl: input.baseUrl, headers });
@@ -68,7 +72,7 @@ export function createVirtualUser(input: {
     const started = performance.now();
     let result: R;
     try {
-      result = await call(AbortSignal.timeout(REQUEST_TIMEOUT_MS));
+      result = await call(AbortSignal.timeout(input.requestTimeoutMs ?? REQUEST_TIMEOUT_MS));
     } catch (error) {
       result = { error } as R;
     }
@@ -90,7 +94,8 @@ export function createVirtualUser(input: {
       stream = openEventStream({
         url: `${input.baseUrl}/api/events`,
         headers,
-        onReconnect: () => {},
+        onReconnect: () => input.onReconnect?.(),
+        onRefused: (status, ms) => input.record({ endpoint: "GET /api/events", status, ms }),
       });
       await timed("GET /api/map", (signal) => getAppMap({ client, signal }));
     },
