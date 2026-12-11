@@ -11,7 +11,9 @@ test("the dev map page shows the map with its legend and attribution", async ({ 
   await page.goto("/dev/map");
   await expect(page.locator('[data-map-state="idle"]')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("list", { name: "Legenda" })).toContainText("Rondje Noord · 1,1 km");
-  await expect(page.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute(
+  await page.getByRole("button", { name: /Data from OpenStreetMap/ }).click();
+  const sources = page.getByRole("dialog", { name: "Bronnen van de kaart" });
+  await expect(sources.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute(
     "href",
     "https://www.openstreetmap.org/copyright",
   );

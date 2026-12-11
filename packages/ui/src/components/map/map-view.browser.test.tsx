@@ -93,10 +93,14 @@ test("the visual tests get the fixture style by default", () => {
   expect(defaultMapStyleUrl()).toBe("/map-fixture/style.json");
 });
 
-test("shows OpenStreetMap's attribution with the link to its copyright page", async () => {
+test("credits the sources as text, with OpenStreetMap's copyright link one tap away", async () => {
   const screen = await renderIdleMap();
-  const link = screen.container.querySelector<HTMLAnchorElement>(
-    'a[href="https://www.openstreetmap.org/copyright"]',
+  const credit = screen.getByRole("button", { name: /Data from OpenStreetMap/ });
+  await expect.element(credit).toBeVisible();
+  expect(screen.container.querySelector(".maplibregl-ctrl-attrib a")).toBeNull();
+  await credit.click();
+  const link = document.querySelector<HTMLAnchorElement>(
+    '[role="dialog"] a[href="https://www.openstreetmap.org/copyright"]',
   );
   expect(link).not.toBeNull();
   await expect.element(link!).toBeVisible();
