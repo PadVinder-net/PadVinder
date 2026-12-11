@@ -100,17 +100,17 @@ The rule goes in [monitoring.md](../../agents/monitoring.md). The Sentry row of 
 Two new commands in the administration tool (`apps/api/src/cli/run-admin-command.ts`), run over SSH from the live staging release, as the tool already runs:
 
 - **`load-test-setup --users <n>`.** Refuses unless `PADVINDER_ENVIRONMENT` is `staging` or `development`. It creates, in one transaction:
-  - one organization, named `Belastingtest` (a fixed marker name);
+  - one organization, named `LoadTest` (a fixed marker name);
   - one working group;
   - 10 drain routes (`transect` of kind `drain`), each with 12 made-up drains in walking order, in a made-up area;
-  - `n` users (`belastingtest-<i>@example.test`), each a member of the group, with a safety clearance for the current season;
+  - `n` users (`loadtest-<i>@example.test`), each a member of the group, with a safety clearance for the current season;
   - one session per user, with the token signed with `AUTH_SECRET` as Better Auth signs it.
 
   It prints JSON on stdout: the organization ID, the transect IDs with their drain IDs in order, and per user the cookie value. The session cookies are secrets for made-up accounts on staging. The load script keeps them in memory or in a scratch file outside the repository, never in a log.
 
-- **`load-test-teardown`.** Refuses outside `staging`/`development`. It removes everything under the `Belastingtest` organization: rounds, drain checks, drains, transects, memberships, sessions, safety clearances, users and the organization itself. It also removes the audit entries the setup made and those the run made. It is safe to repeat, and prints `changed` or `unchanged`.
+- **`load-test-teardown`.** Refuses outside `staging`/`development`. It removes everything under the `LoadTest` organization: rounds, drain checks, drains, transects, memberships, sessions, safety clearances, users and the organization itself. It also removes the audit entries the setup made and those the run made. It is safe to repeat, and prints `changed` or `unchanged`.
 
-If setup finds a `Belastingtest` organization, it refuses and says to run teardown first.
+If setup finds a `LoadTest` organization, it refuses and says to run teardown first.
 
 ### 3. The load script
 
