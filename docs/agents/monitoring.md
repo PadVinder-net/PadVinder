@@ -49,20 +49,21 @@ Code: `packages/monitoring`. Two projects: `padvinder-server` (API, worker, upti
 
 The API and the worker send process gauges to Sentry (`startProcessMetrics`, `packages/monitoring/src/process-metrics.ts`), so the maintainer can see their capacity on the 1 GB plan and set alerts for the migration season. `startApi` and `startWorker` start the sampler and stop it first on shutdown, before the pool ends. The one-off backup command starts none.
 
-| Gauge                          | Unit          | Source                                                                   | Service     |
-| ------------------------------ | ------------- | ------------------------------------------------------------------------ | ----------- |
-| `process.memory.rss`           | `byte`        | `process.memoryUsage().rss`                                              | API, worker |
-| `process.memory.heap_used`     | `byte`        | `process.memoryUsage().heapUsed`                                         | API, worker |
-| `process.cpu.utilization`      | `ratio` (0–1) | `process.cpuUsage()` (user and system) since the last sample ÷ wall time | API, worker |
-| `process.event_loop.delay_p99` | `millisecond` | `monitorEventLoopDelay`, reset after each sample                         | API, worker |
-| `sse.connections`              | `none`        | The notification hub's listeners on `liveEventsChannel`                  | API         |
-| `db.pool.total`                | `none`        | `pg.Pool` `totalCount`                                                   | API, worker |
-| `db.pool.idle`                 | `none`        | `pg.Pool` `idleCount`                                                    | API, worker |
-| `db.pool.waiting`              | `none`        | `pg.Pool` `waitingCount`                                                 | API, worker |
+| Gauge                          | Unit          | Source                                                                                                                             | Service     |
+| ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `process.memory.rss`           | `byte`        | `process.memoryUsage().rss`                                                                                                        | API, worker |
+| `process.memory.heap_used`     | `byte`        | `process.memoryUsage().heapUsed`                                                                                                   | API, worker |
+| `process.cpu.utilization`      | `ratio`       | `process.cpuUsage()` (user and system) since the last sample ÷ wall time; usually 0–1, above 1 when other threads (GC, libuv) work | API, worker |
+| `process.event_loop.delay_p99` | `millisecond` | `monitorEventLoopDelay`, reset after each sample                                                                                   | API, worker |
+| `sse.connections`              | `none`        | The notification hub's listeners on `liveEventsChannel`                                                                            | API         |
+| `db.pool.total`                | `none`        | `pg.Pool` `totalCount`                                                                                                             | API, worker |
+| `db.pool.idle`                 | `none`        | `pg.Pool` `idleCount`                                                                                                              | API, worker |
+| `db.pool.waiting`              | `none`        | `pg.Pool` `waitingCount`                                                                                                           | API, worker |
 
 - **Every 30 seconds,** on an unreferenced timer, so it never keeps a process alive.
 - **One attribute of our own:** `service` (`api` or `worker`). Environment and release come from Sentry's own `environment` and `release`; the SDK adds its `sentry.*` attributes and `server.address`. No user attribute and nothing about a request, also when the scope has a user.
-- **Off with Sentry.** Without `SENTRY_DSN` no sampler starts.
+- **Only with Sentry on.** Without `SENTRY_DSN` no sampler starts.
+- **Never blocks the app.** A sample that throws is skipped with a `warn`.
 - **Check on Alwaysdata:** "Verification" in `infra/alwaysdata/README.md`.
 
 ## Sentry over IPv4

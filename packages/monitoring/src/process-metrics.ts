@@ -1,4 +1,5 @@
 import { monitorEventLoopDelay } from "node:perf_hooks";
+import { createLogger } from "@padvinder/logging";
 import * as Sentry from "@sentry/node";
 import { isMonitoringEnabled } from "./server";
 
@@ -19,8 +20,9 @@ const NANOSECONDS_PER_MILLISECOND = 1e6;
 
 /**
  * Starts sending process gauges to Sentry and returns a function that stops them, safe to call
- * twice. Does nothing, and returns a no-op, while Sentry is off. Every gauge carries the
- * `service` attribute and nothing else.
+ * twice. Does nothing, and returns a no-op, while Sentry is off. Every gauge has no attribute of
+ * its own besides `service`. A sample that throws is skipped with a warning; it never takes the
+ * process down.
  */
 export function startProcessMetrics(options: ProcessMetricsOptions): () => void {
   if (!isMonitoringEnabled()) return () => {};
@@ -34,7 +36,9 @@ export function startProcessMetrics(options: ProcessMetricsOptions): () => void 
   let previousCpu = process.cpuUsage();
   let previousTime = performance.now();
 
-  const sample = () => {
+  const logger = createLogger({ service, level: "warn" });
+
+  const takeSample = () => {
     const memory = process.memoryUsage();
     gauge("process.memory.rss", memory.rss, "byte");
     gauge("process.memory.heap_used", memory.heapUsed, "byte");
@@ -59,6 +63,16 @@ export function startProcessMetrics(options: ProcessMetricsOptions): () => void 
       gauge("db.pool.total", pool.totalCount, "none");
       gauge("db.pool.idle", pool.idleCount, "none");
       gauge("db.pool.waiting", pool.waitingCount, "none");
+    }
+  };
+
+  // A skipped sample leaves the CPU and histogram baselines where they were (or already advanced
+  // together with their reads), so the next sample is still a correct ratio over a longer window.
+  const sample = () => {
+    try {
+      takeSample();
+    } catch (err) {
+      logger.warn({ err }, "Skipped a process metrics sample");
     }
   };
 

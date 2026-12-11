@@ -137,31 +137,11 @@ test("listens within 5 s while the database hangs", async () => {
 
 test("the API sends sse.connections and db.pool gauges with service api", async () => {
   const sentry = createTestTransport();
-  startServerMonitoring({
-    service: "api",
-    settings: { dsn: undefined, browserDsn: undefined, environment: "development", release: "t" },
-    transport: sentry.transport,
-  });
   // The API's SMTP mailer without a mail server behind it: the login code is in the subject.
   const sendMail = vi.fn<(message: { to: string; subject: string }) => Promise<void>>();
   sendMail.mockResolvedValue(undefined);
-  const createTransport = vi
-    .spyOn(nodemailer, "createTransport")
-    .mockReturnValue({ sendMail, close: vi.fn() } as never);
   const port = await freePort();
   const errors = createTestLogger("error");
-  const api = await startApi(
-    {
-      ...testEnv,
-      DATABASE_URL: t!.url,
-      API_HOST: "127.0.0.1",
-      API_PORT: port,
-      LOG_LEVEL: "error",
-    },
-    errors.logger,
-    undefined,
-    { processMetricsIntervalMs: 50 },
-  );
   const base = `http://127.0.0.1:${port}`;
   const post = (path: string, body: unknown) =>
     fetch(`${base}${path}`, {
@@ -169,8 +149,30 @@ test("the API sends sse.connections and db.pool gauges with service api", async 
       headers: { "content-type": "application/json", origin: testEnv.PUBLIC_ORIGIN },
       body: JSON.stringify(body),
     });
+  let api: Awaited<ReturnType<typeof startApi>> | undefined;
   let events: Awaited<ReturnType<typeof openEvents>> | undefined;
   try {
+    startServerMonitoring({
+      service: "api",
+      settings: { dsn: undefined, browserDsn: undefined, environment: "development", release: "t" },
+      transport: sentry.transport,
+    });
+    vi.spyOn(nodemailer, "createTransport").mockReturnValue({
+      sendMail,
+      close: vi.fn(),
+    } as never);
+    api = await startApi(
+      {
+        ...testEnv,
+        DATABASE_URL: t!.url,
+        API_HOST: "127.0.0.1",
+        API_PORT: port,
+        LOG_LEVEL: "error",
+      },
+      errors.logger,
+      undefined,
+      { processMetricsIntervalMs: 50 },
+    );
     const email = "metrics-sse@example.test";
     expect(
       (await post("/api/auth/email-otp/send-verification-otp", { email, type: "sign-in" })).status,
@@ -205,11 +207,11 @@ test("the API sends sse.connections and db.pool gauges with service api", async 
     }
   } finally {
     events?.close();
-    await api.stop();
-    createTransport.mockRestore();
+    await api?.stop();
+    vi.mocked(nodemailer.createTransport).mockRestore();
     await closeMonitoring();
   }
-  // Several intervals after the pool has ended: no sample runs, so nothing fails.
+  // Several intervals after stop: nothing logged an error.
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(errors.text()).toBe("");
 }, 30_000);

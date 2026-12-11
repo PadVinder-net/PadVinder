@@ -21,7 +21,6 @@ const UNSAMPLED_JOBS = new Set(["heartbeat"]);
 
 let enabled = false;
 
-/** Whether Sentry is on in this process. */
 export function isMonitoringEnabled(): boolean {
   return enabled;
 }
