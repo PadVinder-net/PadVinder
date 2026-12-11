@@ -25,6 +25,7 @@ import {
   isValidLoginAddress,
   type LoginCodeLimit,
 } from "./login-rate-limit";
+import { AUTH_COOKIE_PREFIX } from "./sign-session-cookie";
 
 export type AuthDeps = { env: ApiEnv; db: Db; mailer: Mailer; log: FastifyBaseLogger };
 
@@ -162,7 +163,7 @@ export function createAuth({ env, db, mailer, log }: AuthDeps) {
         }
       : { enabled: false },
     advanced: {
-      cookiePrefix: "padvinder",
+      cookiePrefix: AUTH_COOKIE_PREFIX,
       useSecureCookies: env.PUBLIC_ORIGIN.startsWith("https://"),
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
       // Better Auth skips its own origin check when NODE_ENV is "test"; tests must see production.

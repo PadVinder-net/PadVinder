@@ -27,7 +27,8 @@ export type AdminErrorCode =
   | "membership_not_found"
   | "last_coordinator"
   | "no_coordinator"
-  | "person_outside_organization";
+  | "person_outside_organization"
+  | "load_test_exists";
 
 /** The input field an `invalid_name` is about. */
 export type AdminErrorField = "name" | "city";

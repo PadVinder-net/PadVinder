@@ -1,8 +1,10 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { signSessionCookie } from "../auth/sign-session-cookie";
 import {
   AdminError,
   type AdminErrorCode,
+  createLoadTestData,
   createOrganization,
   createWorkingGroup,
   deleteAccount,
@@ -27,6 +29,8 @@ export type AdminDeps = {
   db: Db;
   out(line: string): void;
   err(line: string): void;
+  /** From `AUTH_SECRET`, `PADVINDER_ENVIRONMENT` and `PUBLIC_ORIGIN`; only the load test reads them. */
+  env: { authSecret?: string; environment?: string; publicOrigin?: string };
 };
 
 const system: AuditActor = { kind: "system" };
@@ -49,7 +53,15 @@ const adminErrorText: Record<AdminErrorCode, string> = {
   no_coordinator: "That working group has no coordinator. Make someone coordinator first.",
   person_outside_organization:
     "That person has an account outside the organization. Choose someone else.",
+  load_test_exists: "A LoadTest organization exists. Run load-test-teardown first.",
 };
+
+/**
+ * Never production (`docs/superpowers/specs/2026-12-11-load-test-design.md`, "2. Test data on
+ * staging: setup and teardown").
+ */
+const LOAD_TEST_ENVIRONMENTS = new Set(["staging", "development"]);
+const MAX_LOAD_TEST_USERS = 1000;
 
 const helpLines = [
   "Usage: admin <command> [options]",
@@ -73,6 +85,9 @@ const helpLines = [
   "                                                    oldest first, one per line, or 'none'",
   "  delete-account --user-id <id>                     Deletes that account as the system. Prints changed or unchanged;",
   "                                                    the last coordinator, organization admin or platform admin is refused",
+  "  load-test-setup --users <n>                       Made-up data for the load test: the LoadTest organization, 10 drain",
+  "                                                    routes and n volunteers. Prints JSON with a session cookie per user;",
+  "                                                    only on staging or development",
   "",
   "An organization always has an admin, and an active working group a coordinator: the last one",
   "cannot be revoked. list marks data from before that rule with [no admin] or [no coordinator].",
@@ -266,6 +281,37 @@ const commands: Record<string, Handler> = {
           throw new Error(`Unknown outcome ${JSON.stringify(unreachable)}`);
         }
       }
+    },
+  },
+  "load-test-setup": {
+    options: ["users"],
+    async run(v, { db, out, err, env }) {
+      if (!env.environment || !LOAD_TEST_ENVIRONMENTS.has(env.environment)) {
+        err("load-test-setup: Runs only when PADVINDER_ENVIRONMENT is staging or development.");
+        return 1;
+      }
+      if (!env.authSecret || !env.publicOrigin) {
+        err("load-test-setup: AUTH_SECRET and PUBLIC_ORIGIN must be set.");
+        return 1;
+      }
+      const users = /^\d+$/.test(v.users!) ? Number(v.users) : NaN;
+      if (!(users >= 1 && users <= MAX_LOAD_TEST_USERS)) {
+        err(`load-test-setup: --users must be a whole number from 1 to ${MAX_LOAD_TEST_USERS}.`);
+        return 1;
+      }
+      const data = await createLoadTestData(db, { users, now: new Date() });
+      const secure = env.publicOrigin.startsWith("https://");
+      const { authSecret } = env;
+      out(
+        JSON.stringify({
+          organizationId: data.organizationId,
+          transects: data.transects,
+          users: data.users.map(({ userId, sessionToken }) => {
+            const cookie = signSessionCookie({ token: sessionToken, secret: authSecret, secure });
+            return { userId, cookie: `${cookie.name}=${cookie.value}` };
+          }),
+        }),
+      );
     },
   },
   "revoke-coordinator": {
