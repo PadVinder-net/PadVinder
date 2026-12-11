@@ -4,7 +4,11 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app";
 import type { ApiEnv } from "./env";
 import { createSmtpMailer } from "@padvinder/mail";
-import { closeMonitoring, type MonitoringSettings } from "@padvinder/monitoring";
+import {
+  closeMonitoring,
+  startProcessMetrics,
+  type MonitoringSettings,
+} from "@padvinder/monitoring";
 import { startJobQueue } from "./queues/job-queue";
 import { startNotificationHub, type NotificationHub } from "./realtime/notification-hub";
 
@@ -21,12 +25,14 @@ export async function startApi(
   env: ApiEnv,
   logger: Logger,
   monitoring?: MonitoringSettings,
+  options: { processMetricsIntervalMs?: number } = {},
 ): Promise<RunningApi> {
   let app: FastifyInstance | undefined;
   const { db, pool } = createDb(env.DATABASE_URL, {
     onError: (error) => logger.error({ err: error }, "Database pool error"),
   });
   let notifications: NotificationHub | undefined;
+  let stopProcessMetrics: (() => void) | undefined;
   const mailer = createSmtpMailer(env);
   // Connects on the first queued mail or drain import, not here: see startJobQueue.
   const jobQueue = startJobQueue(env, {
@@ -35,6 +41,8 @@ export async function startApi(
 
   const stop = async () => {
     try {
+      // First, so no sample reads the pool after it has ended.
+      stopProcessMetrics?.();
       await app?.close();
       await notifications?.close();
       await jobQueue.stop();
@@ -53,6 +61,13 @@ export async function startApi(
       databaseUrl: env.DATABASE_URL,
       channels: [liveEventsChannel],
       logger,
+    });
+    const hub = notifications;
+    stopProcessMetrics = startProcessMetrics({
+      service: "api",
+      sseConnections: () => hub.listenerCount(liveEventsChannel),
+      pool,
+      ...(options.processMetricsIntervalMs ? { intervalMs: options.processMetricsIntervalMs } : {}),
     });
     app = await buildApp({
       env,

@@ -1,10 +1,14 @@
 import { createServer } from "node:net";
 import { schemaExists } from "@padvinder/db";
 import { createTestDatabase, startStallingProxy, type TestDatabase } from "@padvinder/db/testing";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { closeMonitoring, flushMonitoring, startServerMonitoring } from "@padvinder/monitoring";
+import { createTestTransport } from "@padvinder/monitoring/testing";
+import nodemailer from "nodemailer";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { testEnv } from "./test-env";
 import { createTestLogger } from "@padvinder/logging/testing";
 import { startApi } from "./start-api";
+import { openEvents } from "./test-open-events";
 
 const quiet = createTestLogger("error");
 let t: TestDatabase | undefined;
@@ -130,3 +134,82 @@ test("listens within 5 s while the database hangs", async () => {
     await proxy.close();
   }
 }, 15_000);
+
+test("the API sends sse.connections and db.pool gauges with service api", async () => {
+  const sentry = createTestTransport();
+  startServerMonitoring({
+    service: "api",
+    settings: { dsn: undefined, browserDsn: undefined, environment: "development", release: "t" },
+    transport: sentry.transport,
+  });
+  // The API's SMTP mailer without a mail server behind it: the login code is in the subject.
+  const sendMail = vi.fn<(message: { to: string; subject: string }) => Promise<void>>();
+  sendMail.mockResolvedValue(undefined);
+  const createTransport = vi
+    .spyOn(nodemailer, "createTransport")
+    .mockReturnValue({ sendMail, close: vi.fn() } as never);
+  const port = await freePort();
+  const errors = createTestLogger("error");
+  const api = await startApi(
+    {
+      ...testEnv,
+      DATABASE_URL: t!.url,
+      API_HOST: "127.0.0.1",
+      API_PORT: port,
+      LOG_LEVEL: "error",
+    },
+    errors.logger,
+    undefined,
+    { processMetricsIntervalMs: 50 },
+  );
+  const base = `http://127.0.0.1:${port}`;
+  const post = (path: string, body: unknown) =>
+    fetch(`${base}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: testEnv.PUBLIC_ORIGIN },
+      body: JSON.stringify(body),
+    });
+  let events: Awaited<ReturnType<typeof openEvents>> | undefined;
+  try {
+    const email = "metrics-sse@example.test";
+    expect(
+      (await post("/api/auth/email-otp/send-verification-otp", { email, type: "sign-in" })).status,
+    ).toBe(200);
+    await expect.poll(() => sendMail.mock.calls.length, { timeout: 10_000 }).toBe(1);
+    const code = /^(\d{6}) /.exec(sendMail.mock.calls[0]![0].subject)![1]!;
+    const signedIn = await post("/api/auth/sign-in/email-otp", { email, otp: code });
+    expect(signedIn.status).toBe(200);
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((header) => header.split(";")[0])
+      .join("; ");
+    events = await openEvents(base, { cookie });
+    expect(events.status).toBe(200);
+
+    await expect
+      .poll(
+        async () => {
+          await flushMonitoring();
+          return sentry
+            .metrics()
+            .some((metric) => metric.name === "sse.connections" && metric.value === 1);
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    const names = sentry.metrics().map((metric) => metric.name);
+    expect(names).toContain("db.pool.total");
+    expect(names).toContain("db.pool.waiting");
+    for (const metric of sentry.metrics()) {
+      expect(metric.attributes?.service).toEqual({ value: "api", type: "string" });
+    }
+  } finally {
+    events?.close();
+    await api.stop();
+    createTransport.mockRestore();
+    await closeMonitoring();
+  }
+  // Several intervals after the pool has ended: no sample runs, so nothing fails.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(errors.text()).toBe("");
+}, 30_000);
