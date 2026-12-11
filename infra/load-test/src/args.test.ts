@@ -80,12 +80,19 @@ test("a step above --users is refused", () => {
   ).toThrow(/--steps.*--users/);
 });
 
+test("a last step below --users is refused", () => {
+  expect(() =>
+    parseLoadTestArgs(["--environment", "staging", "--users", "30", "--steps", "10,25"], noTempDir),
+  ).toThrow(/last of --steps must equal --users/);
+});
+
 test.each([
   ["--users", "0"],
   ["--users", "ten"],
   ["--steps", "10,,25"],
   ["--steps", "25,10"],
-  ["--check-interval-s", "-1"],
+  ["--check-interval-s", "0"],
+  ["--check-interval-s", "1.5"],
   ["--step-minutes", "1.5"],
   ["--max-ms", "0"],
 ])("%s %s is refused", (option, value) => {

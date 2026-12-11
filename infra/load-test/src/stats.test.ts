@@ -37,12 +37,13 @@ test("statistics are kept per endpoint", () => {
 test("a 5xx, a timeout and a network error count as errors; a 200 on a resend does not", () => {
   const summary = summarize([
     { endpoint: "POST /api/drain-checks", status: 503, ms: 10 },
+    { endpoint: "POST /api/drain-checks", status: 404, ms: 10 },
     { endpoint: "POST /api/drain-checks", status: "timeout", ms: 10 },
     { endpoint: "POST /api/drain-checks", status: "network", ms: 10 },
     { endpoint: "POST /api/drain-checks", status: 201, ms: 10 },
     { endpoint: "POST /api/drain-checks", status: 200, ms: 10, resend: true },
   ]);
-  expect(summary["POST /api/drain-checks"]).toMatchObject({ count: 5, errors: 3 });
+  expect(summary["POST /api/drain-checks"]).toMatchObject({ count: 6, errors: 4 });
 });
 
 test("verdict passes when every criterion holds", () => {
@@ -87,7 +88,17 @@ test("verdict fails on an error on any endpoint", () => {
     args,
     0,
   );
-  expect(result.reasons).toEqual(["GET /api/me: 1 error (5xx, timeout or network)."]);
+  expect(result.reasons).toEqual(["GET /api/me: 1 error (4xx, 5xx, timeout or network)."]);
+});
+
+test("verdict fails on a 409 on POST /api/rounds", () => {
+  const result = verdict(
+    summarize([...passingSamples(), ...samples("POST /api/rounds", [10], 409)]),
+    args,
+    0,
+  );
+  expect(result.pass).toBe(false);
+  expect(result.reasons).toEqual(["POST /api/rounds: 1 error (4xx, 5xx, timeout or network)."]);
 });
 
 test("verdict fails when one check is lost or doubled", () => {

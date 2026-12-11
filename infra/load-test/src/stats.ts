@@ -25,7 +25,7 @@ export const writeEndpoints = [
 export const mapEndpoint = "GET /api/map";
 
 export function isError(status: Sample["status"]): boolean {
-  return typeof status !== "number" || status >= 500;
+  return typeof status !== "number" || status >= 400;
 }
 
 /** Nearest-rank percentile of ascending values. */
@@ -75,7 +75,7 @@ export function verdict(
   for (const [endpoint, stats] of Object.entries(summary)) {
     if (stats.errors > 0) {
       const noun = stats.errors === 1 ? "error" : "errors";
-      reasons.push(`${endpoint}: ${stats.errors} ${noun} (5xx, timeout or network).`);
+      reasons.push(`${endpoint}: ${stats.errors} ${noun} (4xx, 5xx, timeout or network).`);
     }
     if (stats.max > args.criteria.maxMs) {
       reasons.push(

@@ -16,7 +16,7 @@ export type LoadTestArgs = {
 export const usage = `Usage: pnpm infra:load-test --environment staging [options]
 
   --users <n>               Virtual users (default 100).
-  --steps <n,n,...>         Users open during each ramp step, rising, none above --users
+  --steps <n,n,...>         Users open during each ramp step, rising, the last equal to --users
                             (default 10,25,50,100).
   --check-interval-s <s>    Seconds between the drain checks of a round (default 10).
   --step-minutes <m>        Minutes per ramp step (default 3).
@@ -81,6 +81,11 @@ export function parseLoadTestArgs(
   }
   if (steps.some((step) => step > users)) {
     throw new UsageError("--steps may not go above --users.");
+  }
+  if (steps.at(-1) !== users) {
+    throw new UsageError(
+      "The last of --steps must equal --users: phase 2 starts a round for every user.",
+    );
   }
   return {
     environment: "staging",
