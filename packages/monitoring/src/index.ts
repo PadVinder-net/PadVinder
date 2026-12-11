@@ -8,6 +8,11 @@ export {
 export { buildFeedbackEnvelope, type FeedbackInput } from "./feedback";
 export { scrubBreadcrumb, scrubEvent } from "./scrub-event";
 export {
+  startProcessMetrics,
+  type PoolCounts,
+  type ProcessMetricsOptions,
+} from "./process-metrics";
+export {
   captureMonitorCheckIn,
   closeMonitoring,
   flushMonitoring,

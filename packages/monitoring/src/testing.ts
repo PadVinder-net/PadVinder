@@ -1,4 +1,11 @@
-import { createTransport, parseEnvelope, type Envelope, type Event } from "@sentry/core";
+import {
+  createTransport,
+  parseEnvelope,
+  type Envelope,
+  type Event,
+  type SerializedMetric,
+  type SerializedMetricContainer,
+} from "@sentry/core";
 import { itemsOfType } from "./fake-sentry";
 import type { TransportFactory } from "./server";
 
@@ -15,6 +22,7 @@ export function createTestTransport(): {
   envelopes(): Envelope[];
   events(): Event[];
   transactions(): Event[];
+  metrics(): SerializedMetric[];
 } {
   const envelopes: Envelope[] = [];
   const transport: TransportFactory = (options) =>
@@ -27,5 +35,9 @@ export function createTestTransport(): {
     envelopes: () => [...envelopes],
     events: () => itemsOfType(envelopes, "event"),
     transactions: () => itemsOfType(envelopes, "transaction"),
+    metrics: () =>
+      itemsOfType(envelopes, "trace_metric").flatMap(
+        (payload) => (payload as unknown as SerializedMetricContainer).items,
+      ),
   };
 }
