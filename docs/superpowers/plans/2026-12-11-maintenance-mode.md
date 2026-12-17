@@ -37,8 +37,8 @@
 
 **This task is for the maintainer, not an agent.** The controller asks the maintainer to do it and waits. It is the go/no-go gate in the spec ("Approaches"). If any check fails, stop all work and bring the findings to the maintainer.
 
-- [ ] **Step 1: Read the staging site as it is.** Run `pnpm infra:provision --environment staging --inspect`, and write down the site's `id`, `type`, `addresses`, `ssl_force`, `url` and every other field.
-- [ ] **Step 2: Put a test folder on the account.** Over SSH, make `padvinder/staging/maintenance/` with three files: `index.html` (any text), `maintenance.json` (the exact body under "Global Constraints"), and this `.htaccess`:
+- [x] **Step 1: Read the staging site as it is.** Run `pnpm infra:provision --environment staging --inspect`, and write down the site's `id`, `type`, `addresses`, `ssl_force`, `url` and every other field.
+- [x] **Step 2: Put a test folder on the account.** Over SSH, make `padvinder/staging/maintenance/` with three files: `index.html` (any text), `maintenance.json` (the exact body under "Global Constraints"), and this `.htaccess`:
 
 ```apache
 RewriteEngine On
@@ -54,19 +54,28 @@ Header always set Retry-After "300"
 Header always set Cache-Control "no-store"
 ```
 
-- [ ] **Step 3: Switch the site type through the API.** Use a `PATCH /v1/site/<id>/` with `{"type":"static","path":"/home/<account>/padvinder/staging/maintenance/"}`. Watch the site in the panel meanwhile. Write down:
+- [x] **Step 3: Switch the site type through the API.** Use a `PATCH /v1/site/<id>/` with `{"type":"static","path":"/home/<account>/padvinder/staging/maintenance/"}`. Watch the site in the panel meanwhile. Write down:
   - whether the API accepts the switch in place (same `id`), or which other type works if `static` ignores `.htaccess`. Alwaysdata's Apache types are the candidates; the docs are at https://help.alwaysdata.com/en/api/,
   - the exact field names for the type and the folder,
   - how many seconds until the public address answers from the folder.
-- [ ] **Step 4: Check the answers from outside.**
+- [x] **Step 4: Check the answers from outside.**
 
 Run: `curl -si https://staging.padvinder.net/api/health; curl -si https://staging.padvinder.net/app/kaart; curl -si https://staging.padvinder.net/`
 
 Expected: each answers `503` with `Retry-After: 300` and `Cache-Control: no-store`. The first answers with the JSON body and a `Content-Type` of `application/json`, the other two with the HTML. If the JSON's content type is wrong, adjust the `.htaccess` (`<Files maintenance.json> ForceType application/json </Files>`) and write the final version down.
 
-- [ ] **Step 5: Check the service's own address from the server.** Over SSH, run `curl -fsS http://services-<account>.alwaysdata.net:8301/api/health` while the staging API runs. Expected: the health JSON. This is how Task 3 checks health during `--maintenance-off`. If `curl` is missing, try `node -e` with `fetch` and write down which works.
-- [ ] **Step 6: Switch back.** `PATCH` the site with the fields from Step 1 (`type: "reverse_proxy"`, `url`, `addresses`, `ssl_force`). Check that `https://staging.padvinder.net/api/health` answers `200` and the certificate is still valid. Write down whether any field had to be sent again, and whether Alwaysdata's own error page showed at any moment.
-- [ ] **Step 7: Record.** Put the results in a comment on issue #94: the type and field names, the final `.htaccess`, the delay, the health command and any field to resend. The controller copies them into Tasks 2 and 3 before dispatching them.
+- [x] **Step 5: Check the service's own address from the server.** Over SSH, run `curl -fsS http://services-<account>.alwaysdata.net:8301/api/health` while the staging API runs. Expected: the health JSON. This is how Task 3 checks health during `--maintenance-off`. If `curl` is missing, try `node -e` with `fetch` and write down which works.
+- [x] **Step 6: Switch back.** `PATCH` the site with the fields from Step 1 (`type: "reverse_proxy"`, `url`, `addresses`, `ssl_force`). Check that `https://staging.padvinder.net/api/health` answers `200` and the certificate is still valid. Write down whether any field had to be sent again, and whether Alwaysdata's own error page showed at any moment.
+- [x] **Step 7: Record.** Put the results in a comment on issue #94: the type and field names, the final `.htaccess`, the delay, the health command and any field to resend. The controller copies them into Tasks 2 and 3 before dispatching them.
+
+**Results (maintainer, 17 December 2026): go.**
+
+- The staging site is `id` 1108610. The switch happens in place: the `id` stays the same, and there is no noticeable delay.
+- The maintenance fields are `{"type":"static","path":"/home/<account>/padvinder/<env>/maintenance/"}`, as in Step 3. Tasks 2 and 3 use them as proven.
+- The `.htaccess` from Step 2 works unchanged: status, headers, the JSON's content type and deep links. It is the final version, with no `ForceType` needed.
+- The health check without the public address works: `curl -fsS http://services-<account>.alwaysdata.net:<apiPort>/api/health` over SSH.
+- Switching back works with the fields of `proxySiteFields` (`type`, `addresses`, `ssl_force`, `url`).
+- The test folder `padvinder/staging/maintenance/` is still on the account. The first `--maintenance-on` overwrites its three files.
 
 ---
 
