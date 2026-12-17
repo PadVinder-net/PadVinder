@@ -135,6 +135,28 @@ test("a check queued without a connection shows Offline, and is sent when it is 
   expect(queue.items).toEqual([]);
 });
 
+test("a send answered with maintenance shows Onderhoud, and the next answer clears it", async () => {
+  mockFetch({
+    "POST /api/drain-checks": Response.json(
+      {
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "PadVinder is in maintenance.",
+        code: "maintenance",
+      },
+      { status: 503 },
+    ),
+  });
+  renderQueue("account-maintenance");
+  await act(() => queue.enqueue(checkItem("account-maintenance")));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Onderhoud"));
+  expect(screen.getByRole("status")).toHaveTextContent("1 controle nog te versturen");
+
+  mockFetch({ "POST /api/drain-checks": Response.json({}, { status: 201 }) });
+  act(() => window.dispatchEvent(new Event("online")));
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+});
+
 test("a refused check is listed with its reason and removed after the question", async () => {
   mockFetch({ "POST /api/drain-checks": safetyTestRequired() });
   renderQueue("account-refused");

@@ -19,6 +19,7 @@ import {
 } from "react";
 import type { RunningRoundResponse } from "@padvinder/contracts";
 import { useConnection } from "../../hooks/use-connection";
+import { reportServerAnswer } from "../../hooks/use-maintenance";
 import { ownRunningRound } from "../../screens/round/use-reopen-running-round";
 import { createFieldQueue, type FieldQueue } from "./field-queue";
 import { KEEP_SENT_DAYS, type FieldQueueItem, type SentCopy } from "./queue-item";
@@ -43,6 +44,7 @@ async function send(request: FieldQueueItem["request"]) {
         (body: unknown) => apiErrorCode(body),
         () => null,
       );
+  reportServerAnswer(response.status, code);
   return { status: response.status, code, answeredAt: answeredAtOf(response) };
 }
 
