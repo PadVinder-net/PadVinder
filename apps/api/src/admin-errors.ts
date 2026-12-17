@@ -5,8 +5,9 @@ import { apiError, type ApiError } from "./errors";
 /**
  * The API answer for an error of an administration function (`packages/db/src/admin.ts`).
  * `fields.email` names the request field that holds the address (default `email`), so the issue
- * points at it. `working_group_inactive` cannot come from a route that checks first: it is
- * rethrown, so a test sees a 500 and the mistake is found.
+ * points at it. `working_group_inactive` cannot come from a route that checks first, and
+ * `load_test_exists` comes only from the administration tool: they are rethrown, so a test sees a
+ * 500 and the mistake is found.
  */
 export function adminErrorToApiError(error: AdminError, fields: { email?: string } = {}): ApiError {
   const emailField = fields.email ?? "email";
@@ -57,6 +58,7 @@ export function adminErrorToApiError(error: AdminError, fields: { email?: string
     case "last_platform_admin":
       return apiError(409, apiErrorCodes.lastPlatformAdmin, "There is always a platform admin");
     case "working_group_inactive":
+    case "load_test_exists":
       throw error;
     default: {
       const unreachable: never = error.code;

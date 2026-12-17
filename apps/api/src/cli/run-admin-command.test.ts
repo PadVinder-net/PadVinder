@@ -15,7 +15,9 @@ import {
   workingGroups,
 } from "@padvinder/db";
 import { createTestDatabase, type TestDatabase } from "@padvinder/db/testing";
-import { runAdminCommand } from "./run-admin-command";
+import { createTestApp } from "../testing/login";
+import { testEnv } from "../test-env";
+import { runAdminCommand, type AdminDeps } from "./run-admin-command";
 
 let t: TestDatabase | undefined;
 let out: string[];
@@ -31,11 +33,14 @@ afterEach(async () => {
   await t?.drop();
 });
 
-const run = (...argv: string[]) =>
+const run = (...argv: string[]) => runWith({}, ...argv);
+
+const runWith = (env: AdminDeps["env"], ...argv: string[]) =>
   runAdminCommand(argv, {
     db: t!.db,
     out: (line) => out.push(line),
     err: (line) => err.push(line),
+    env,
   });
 
 async function addUser(email: string) {
@@ -524,4 +529,128 @@ test("the help lists the commands that redo deletions", async () => {
   await run("--help");
   expect(out.join("\n")).toContain("deleted-accounts-since --since <time>");
   expect(out.join("\n")).toContain("delete-account --user-id <id>");
+});
+
+const loadTestEnv = {
+  authSecret: testEnv.AUTH_SECRET,
+  environment: "development",
+  publicOrigin: testEnv.PUBLIC_ORIGIN,
+};
+
+type LoadTestOutput = {
+  organizationId: string;
+  transects: { transectId: string; drainIds: string[] }[];
+  users: { userId: string; cookie: string }[];
+};
+
+test.each([
+  ["production", { ...loadTestEnv, environment: "production" }],
+  ["an unset environment", { ...loadTestEnv, environment: undefined }],
+])("load-test-setup refuses in %s and writes nothing", async (_name, env) => {
+  expect(await runWith(env, "load-test-setup", "--users", "3")).toBe(1);
+  expect(err).toEqual([
+    "load-test-setup: Runs only when PADVINDER_ENVIRONMENT is staging or development.",
+  ]);
+  expect(out).toEqual([]);
+  expect(
+    await t!.db.select().from(organizations).where(eq(organizations.name, "LoadTest")),
+  ).toEqual([]);
+});
+
+test("load-test-setup prints the data with a cookie per user", async () => {
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "3")).toBe(0);
+  expect(err).toEqual([]);
+  expect(out).toHaveLength(1);
+  const printed = JSON.parse(out[0]!) as LoadTestOutput;
+  expect(printed.users).toHaveLength(3);
+  expect(printed.transects).toHaveLength(10);
+  for (const user of printed.users) {
+    expect(user.cookie.startsWith("padvinder.session_token=")).toBe(true);
+  }
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "3")).toBe(1);
+  expect(err).toEqual([
+    "load-test-setup: LoadTest data or loadtest-*@example.test accounts exist. Run load-test-teardown first; remove by hand an account that is a member elsewhere.",
+  ]);
+});
+
+test("a user from load-test-setup can start a round and record a check", async () => {
+  const ctx = await createTestApp();
+  try {
+    const code = await runAdminCommand(["load-test-setup", "--users", "1"], {
+      db: ctx.t.db,
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+      env: loadTestEnv,
+    });
+    expect(code).toBe(0);
+    const printed = JSON.parse(out[0]!) as LoadTestOutput;
+    const headers = { cookie: printed.users[0]!.cookie };
+    const transect = printed.transects[0]!;
+    const roundId = uuidv7();
+    const round = await ctx.app.inject({
+      method: "POST",
+      url: "/api/rounds",
+      headers,
+      payload: {
+        id: roundId,
+        transectId: transect.transectId,
+        startedAt: new Date().toISOString(),
+      },
+    });
+    expect(round.statusCode).toBe(201);
+    const check = await ctx.app.inject({
+      method: "POST",
+      url: "/api/drain-checks",
+      headers,
+      payload: {
+        id: uuidv7(),
+        drainId: transect.drainIds[0],
+        roundId,
+        observedAt: new Date().toISOString(),
+        location: null,
+        outcome: "empty",
+        failureReason: null,
+        failureText: null,
+        note: null,
+        animals: [],
+      },
+    });
+    expect(check.statusCode).toBe(201);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test.each([
+  ["production", { ...loadTestEnv, environment: "production" }],
+  ["an unset environment", { ...loadTestEnv, environment: undefined }],
+])("teardown refuses in %s", async (_name, env) => {
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "1")).toBe(0);
+  out = [];
+  expect(await runWith(env, "load-test-teardown")).toBe(1);
+  expect(err).toEqual([
+    "load-test-teardown: Runs only when PADVINDER_ENVIRONMENT is staging or development.",
+  ]);
+  expect(out).toEqual([]);
+  expect(
+    await t!.db.select().from(organizations).where(eq(organizations.name, "LoadTest")),
+  ).toHaveLength(1);
+});
+
+test("teardown twice prints unchanged", async () => {
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "2")).toBe(0);
+  out = [];
+  expect(await runWith(loadTestEnv, "load-test-teardown")).toBe(0);
+  expect(await runWith(loadTestEnv, "load-test-teardown")).toBe(0);
+  expect(err).toEqual([]);
+  expect(out).toEqual(["changed", "unchanged"]);
+  expect(
+    await t!.db.select().from(organizations).where(eq(organizations.name, "LoadTest")),
+  ).toEqual([]);
+  expect(await runWith(loadTestEnv, "load-test-setup", "--users", "2")).toBe(0);
+});
+
+test("the help lists load-test-teardown", async () => {
+  await run("--help");
+  expect(out.join("\n")).toContain("load-test-teardown");
 });
