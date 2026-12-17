@@ -5,6 +5,7 @@ import { ConnectionBar, connectionBarText } from "./connection-bar";
 
 const quiet = {
   online: true,
+  maintenance: false,
   waitingCount: 0,
   waitingCheckCount: 0,
   refusedCheckCount: 0,
@@ -113,4 +114,32 @@ test("offline and sending show their title and subtitle, without a button", () =
   expect(status).toHaveTextContent("Offline");
   expect(status).toHaveTextContent("1 controle nog te versturen");
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("maintenance shows Onderhoud with nothing waiting", () => {
+  expect(connectionBarText({ ...quiet, maintenance: true })).toEqual({
+    kind: "maintenance",
+    title: "Onderhoud",
+    subtitle: null,
+  });
+});
+
+test("maintenance shows the waiting checks", () => {
+  expect(
+    connectionBarText({ ...quiet, maintenance: true, waitingCount: 2, waitingCheckCount: 2 }),
+  ).toEqual({
+    kind: "maintenance",
+    title: "Onderhoud",
+    subtitle: "2 controles nog te versturen",
+  });
+});
+
+test("offline wins over maintenance", () => {
+  expect(connectionBarText({ ...quiet, online: false, maintenance: true })?.kind).toBe("offline");
+});
+
+test("refused wins over maintenance", () => {
+  expect(connectionBarText({ ...quiet, maintenance: true, refusedCheckCount: 1 })?.kind).toBe(
+    "refused",
+  );
 });

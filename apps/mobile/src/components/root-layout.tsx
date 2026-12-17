@@ -80,6 +80,7 @@ export function RootLayout() {
       <div ref={barRef} className="sticky top-0 z-20">
         <ConnectionBar
           online={online}
+          maintenance={false}
           waitingCount={waiting.length}
           waitingCheckCount={waiting.filter(isCheck).length}
           refusedCheckCount={refused.filter(isCheck).length}

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { apiErrorSchema } from "../../../packages/contracts/src/errors.ts";
 import { maintenanceFiles } from "./maintenance-files.ts";
 
 async function file(name: string) {
@@ -20,7 +21,8 @@ test("the page loads nothing from outside", async () => {
 });
 
 test("the JSON is a maintenance error", async () => {
-  expect(JSON.parse(await file("maintenance.json"))).toEqual({
+  const body = JSON.parse(await file("maintenance.json"));
+  expect(apiErrorSchema.parse(body)).toEqual({
     statusCode: 503,
     error: "Service Unavailable",
     message: "PadVinder is in maintenance.",

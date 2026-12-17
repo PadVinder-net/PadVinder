@@ -17,6 +17,8 @@ export const connectionMessage =
 export const logOutFailedMessage =
   "Uitloggen lukt nu niet. Controleer je verbinding en probeer het opnieuw.";
 
+export const maintenanceMessage = "Momenteel verrichten we onderhoud. De app is zo weer terug.";
+
 const loginErrorMessages: Record<LoginError, string> = {
   invalid_email: "Vul een geldig e-mailadres in.",
   wrong_code: "Deze code klopt niet. Kijk nog eens in je mail.",
@@ -25,6 +27,7 @@ const loginErrorMessages: Record<LoginError, string> = {
   too_many_codes: "Je hebt te vaak een code aangevraagd. Probeer het over een kwartier opnieuw.",
   too_many_codes_today: "Je hebt te vaak een code aangevraagd. Probeer het morgen opnieuw.",
   too_busy: "Het is nu erg druk. Probeer het over een paar minuten opnieuw.",
+  maintenance: maintenanceMessage,
   failed: connectionMessage,
 };
 
@@ -55,6 +58,7 @@ export function passkeyErrorMessage(error: PasskeyError): string {
 }
 
 const apiErrorMessages: Record<string, string> = {
+  maintenance: maintenanceMessage,
   too_many_requests: "Je hebt vandaag te vaak een aanmelding gestuurd. Probeer het morgen opnieuw.",
   already_decided: "Deze aanmelding is al behandeld.",
   last_platform_admin: "Je bent de enige hoofdbeheerder. Maak eerst iemand anders hoofdbeheerder.",

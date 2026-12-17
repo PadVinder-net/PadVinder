@@ -6,6 +6,7 @@ const meta = {
   component: ConnectionBar,
   args: {
     online: true,
+    maintenance: false,
     waitingCount: 0,
     waitingCheckCount: 0,
     refusedCheckCount: 0,
@@ -28,4 +29,8 @@ export const Refused: Story = { args: { refusedCheckCount: 2 } };
 export const Replaying: Story = { args: { replaying: true, replayCheckCount: 3 } };
 export const ReplayingOffline: Story = {
   args: { online: false, replaying: true, replayCheckCount: 3 },
+};
+export const Maintenance: Story = { args: { maintenance: true } };
+export const MaintenanceWaiting: Story = {
+  args: { maintenance: true, waitingCount: 2, waitingCheckCount: 2 },
 };
