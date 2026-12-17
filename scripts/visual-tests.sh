@@ -11,7 +11,7 @@
 set -euo pipefail
 
 # Keep the tag equal to the @playwright/test version; scripts/playwright-version.test.ts checks it.
-image="mcr.microsoft.com/playwright:v1.65.1-noble"
+image="mcr.microsoft.com/playwright:v1.65.2-noble"
 pnpm_version="12.21.0"
 screenshots="packages/ui/src/__screenshots__"
 attachments="packages/ui/.vitest"
