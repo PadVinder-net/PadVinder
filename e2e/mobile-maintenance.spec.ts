@@ -31,12 +31,14 @@ test.describe("the maintenance site in Apache", () => {
     const api = await request.get(`${server.origin}/api/health`);
     expect(api.status()).toBe(503);
     expect(api.headers()["retry-after"]).toBe("300");
+    expect(api.headers()["cache-control"]).toContain("no-store");
     expect(api.headers()["content-type"]).toContain("application/json");
     expect(await api.json()).toMatchObject({ code: "maintenance" });
 
     const page = await request.get(`${server.origin}/app/kaart`);
     expect(page.status()).toBe(503);
     expect(page.headers()["retry-after"]).toBe("300");
+    expect(page.headers()["cache-control"]).toContain("no-store");
     expect(page.headers()["content-type"]).toContain("text/html");
     expect(await page.text()).toContain("Momenteel verrichten we onderhoud.");
   });

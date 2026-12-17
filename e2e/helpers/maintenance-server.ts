@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { maintenanceFiles } from "../../infra/alwaysdata/src/maintenance-files.ts";
 
-// Apache 2.4 as on Alwaysdata. The stock configuration with mod_rewrite loaded and .htaccess
-// files allowed in the document root, so the site's own .htaccess decides every answer.
+// Apache 2.4 as on Alwaysdata. The stock configuration already loads mod_headers; this loads
+// mod_rewrite too and allows .htaccess files in the document root, so the site's own .htaccess
+// decides every answer.
 const IMAGE = "httpd:2.4-alpine";
 const CONFIGURE = [
   "sed -i",
   "-e 's|^#LoadModule rewrite_module|LoadModule rewrite_module|'",
-  "-e 's|^LoadModule headers_module|LoadModule headers_module|'",
   "-e '/<Directory \"\\/usr\\/local\\/apache2\\/htdocs\">/,/<\\/Directory>/ s|AllowOverride None|AllowOverride All|'",
   "/usr/local/apache2/conf/httpd.conf",
   "&& exec httpd-foreground",
