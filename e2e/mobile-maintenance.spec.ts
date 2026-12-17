@@ -35,6 +35,11 @@ test.describe("the maintenance site in Apache", () => {
     expect(api.headers()["content-type"]).toContain("application/json");
     expect(await api.json()).toMatchObject({ code: "maintenance" });
 
+    // Field writes are POSTs.
+    const write = await request.post(`${server.origin}/api/drain-checks`, { data: {} });
+    expect(write.status()).toBe(503);
+    expect(await write.json()).toMatchObject({ code: "maintenance" });
+
     const page = await request.get(`${server.origin}/app/kaart`);
     expect(page.status()).toBe(503);
     expect(page.headers()["retry-after"]).toBe("300");
@@ -54,7 +59,7 @@ test("an open app shows Onderhoud", async ({ page, context }) => {
   await expect(page.getByRole("link", { name: "Meer" })).toBeVisible();
   await expect(page.getByText("Onderhoud")).toHaveCount(0);
 
-  // From here on every request to /api gets the maintenance site's answer, as during a deploy.
+  // From here on every request to /api gets the maintenance site's answer, as during maintenance.
   await page.route("**/api/**", (route) =>
     route.fulfill({
       status: 503,

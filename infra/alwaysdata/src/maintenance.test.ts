@@ -167,6 +167,28 @@ test("public check fails leaves services on", async () => {
   const error = await failureOf(turnMaintenanceOn(options()));
   expect(error.message).toContain("https://staging.padvinder.net/api/health");
   expect(error.message).toContain("HTTP 502");
+  expect(error.message).toContain("The site was switched back to the API; the services still run.");
+  expect(staging()).toEqual([false, false]);
+  expect(siteFieldsOf(proxySiteFields(account, "staging"))).toEqual(
+    proxySiteFields(account, "staging"),
+  );
+});
+
+test("public check fails and switching back fails too", async () => {
+  publicAnswer = () => new Response("Bad Gateway", { status: 502 });
+  let siteUpdates = 0;
+  const failing: AlwaysdataApi = {
+    ...api,
+    update: async (kind, id, patch) => {
+      if (kind === "site" && ++siteUpdates > 1) throw new Error("Alwaysdata is down.");
+      return api.update(kind, id, patch);
+    },
+  };
+  const error = await failureOf(turnMaintenanceOn(options({ api: failing })));
+  expect(error.message).toContain("HTTP 502");
+  expect(error.message).toContain("Alwaysdata is down.");
+  expect(error.message).toContain("run --maintenance-off");
+  expect(stagingSite().type).toBe("static");
   expect(staging()).toEqual([false, false]);
 });
 

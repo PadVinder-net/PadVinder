@@ -197,7 +197,24 @@ export async function turnMaintenanceOn(options: MaintenanceOptions): Promise<vo
       ? "Switched the site to the maintenance page."
       : "The site already shows the maintenance page.",
   );
-  await checkPublicAddress(options, "maintenance");
+  try {
+    await checkPublicAddress(options, "maintenance");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    try {
+      await setSiteFields(api, env, proxySiteFields(account, env));
+    } catch (switchBackError) {
+      const switchBack =
+        switchBackError instanceof Error ? switchBackError.message : String(switchBackError);
+      throw new Error(
+        `${reason} Switching the site back failed too: ${switchBack} The site may still show the maintenance folder: run --maintenance-off.`,
+        { cause: error },
+      );
+    }
+    throw new Error(`${reason} The site was switched back to the API; the services still run.`, {
+      cause: error,
+    });
+  }
   log("The public address answers with the maintenance page.");
   const services = await setServicesEnabled(api, env, false);
   log(`Disabled ${String(services.api.annotation)} and ${String(services.worker.annotation)}.`);
