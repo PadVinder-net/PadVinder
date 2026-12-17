@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router";
 import { useFieldQueue } from "../lib/field-queue/field-queue-provider";
 import type { FieldQueueItem } from "../lib/field-queue/queue-item";
-import { useMaintenance } from "../hooks/use-maintenance";
+import { useMaintenance, useMaintenanceRecheck } from "../hooks/use-maintenance";
 
 function isCheck(item: FieldQueueItem): boolean {
   return item.kind.startsWith("drainCheck.");
@@ -74,6 +74,7 @@ export function RootLayout() {
   const [showRefused, setShowRefused] = useState(false);
   const barRef = useConnectionBarHeight();
   const maintenance = useMaintenance();
+  useMaintenanceRecheck(maintenance);
   // Closed once nothing is refused, so a later refusal does not open the sheet by itself.
   if (showRefused && refused.length === 0) setShowRefused(false);
   return (

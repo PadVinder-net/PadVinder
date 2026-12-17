@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { RootLayout } from "../../components/root-layout";
+import { reportServerAnswer } from "../../hooks/use-maintenance";
 import { FieldQueueProvider, useFieldQueue } from "./field-queue-provider";
 import { createCheckItem, removeCheckItem, stopRoundItem } from "./field-writes";
 import { KEEP_SENT_DAYS, type SentCopy } from "./queue-item";
@@ -46,6 +47,7 @@ const safetyTestRequired = () =>
   );
 
 afterEach(() => {
+  reportServerAnswer(200, null);
   window.dispatchEvent(new Event("online"));
   captureHandledError.mockReset();
   storeFault.open = null;
