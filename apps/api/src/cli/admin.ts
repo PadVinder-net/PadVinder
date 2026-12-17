@@ -1,5 +1,6 @@
 /**
- * The maintainer's tool for organizations, working groups and roles. It needs only DATABASE_URL:
+ * The maintainer's tool for organizations, working groups and roles. It needs DATABASE_URL;
+ * `load-test-setup` also reads AUTH_SECRET, PADVINDER_ENVIRONMENT and PUBLIC_ORIGIN:
  *
  *   node --env-file=release.env --env-file=../../.env api/dist/admin.js list
  *
@@ -38,6 +39,11 @@ async function main(): Promise<number> {
       db,
       out: (line) => console.log(line),
       err: (line) => console.error(line),
+      env: {
+        authSecret: process.env.AUTH_SECRET,
+        environment: process.env.PADVINDER_ENVIRONMENT,
+        publicOrigin: process.env.PUBLIC_ORIGIN,
+      },
     });
   } catch (error) {
     console.error(describe(error));

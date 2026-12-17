@@ -459,6 +459,40 @@ NODEJS_VERSION=24 node --env-file=release.env --env-file=../../.env api/dist/adm
 
   - **Server commands of the runbook** (steps 3, 7, 8 and 9): over SSH, from the release directory, as in "Administration tool": `ssh <account>@ssh-<account>.alwaysdata.net`, `cd padvinder/<env>/current`, then the runbook's command with `NODEJS_VERSION=24` in front and `../../.env` as the env file, for example `NODEJS_VERSION=24 node --env-file=release.env --env-file=../../.env api/dist/admin.js mark-restored --backup-taken-at <time>`.
 
+### Load test
+
+`pnpm infra:load-test --environment staging` simulates up to 100 volunteers at once against staging (issue #93; the design is `docs/superpowers/specs/2026-12-11-load-test-design.md`). It never runs against production: the script refuses `--environment production`, and the administration commands it uses refuse unless `PADVINDER_ENVIRONMENT` is `staging` or `development`.
+
+**When.** In a quiet window, outside the season (not between the feature freeze around 1 February and the end of the migration), and announced to whoever uses staging then. A full run takes about 25 minutes. Not while a deploy of staging runs: a restart closes every event stream and spoils the numbers.
+
+**The command.** From the maintainer's laptop, with the same environment variables as a local deploy (`ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_KEY`, `SSH_KNOWN_HOSTS_FILE`, and `DEPLOY_SSH_KEY_FILE` or `DEPLOY_SSH_AGENT_SOCK`, see "Running locally"):
+
+```sh
+pnpm infra:load-test --environment staging                                   # the full run, 100 users
+pnpm infra:load-test --environment staging --users 4 --steps 2,4 --step-minutes 1 --check-interval-s 2   # a short dry run first
+```
+
+`--help` is not an option; an unknown option prints the usage with every option and its default. The pass criteria are options too (`--write-p95-ms`, `--map-p95-ms`, `--max-ms`). The result goes to `--out`, by default a new temp directory, whose path the last lines print.
+
+**What it does to staging.**
+
+1. Over SSH, in `padvinder/staging/current`, it runs `api/dist/admin.js load-test-setup --users <n>`: the organization `LoadTest` with one working group, 10 drain routes of 12 made-up drains in a made-up area, and the users `loadtest-<i>@example.test` with a safety clearance and a session each, without audit entries. Its output holds a session cookie per user; the script keeps them in memory only and never prints them.
+2. The phases, against `https://staging.padvinder.net`, as the app does it: 0 baseline (3 minutes, nobody), 1 ramp (10, 25, 50 and 100 users open the app and keep the event stream open, 3 minutes per step), 2 evening start (every user starts a round, spread over 2 minutes), 3 rounds (12 drain checks per user, 10 s apart with ±3 s jitter, about 5% of them sent twice with the same ID, then stop), 4 cool-down (the apps close, 3 minutes).
+3. It reads every round back and checks that each drain check sent is stored exactly once.
+4. It writes `result.json` and `result.md`, then runs `load-test-teardown`, which removes the `LoadTest` organization, everything under it and its accounts. Teardown also runs after a failure or Ctrl-C (one Ctrl-C; wait for the line `Teardown: changed`).
+
+A failed action of one user (a round that does not start) is counted and stops only that user. When setup says LoadTest data exists, the script stops before any phase and does not tear down, because that data may belong to a run still going: when no other run is going, run `load-test-teardown` by hand from `padvinder/staging/current` (see "Administration tool"), then start again. When teardown itself fails, the script says so; run it by hand the same way.
+
+**Reading the result.** `result.md` has the verdict for response times and losses (p95 under 1000 ms for each write, p95 under 2000 ms for `GET /api/map`, no request over 5000 ms, no 4xx, 5xx or timeout, every check stored once), a table per endpoint, the event stream reconnects per phase, and the window of every phase in UTC. Memory and CPU are judged in Sentry by hand, over those windows: project `padvinder-server`, environment `staging`, the gauges `process.memory.rss`, `process.cpu.utilization` and `process.event_loop.delay_p99`, split by the tag `service` (`api`, `worker`); and production's `api` and `worker` at rest, in the same window. The per-user figures (spec section 3, "Per-user figures"), which `result.md` repeats with the run's numbers filled in:
+
+- RAM per open app = (RSS of `api` at the end of the ramp − RSS in the baseline) ÷ the number of users.
+- CPU per drain check = extra CPU-seconds of `api` in phase 3 (its utilization above the baseline, times the phase's seconds) ÷ the number of checks.
+- CPU per user at the real pace (one check per 10 minutes) = CPU per drain check ÷ 600 s.
+
+The memory and CPU criteria (spec section 4): staging `api` RSS at the end of the ramp, plus staging `worker` and production's processes at rest, under 800 MB; `api` CPU utilization under 0.7 in phase 2 and event-loop delay p99 under 200 ms; in the cool-down, RSS back to within 20% of the baseline.
+
+**Where the result goes** (spec section 5): a row "100 volunteers at once" in "Verification" below, with the date, the commit, RAM per app, CPU per check, the p95s and the verdict; the summary as a comment on issue #93; the open point about four processes in 1 GB in `AGENTS.md` updated with the outcome. Each criterion that fails becomes its own issue, linked from #93. `result.json` and `result.md` hold no cookie, email address or coordinate, but stay out of the repository.
+
 ### Rotation schedule
 
 | Secret                                                        | Why                                                                                                                | When                                                                                                                                                                                         |
