@@ -2,6 +2,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createAlwaysdataApi, type AlwaysdataApi } from "../api.ts";
+import type { Remote } from "../remote.ts";
+import { proxySiteFields } from "../resources.ts";
 import { startFakeAlwaysdata, type FakeAlwaysdata } from "../testing/fake-api.ts";
 import { parseServicesArgs, runServices } from "./services.ts";
 
@@ -29,6 +31,7 @@ beforeEach(() => {
     { id: 1, annotation: "padvinder-api (staging)", is_disabled: true },
     { id: 2, annotation: "padvinder-worker (staging)", is_disabled: true },
   ]);
+  fake.resources.set("site", [{ id: 7, ...proxySiteFields(account, "staging") }]);
   output = [];
 });
 
@@ -83,14 +86,85 @@ test("an IP address in an error shows as <ip>", async () => {
   expect(output.join("\n")).toContain("connect ECONNREFUSED <ip>:443");
 });
 
+const stubRemote: Remote = {
+  exec: async () => ({ stdout: '{"status":"ok"}\n', stderr: "" }),
+  writeFile: async () => {},
+  upload: async () => {
+    throw new Error("not used");
+  },
+};
+const maintenanceFetch = (async () =>
+  Response.json({ code: "maintenance" }, { status: 503 })) as typeof fetch;
+
+test("--maintenance-on switches the site and turns the services off", async () => {
+  fake.resources.get("service")!.forEach((service) => (service.is_disabled = false));
+  const code = await runServices({
+    args: parseServicesArgs(["--environment", "staging", "--maintenance-on"]),
+    config: { environment: "staging", account, apiKey },
+    api,
+    remote: stubRemote,
+    fetch: maintenanceFetch,
+    print: (line) => output.push(line),
+  });
+  expect(code).toBe(0);
+  expect(output.at(-1)).toBe(
+    "Maintenance is on for staging: the site shows the maintenance page and the services are off.",
+  );
+  expect(fake.resources.get("site")![0]!.type).toBe("static");
+  expect(fake.resources.get("service")!.map((s) => s.is_disabled)).toEqual([true, true]);
+  expect(output.join("\n")).not.toContain(account);
+});
+
+test("a failing --maintenance-off exits 1 with a redacted Failed: line", async () => {
+  const code = await runServices({
+    args: parseServicesArgs(["--environment", "staging", "--maintenance-off"]),
+    config: { environment: "staging", account, apiKey },
+    api,
+    remote: {
+      ...stubRemote,
+      exec: async () => {
+        throw new Error(`ssh ${account}@192.0.2.10: Permission denied`);
+      },
+    },
+    fetch: maintenanceFetch,
+    print: (line) => output.push(line),
+    maintenance: { timeoutMs: 20, intervalMs: 5 },
+  });
+  expect(code).toBe(1);
+  const failed = output.find((line) => line.startsWith("Failed: "));
+  expect(failed).toContain("ssh <account>@<ip>: Permission denied");
+  expect(output.join("\n")).not.toContain(account);
+  expect(fake.resources.get("site")![0]!.type).toBe("reverse_proxy");
+});
+
+test("--maintenance-on without SSH settings fails before any change", async () => {
+  const code = await runServices({
+    args: parseServicesArgs(["--environment", "staging", "--maintenance-on"]),
+    config: { environment: "staging", account, apiKey },
+    api,
+    print: (line) => output.push(line),
+  });
+  expect(code).toBe(1);
+  expect(output.join("\n")).toMatch(/Failed: .*SSH/);
+  expect(writes()).toEqual([]);
+});
+
 test("parseServicesArgs needs exactly one action", () => {
   expect(parseServicesArgs(["--environment", "production", "--restart"])).toEqual({
     environment: "production",
     action: "restart",
   });
+  expect(parseServicesArgs(["--environment", "staging", "--maintenance-on"]).action).toBe(
+    "maintenance-on",
+  );
+  expect(parseServicesArgs(["--environment", "staging", "--maintenance-off"]).action).toBe(
+    "maintenance-off",
+  );
   for (const bad of [
     [],
     ["--environment", "staging"],
+    ["--environment", "staging", "--maintenance-on", "--maintenance-off"],
+    ["--environment", "staging", "--maintenance-on", "--restart"],
     ["--environment", "staging", "--enable", "--disable"],
     ["--environment", "test", "--enable"],
     ["--environment", "staging", "--enable", "extra"],

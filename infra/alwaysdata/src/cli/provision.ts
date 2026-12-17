@@ -26,7 +26,13 @@ import {
 import { applyPlan, findMainSshUserId, planResources, type PlannedChange } from "../reconcile.ts";
 import { redactForLog } from "../redact.ts";
 import { createSshRemote, type Remote } from "../remote.ts";
-import { desiredResources, mainSshUserIdentity, type DesiredResource } from "../resources.ts";
+import { inMaintenanceMessage, isMaintenanceOn } from "../maintenance.ts";
+import {
+  desiredResources,
+  mainSshUserIdentity,
+  siteIdentity,
+  type DesiredResource,
+} from "../resources.ts";
 
 export type ProvisionArgs = {
   environment: EnvironmentName;
@@ -283,6 +289,19 @@ export async function runProvision(input: {
     const plan = await planResources(api, desired, { rotatePassword: args.rotatePassword });
     print(`Plan for ${env}:`);
     for (const line of formatPlan(plan)) print(`  ${line}`);
+
+    // Applying would switch the site back to the API in the middle of maintenance.
+    const site = (await api.list("site")).find((resource) =>
+      matchesIdentity(resource, siteIdentity(env)),
+    );
+    if (site !== undefined && isMaintenanceOn(site)) {
+      const message = inMaintenanceMessage(env, "provisioning");
+      if (args.apply) {
+        print(message);
+        return 1;
+      }
+      print(`Warning: ${message}`);
+    }
 
     if (plan.some((change) => change.action === "conflict")) {
       print("The plan has conflicts. Nothing was changed; resolve them in the Alwaysdata panel.");

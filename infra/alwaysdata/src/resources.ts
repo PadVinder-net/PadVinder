@@ -110,20 +110,43 @@ export function siteAddress(host: string): string {
   return host.endsWith("/") ? host : `${host}/`;
 }
 
+// Alwaysdata stores a site address as host plus path, the root being `/`: it returns
+// `staging.padvinder.net/` for `staging.padvinder.net` (22 November 2026). Send and match
+// that form, so the site is found and its addresses compare equal.
+const siteAddresses = (env: EnvironmentName) => environments[env].addresses.map(siteAddress);
+
+/** How an environment's site is found: by its first address. */
+export function siteIdentity(env: EnvironmentName): Identity {
+  const [firstAddress] = siteAddresses(env);
+  if (firstAddress === undefined) throw new Error(`The ${env} environment has no address`);
+  return { field: "addresses", value: firstAddress };
+}
+
+/**
+ * The site's fields as provisioning sets them: a reverse proxy to the API service. Turning
+ * maintenance off sets them again.
+ */
+export function proxySiteFields(account: string, env: EnvironmentName): Record<string, unknown> {
+  return {
+    type: "reverse_proxy",
+    // UNVERIFIED: whether the API keeps the order; lists of plain values are compared as
+    // sets, so another order is not a change.
+    addresses: siteAddresses(env),
+    ssl_force: true,
+    // The reverse proxy's target is `url`: the API rejects a reverse_proxy site without it
+    // (22 November 2026). UNVERIFIED: whether the proxy accepts the services hostname
+    // (services are reachable over IPv6 only).
+    url: `http://services-${account}.alwaysdata.net:${environments[env].apiPort}`,
+  };
+}
+
 export function desiredResources(
   account: string,
   env: EnvironmentName,
   { databasePassword, mainSshUserId }: DesiredResourcesInput,
 ): DesiredResource[] {
-  const environment = environments[env];
   const directory = environmentDirectory(env);
   const database = databaseName(account, env);
-  // Alwaysdata stores a site address as host plus path, the root being `/`: it returns
-  // `staging.padvinder.net/` for `staging.padvinder.net` (22 November 2026). Send and match
-  // that form, so the site is found and its addresses compare equal.
-  const siteAddresses = environment.addresses.map(siteAddress);
-  const [firstAddress] = siteAddresses;
-  if (firstAddress === undefined) throw new Error(`The ${env} environment has no address`);
 
   const service = (program: ServiceProgram): DesiredResource => {
     const annotation = serviceAnnotation(program, env);
@@ -187,18 +210,8 @@ export function desiredResources(
       // Found by its first address: the API does not keep the `name` sent on create (22
       // November 2026, `--inspect`), so a name would neither find the site nor stay equal.
       // No name is sent at all.
-      identity: { field: "addresses", value: firstAddress },
-      fields: {
-        type: "reverse_proxy",
-        // UNVERIFIED: whether the API keeps the order; lists of plain values are compared as
-        // sets, so another order is not a change.
-        addresses: siteAddresses,
-        ssl_force: true,
-        // The reverse proxy's target is `url`: the API rejects a reverse_proxy site without it
-        // (22 November 2026). UNVERIFIED: whether the proxy accepts the services hostname
-        // (services are reachable over IPv6 only).
-        url: `http://services-${account}.alwaysdata.net:${environment.apiPort}`,
-      },
+      identity: siteIdentity(env),
+      fields: proxySiteFields(account, env),
     },
     service("api"),
     service("worker"),

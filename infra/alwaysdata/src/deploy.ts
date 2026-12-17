@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { AlwaysdataApi } from "./api.ts";
 import { environmentDirectory, type EnvironmentName } from "./environments.ts";
 import { checkHealth, type HealthCheckOptions } from "./health-check.ts";
+import { assertNotInMaintenance } from "./maintenance.ts";
 import type { Remote } from "./remote.ts";
 import { enableDisabledServices, findServices, restartServices } from "./services.ts";
 
@@ -206,6 +207,7 @@ export async function deploy(options: DeployOptions): Promise<void> {
   log(
     `Found services ${String(services.api.annotation)} and ${String(services.worker.annotation)}`,
   );
+  await assertNotInMaintenance(api, env, "a deploy");
   const state = readMarked((await remote.exec(commands.prepare(dir, env, name))).stdout);
   const currentTarget = state.get("current")?.at(-1);
   const previousName =
