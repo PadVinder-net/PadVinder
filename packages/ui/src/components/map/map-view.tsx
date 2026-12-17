@@ -3,7 +3,6 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import {
-  AttributionControl,
   Map,
   NavigationControl,
   type MapLayerMouseEvent,
@@ -11,6 +10,7 @@ import {
 } from "react-map-gl/maplibre";
 import { cn } from "../../lib/utils";
 import { MAP_LOCALE, defaultMapStyleUrl } from "./base-map";
+import { MapAttribution, useMapAttributions } from "./map-attribution";
 import { MapControlPortal } from "./map-control-portal";
 import { MAP_HIT_LAYER_IDS, MAP_TAP_BOX_PX, pickTapTarget, targetFromFeatures } from "./layers";
 import { MapCompass } from "./map-compass";
@@ -255,6 +255,7 @@ export function MapView({
     const container = target.getContainer();
     setSize({ width: container.clientWidth, height: container.clientHeight });
   };
+  const attributions = useMapAttributions(map);
   const limits = confineTo && size ? confineLimits(confineTo, size.width, size.height) : undefined;
 
   return (
@@ -360,7 +361,11 @@ export function MapView({
             selected={selected}
           />
         )}
-        <AttributionControl position="bottom-right" compact={false} />
+        {/* First, so the other bottom right controls stack above it. MapLibre's class gives it
+            the look of MapLibre's own attribution. */}
+        <MapControlPortal position="bottom-right" className="maplibregl-ctrl-attrib">
+          <MapAttribution attributions={attributions} />
+        </MapControlPortal>
         {(phone || controls) && (
           <MapControlPortal position="bottom-right">
             <div className="flex flex-col items-end gap-2">

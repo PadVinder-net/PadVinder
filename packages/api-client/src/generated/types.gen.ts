@@ -812,6 +812,21 @@ export type RunningRoundResponseInput = {
     } | null;
 };
 
+export type TransectRoundListItemInput = {
+    id: string;
+    startedAt: string;
+    endedAt: string | null;
+    endedBy: 'person' | 'system';
+    person: CheckPersonInput;
+    drainCount: number;
+    failedCount: number;
+};
+
+export type TransectRoundListResponseInput = {
+    rounds: Array<TransectRoundListItemInput>;
+    nextCursor: string | null;
+};
+
 export type PassSafetyTestRequestInput = {
     id: string;
     testVersion: number;
@@ -1720,6 +1735,21 @@ export type RunningRoundResponse = {
         lastActivityAt: string;
         transectName: string;
     } | null;
+};
+
+export type TransectRoundListItem = {
+    id: string;
+    startedAt: string;
+    endedAt: string | null;
+    endedBy: 'person' | 'system';
+    person: CheckPerson;
+    drainCount: number;
+    failedCount: number;
+};
+
+export type TransectRoundListResponse = {
+    rounds: Array<TransectRoundListItem>;
+    nextCursor: string | null;
 };
 
 export type PassSafetyTestRequest = {
@@ -3937,6 +3967,47 @@ export type GetRunningRoundResponses = {
 };
 
 export type GetRunningRoundResponse = GetRunningRoundResponses[keyof GetRunningRoundResponses];
+
+export type ListTransectRoundsData = {
+    body?: never;
+    path: {
+        transectId: string;
+    };
+    query?: {
+        cursor?: string;
+    };
+    url: '/api/transects/{transectId}/rounds';
+};
+
+export type ListTransectRoundsErrors = {
+    /**
+     * Default Response
+     */
+    400: ApiError;
+    /**
+     * Default Response
+     */
+    401: ApiError;
+    /**
+     * Default Response
+     */
+    403: ApiError;
+    /**
+     * Default Response
+     */
+    404: ApiError;
+};
+
+export type ListTransectRoundsError = ListTransectRoundsErrors[keyof ListTransectRoundsErrors];
+
+export type ListTransectRoundsResponses = {
+    /**
+     * Default Response
+     */
+    200: TransectRoundListResponse;
+};
+
+export type ListTransectRoundsResponse = ListTransectRoundsResponses[keyof ListTransectRoundsResponses];
 
 export type RecordDrainCheckData = {
     body: CreateDrainCheckRequestInput;

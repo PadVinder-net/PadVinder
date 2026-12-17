@@ -295,6 +295,7 @@ const newActions = [
   "drainCheck.record",
   "drainCheck.change",
   "drainCheck.list",
+  "round.list",
   "safetyTest.pass",
   "contact.view",
 ] as const;
@@ -867,6 +868,22 @@ describe("round and drain check permissions", () => {
     }
   });
 
+  test("round.list: coordinators, admins and platform admins; volunteers 403", () => {
+    const expected = {
+      platformAdmin: "allowed",
+      organizationAdmin: "allowed",
+      coordinator: "allowed",
+      volunteer: "forbidden",
+      volunteerOtherGroup: "forbidden",
+      coordinatorOtherOrganization: "hidden",
+      adminOtherOrganization: "hidden",
+      applicant: "hidden",
+    } as const;
+    for (const [who, decision] of Object.entries(expected)) {
+      expect(decide(actors[who as Who], { action: "round.list", target: org }), who).toBe(decision);
+    }
+  });
+
   test("every new permission needs no passkey", () => {
     const permissions: Permission[] = [
       start(target, NOW),
@@ -876,6 +893,7 @@ describe("round and drain check permissions", () => {
       { action: "drainCheck.change", ownerId: "u-1" },
       { action: "safetyTest.pass" },
       { action: "drainCheck.list", target: org },
+      { action: "round.list", target: org },
     ];
     for (const permission of permissions) {
       expect(requiredConfirmation(permission), permission.action).toBe("none");

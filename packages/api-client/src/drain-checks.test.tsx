@@ -9,6 +9,7 @@ import {
   getRoundQueryKey,
   getRunningRoundQueryKey,
   listDrainsQueryKey,
+  listTransectRoundsInfiniteQueryKey,
 } from "./generated/@tanstack/react-query.gen";
 import {
   forgetRunningRound,
@@ -126,17 +127,21 @@ test("a 404 on a round is final", async () => {
   expect(calls).toHaveLength(1);
 });
 
-test("refetchRounds refetches the round detail and the running round, nothing else", () => {
+test("refetchRounds refetches the round detail, the running round and the route's rounds, nothing else", () => {
   const queryClient = createTestQueryClient();
   const roundKey = getRoundQueryKey({ path: { roundId } });
   const runningKey = getRunningRoundQueryKey();
+  const listKey = listTransectRoundsInfiniteQueryKey({ path: { transectId: roundId } });
   const drainsKey = listDrainsQueryKey({ path: { organizationId } });
   const checkKey = getDrainCheckQueryKey({ path: { checkId } });
-  for (const key of [roundKey, runningKey, drainsKey, checkKey]) queryClient.setQueryData(key, {});
+  for (const key of [roundKey, runningKey, listKey, drainsKey, checkKey]) {
+    queryClient.setQueryData(key, {});
+  }
   void refetchRounds(queryClient);
   const invalidated = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
   expect(invalidated(roundKey)).toBe(true);
   expect(invalidated(runningKey)).toBe(true);
+  expect(invalidated(listKey)).toBe(true);
   expect(invalidated(drainsKey)).toBe(false);
   expect(invalidated(checkKey)).toBe(false);
 });

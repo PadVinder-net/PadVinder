@@ -186,7 +186,7 @@ function EditorBody({
   const onSaved = (saved: Transect) => {
     allowLeave.current = true;
     showToast(`Traject ${saved.name} is bewaard.`);
-    void navigate(`/transects/${saved.id}`);
+    void navigate(`/transects/${saved.id}/drains`);
   };
   const create = useCreateTransect({ onCreated: onSaved });
   const update = useUpdateTransect({ onSaved });
@@ -243,7 +243,9 @@ function EditorBody({
     }
   }
 
-  const back = transect ? `/transects/${transect.id}` : `/transects?organization=${organizationId}`;
+  const back = transect
+    ? `/transects/${transect.id}/drains`
+    : `/transects?organization=${organizationId}`;
   function cancel() {
     if (draft.dirty) setConfirmLeave(true);
     else leave();

@@ -187,11 +187,11 @@ test("a click on a row or on a line opens the transect", async () => {
   const user = userEvent.setup();
   const { router } = renderPortal("/transects");
   await user.click(await screen.findByRole("row", { name: /Rondje Noord/ }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t1"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t1/rounds"));
 
   await router.navigate("/transects");
   await user.click(await screen.findByRole("button", { name: "Traject t2" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t2"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/transects/t2/rounds"));
 });
 
 test("hovering a row accents its line, and hovering the line accents the row", async () => {

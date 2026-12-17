@@ -106,7 +106,7 @@ export function usePassSafetyTest({
 }
 
 /**
- * Refetches the round details and the running round. A query that `waitsForPasskey` is left
+ * Refetches the round details, the running round and the routes' lists of rounds. A query that `waitsForPasskey` is left
  * alone, so a live event does not open the confirmation again.
  */
 export function refetchRounds(queryClient: QueryClient): Promise<void> {
@@ -114,7 +114,9 @@ export function refetchRounds(queryClient: QueryClient): Promise<void> {
     predicate: (query) => {
       if (waitsForPasskey(query)) return false;
       const key = query.queryKey[0] as { _id?: string };
-      return key._id === "getRound" || key._id === "getRunningRound";
+      return (
+        key._id === "getRound" || key._id === "getRunningRound" || key._id === "listTransectRounds"
+      );
     },
   });
 }
