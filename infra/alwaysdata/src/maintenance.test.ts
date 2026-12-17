@@ -65,6 +65,7 @@ const remote: Remote = {
   async exec(command) {
     execCalls.push(command);
     timeline.push(`exec ${command}`);
+    if (command.startsWith("chmod ")) return { stdout: "", stderr: "" };
     if (command.includes("/api/health") && apiHealthy) {
       return {
         stdout: `welcome from a chatty shell\n${JSON.stringify({ status: "ok", commit: "abc" })}\n`,
@@ -152,6 +153,7 @@ test("on writes the folder, switches the site, checks, then disables the service
     "write padvinder/staging/maintenance/index.html",
     "write padvinder/staging/maintenance/.htaccess",
     "write padvinder/staging/maintenance/maintenance.json",
+    "exec chmod 755 -- 'padvinder/staging/maintenance'",
     "update site 7",
     "update service 1",
     "update service 2",
@@ -206,6 +208,7 @@ test("off enables, waits for health over SSH, then switches back", async () => {
     `exec ${healthCommand}`,
     "update site 7",
   ]);
+  expect(execCalls.filter((command) => command.startsWith("curl"))).toEqual([healthCommand]);
   expect(siteFieldsOf(proxySiteFields(account, "staging"))).toEqual(
     proxySiteFields(account, "staging"),
   );
@@ -218,10 +221,17 @@ test("unhealthy API keeps the page", async () => {
   expect(error.message).toContain(`services-${account}.alwaysdata.net:8301/api/health`);
   expect(error.message).toContain("connection refused");
   expect(stagingSite().type).toBe("static");
-  expect(execCalls.length).toBeGreaterThan(1);
+  expect(execCalls.filter((command) => command.startsWith("curl")).length).toBeGreaterThan(1);
 });
 
 test("off when off", async () => {
+  await turnMaintenanceOff(options());
+  expect(staging()).toEqual([false, false]);
+  // Only checks: no service PATCH, no restart, no site PATCH.
+  expect(timeline).toEqual([`exec ${healthCommand}`]);
+});
+
+test("off with the site proxying but a service off turns the services on", async () => {
   fake.resources.get("service")![0]!.is_disabled = true;
   await turnMaintenanceOff(options());
   expect(staging()).toEqual([false, false]);

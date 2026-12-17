@@ -13,6 +13,7 @@ const directory = "padvinder/staging/maintenance";
 
 let host: FakeHost;
 let fake: FakeAlwaysdata;
+const log: string[] = [];
 
 beforeAll(async () => {
   const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -33,7 +34,7 @@ afterAll(async () => {
 });
 
 test("maintenance on writes the three files to the host, also over an old folder", async () => {
-  await host.exec(`mkdir -p ${directory} && echo old > ${directory}/index.html`);
+  await host.exec(`mkdir -p -m 700 ${directory} && echo old > ${directory}/index.html`);
   const api = createAlwaysdataApi({
     apiKey: "test-key",
     account,
@@ -46,10 +47,11 @@ test("maintenance on writes the three files to the host, also over an old folder
     remote: host.remote,
     env: "staging",
     account,
-    log: (line) => console.log(`  maintenance: ${line}`),
+    log: (line) => log.push(line),
     fetch: (async () => Response.json({ code: "maintenance" }, { status: 503 })) as typeof fetch,
   });
 
+  expect((await host.exec(`stat -c %a ${directory}`)).trim()).toBe("755");
   expect(await host.exec(`ls -A ${directory}`)).toBe(".htaccess\nindex.html\nmaintenance.json\n");
   for (const file of await maintenanceFiles()) {
     expect(await host.exec(`cat ${directory}/${file.name}`)).toBe(file.content);
@@ -60,4 +62,5 @@ test("maintenance on writes the three files to the host, also over an old folder
     true,
     true,
   ]);
+  expect(log.at(-1)).toBe("Disabled padvinder-api (staging) and padvinder-worker (staging).");
 }, 120_000);

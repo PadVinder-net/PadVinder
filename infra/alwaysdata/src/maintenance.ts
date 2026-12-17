@@ -2,9 +2,9 @@ import { matchesIdentity, type AlwaysdataApi, type Resource } from "./api.ts";
 import { environmentDirectory, environments, type EnvironmentName } from "./environments.ts";
 import { maintenanceFiles } from "./maintenance-files.ts";
 import { sameValue } from "./reconcile.ts";
-import type { Remote } from "./remote.ts";
-import { proxySiteFields, siteIdentity } from "./resources.ts";
-import { restartServices, setServicesEnabled } from "./services.ts";
+import { shellQuote, type Remote } from "./remote.ts";
+import { proxySiteFields, serviceDisabledField, siteIdentity } from "./resources.ts";
+import { findServices, restartServices, setServicesEnabled } from "./services.ts";
 
 /**
  * Maintenance mode: the environment's site serves a static folder that answers 503 to
@@ -188,6 +188,8 @@ export async function turnMaintenanceOn(options: MaintenanceOptions): Promise<vo
   for (const file of await maintenanceFiles()) {
     await remote.writeFile(`${directory}/${file.name}`, file.content, 0o644);
   }
+  // writeFile makes a missing folder 700; the web server may not run as the account user.
+  await remote.exec(`chmod 755 -- ${shellQuote(directory)}`);
   log(`Wrote the maintenance page to ${directory}.`);
   const switched = await setSiteFields(api, env, maintenanceSiteFields(account, env));
   log(
@@ -204,15 +206,25 @@ export async function turnMaintenanceOn(options: MaintenanceOptions): Promise<vo
 /**
  * Turns maintenance off, in the spec's order: start the services, wait until the API is
  * healthy, then switch the site back. Leaves the services on, also when they were off before
- * maintenance, and leaves the folder for the next time. Safe to run again.
+ * maintenance, and leaves the folder for the next time. When maintenance is already off (the
+ * site proxies and both services are on) it only checks.
  */
 export async function turnMaintenanceOff(options: MaintenanceOptions): Promise<void> {
   const { api, env, account, log } = options;
-  const services = await setServicesEnabled(api, env, true);
-  await restartServices(api, services);
-  log(
-    `Enabled and restarted ${String(services.api.annotation)} and ${String(services.worker.annotation)}.`,
+  const site = await findSite(api, env);
+  const current = await findServices(api, env);
+  const running = [current.api, current.worker].every(
+    (service) => service[serviceDisabledField] !== true,
   );
+  if (isMaintenanceOn(site) || !running) {
+    const services = await setServicesEnabled(api, env, true);
+    await restartServices(api, services);
+    log(
+      `Enabled and restarted ${String(services.api.annotation)} and ${String(services.worker.annotation)}.`,
+    );
+  } else {
+    log("Maintenance is already off: only checking.");
+  }
   await checkServiceOverSsh(options);
   log("The API is healthy.");
   const switched = await setSiteFields(api, env, proxySiteFields(account, env));
