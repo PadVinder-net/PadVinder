@@ -1,0 +1,11 @@
+RewriteEngine On
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^ - [R=503,L]
+<If "%{REQUEST_URI} =~ m#^/api/#">
+  ErrorDocument 503 /maintenance.json
+</If>
+<Else>
+  ErrorDocument 503 /index.html
+</Else>
+Header always set Retry-After "300"
+Header always set Cache-Control "no-store"

@@ -274,3 +274,10 @@ test("a refused field write has a Dutch reason per code, and a general one for t
   expect(fieldWriteRefusalMessage(null)).toBe("PadVinder kon dit niet bewaren.");
   expect(fieldWriteRefusalMessage("toString")).toBe("PadVinder kon dit niet bewaren.");
 });
+
+test("the maintenance code has its Dutch text", () => {
+  expect(apiErrorMessage("maintenance")).toBe(
+    "Momenteel verrichten we onderhoud. De app is zo weer terug.",
+  );
+  expect(loginErrorMessage("maintenance")).toBe(apiErrorMessage("maintenance"));
+});

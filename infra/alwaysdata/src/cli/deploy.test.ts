@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest
 import { createAlwaysdataApi, type AlwaysdataApi } from "../api.ts";
 import type { InfraConfig } from "../config.ts";
 import type { Remote } from "../remote.ts";
+import { proxySiteFields } from "../resources.ts";
 import { startFakeAlwaysdata, type FakeAlwaysdata } from "../testing/fake-api.ts";
 import { parseDeployArgs, runDeploy, type DeployArgs } from "./deploy.ts";
 
@@ -92,6 +93,7 @@ beforeEach(async () => {
     { id: 1, annotation: "padvinder-api (staging)" },
     { id: 2, annotation: "padvinder-worker (staging)" },
   ]);
+  fake.resources.set("site", [{ id: 3, ...proxySiteFields(config.account, "staging") }]);
   workDir = await mkdtemp(join(tmpdir(), "padvinder-deploy-cli-"));
   output = [];
   remoteCalls = [];

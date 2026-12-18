@@ -1,5 +1,7 @@
 export type ConnectionBarCounts = {
   online: boolean;
+  /** True while the maintenance site answers instead of the API. */
+  maintenance: boolean;
   /** Every waiting item, rounds included. */
   waitingCount: number;
   waitingCheckCount: number;
@@ -14,7 +16,7 @@ export type ConnectionBarCounts = {
 export type ConnectionBarProps = ConnectionBarCounts & { onOpenRefused(): void };
 
 export type ConnectionBarText = {
-  kind: "offline" | "sending" | "refused";
+  kind: "offline" | "maintenance" | "sending" | "refused";
   title: string;
   subtitle: string | null;
 };
@@ -35,7 +37,9 @@ export function connectionBarText(counts: ConnectionBarCounts): ConnectionBarTex
   if (counts.refusedRoundCount > 0) {
     return { kind: "refused", title: "Je ronde is niet bewaard", subtitle: null };
   }
-  if (counts.online && counts.waitingCount === 0 && !counts.replaying) return null;
+  if (counts.online && !counts.maintenance && counts.waitingCount === 0 && !counts.replaying) {
+    return null;
+  }
   // While a replay runs the queue waits for its lock, so the replay's count is what moves.
   const subtitle = counts.replaying
     ? counts.replayCheckCount > 0
@@ -44,9 +48,26 @@ export function connectionBarText(counts: ConnectionBarCounts): ConnectionBarTex
     : counts.waitingCheckCount > 0
       ? checksText(counts.waitingCheckCount, "nog te versturen", "nog te versturen")
       : null;
-  return counts.online
-    ? { kind: "sending", title: "Versturen…", subtitle }
-    : { kind: "offline", title: "Offline", subtitle };
+  if (!counts.online) return { kind: "offline", title: "Offline", subtitle };
+  if (counts.maintenance) return { kind: "maintenance", title: "Onderhoud", subtitle };
+  return { kind: "sending", title: "Versturen…", subtitle };
+}
+
+function WrenchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-6 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6.001 6.001 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />
+    </svg>
+  );
 }
 
 function WifiOffIcon() {
@@ -92,12 +113,13 @@ export function ConnectionBar({ onOpenRefused, ...counts }: ConnectionBarProps) 
       ) : (
         <div
           className={
-            text.kind === "offline"
+            text.kind === "offline" || text.kind === "maintenance"
               ? "flex items-center gap-3 bg-foreground px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-background"
               : "flex items-center gap-3 bg-muted px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-foreground"
           }
         >
           {text.kind === "offline" ? <WifiOffIcon /> : null}
+          {text.kind === "maintenance" ? <WrenchIcon /> : null}
           <div className="flex flex-col">
             <span className="text-base font-semibold">{text.title}</span>
             {text.subtitle === null ? null : <span className="text-sm">{text.subtitle}</span>}

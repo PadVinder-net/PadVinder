@@ -7,6 +7,7 @@ import { createAlwaysdataApi, type AlwaysdataApi } from "./api.ts";
 import { deploy, pruneReleases, type DeployOptions } from "./deploy.ts";
 import { redact } from "./redact.ts";
 import type { Remote } from "./remote.ts";
+import { proxySiteFields } from "./resources.ts";
 import { startFakeAlwaysdata, type FakeAlwaysdata } from "./testing/fake-api.ts";
 
 const oldCommit = "a".repeat(40);
@@ -188,6 +189,10 @@ beforeEach(async () => {
     { id: 11, annotation: "padvinder-api (production)", is_disabled: false },
     { id: 12, annotation: "padvinder-worker (production)", is_disabled: false },
   ]);
+  fake.resources.set("site", [
+    { id: 31, ...proxySiteFields("acmecorp", "staging") },
+    { id: 32, ...proxySiteFields("acmecorp", "production") },
+  ]);
   server = {
     envFile: true,
     releases: new Map([[oldRelease, oldCommit]]),
@@ -210,6 +215,7 @@ test("runs upload, migrate, switch, restart, health, prune in this order", async
   await deploy(options());
   expect(timeline).toEqual([
     "list service",
+    "list site",
     `prepare ${newRelease}`,
     `upload ${envDir}/releases/${newRelease} from ${envDir}/releases/${oldRelease}`,
     `migrate ${newRelease}`,
@@ -249,6 +255,7 @@ test("a failed migration stops before the switch and removes the new release", a
   expect(error.message).toContain("relation already exists");
   expect(timeline).toEqual([
     "list service",
+    "list site",
     `prepare ${newRelease}`,
     `upload ${envDir}/releases/${newRelease} from ${envDir}/releases/${oldRelease}`,
     `migrate ${newRelease}`,
@@ -287,6 +294,7 @@ test("a failed health check switches back and restarts again", async () => {
   expect(error.message).toMatch(/database keeps the migrations of bbbbbbb/);
   expect(timeline).toEqual([
     "list service",
+    "list site",
     `prepare ${newRelease}`,
     `upload ${envDir}/releases/${newRelease} from ${envDir}/releases/${oldRelease}`,
     `migrate ${newRelease}`,
@@ -295,14 +303,14 @@ test("a failed health check switches back and restarts again", async () => {
     `update service 22 {"is_disabled":false}`,
     "restart 21",
     "restart 22",
-    ...timeline.slice(9, timeline.indexOf(`switch releases/${oldRelease}`)),
+    ...timeline.slice(10, timeline.indexOf(`switch releases/${oldRelease}`)),
     `switch releases/${oldRelease}`,
     "list service",
     "restart 21",
     "restart 22",
     "health",
   ]);
-  expect(timeline.slice(9, timeline.indexOf(`switch releases/${oldRelease}`))).toContain("health");
+  expect(timeline.slice(10, timeline.indexOf(`switch releases/${oldRelease}`))).toContain("health");
   expect(server.current).toBe(`releases/${oldRelease}`);
   // The failed release stays for inspection; the next prune removes it.
   expect(server.releases.has(newRelease)).toBe(true);
@@ -479,8 +487,9 @@ test("the first deploy (no previous release) fails without trying to roll back",
   expect(error.message).toMatch(
     /Deploy of bbbbbbb failed its health check\. There is no previous release to roll back to/,
   );
-  expect(timeline.slice(0, 3)).toEqual([
+  expect(timeline.slice(0, 4)).toEqual([
     "list service",
+    "list site",
     `prepare ${newRelease}`,
     `upload ${envDir}/releases/${newRelease}`,
   ]);
@@ -592,13 +601,13 @@ test("refuses a commit that is not a full SHA", async () => {
 test("refuses to overwrite an existing release", async () => {
   server.releases.set(newRelease, newCommit);
   await expect(deploy(options())).rejects.toThrow(/already exists/);
-  expect(timeline).toEqual(["list service", `prepare ${newRelease}`]);
+  expect(timeline).toEqual(["list service", "list site", `prepare ${newRelease}`]);
 });
 
 test("refuses to start without the env file", async () => {
   server.envFile = false;
   await expect(deploy(options())).rejects.toThrow(/\.env is missing/);
-  expect(timeline).toEqual(["list service", `prepare ${newRelease}`]);
+  expect(timeline).toEqual(["list service", "list site", `prepare ${newRelease}`]);
 });
 
 test("refuses to start when a service is missing", async () => {
@@ -607,10 +616,19 @@ test("refuses to start when a service is missing", async () => {
   expect(timeline).toEqual(["list service"]);
 });
 
+test("refuses during maintenance before any remote command", async () => {
+  fake.resources.get("site")![0]!.type = "static";
+  await expect(deploy(options())).rejects.toThrow(
+    "staging is in maintenance: a deploy would end it. Run pnpm infra:services --environment staging --maintenance-off first.",
+  );
+  expect(timeline).toEqual(["list service", "list site"]);
+  expect(execCalls).toEqual([]);
+});
+
 test("refuses a current link that points outside the releases", async () => {
   server.current = "/srv/elsewhere";
   await expect(deploy(options())).rejects.toThrow(/current points at "\/srv\/elsewhere"/);
-  expect(timeline).toEqual(["list service", `prepare ${newRelease}`]);
+  expect(timeline).toEqual(["list service", "list site", `prepare ${newRelease}`]);
 });
 
 const productionOptions = (overrides: Partial<DeployOptions> = {}) =>

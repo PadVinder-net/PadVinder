@@ -1,4 +1,4 @@
-import { createQueryClient } from "@padvinder/api-client";
+import { client, createQueryClient } from "@padvinder/api-client";
 import { reloadOnPreloadError, startBrowserMonitoring } from "@padvinder/ui";
 import * as Sentry from "@sentry/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ import { RootCrashBoundary } from "./components/crash";
 import { StagingRibbon } from "./components/staging-ribbon";
 import { VersionGate } from "./components/version-gate";
 import { appBasename, isDevCrashOutsideRouter, routes } from "./router";
+import { registerMaintenanceInterceptor } from "./lib/maintenance-interceptor";
 import { portalUrlForThisBrowser } from "./hooks/send-to-portal";
 import "./index.css";
 
@@ -34,6 +35,7 @@ if (forwardTo) {
     router: { useLocation, useNavigationType, createRoutesFromChildren, matchRoutes },
   });
   reloadOnPreloadError();
+  registerMaintenanceInterceptor(client);
   const queryClient = createQueryClient();
   const createRouter = monitoring
     ? Sentry.wrapCreateBrowserRouter(createBrowserRouter)

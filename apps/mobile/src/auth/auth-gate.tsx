@@ -1,4 +1,5 @@
 import {
+  apiErrorCode,
   deleteAccountMutationKey,
   logInWithCode,
   requestLoginCode,
@@ -6,7 +7,7 @@ import {
   useAuthGate,
   useMe,
 } from "@padvinder/api-client";
-import { AuthGateView, useBrowserMonitoringUser } from "@padvinder/ui";
+import { AuthGateView, maintenanceMessage, useBrowserMonitoringUser } from "@padvinder/ui";
 import { useMutationState } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { forgetRememberedViews } from "../screens/map/remembered-view";
@@ -92,7 +93,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <AuthGateView
         state={gate.state}
         onRetry={gate.retry}
-        failedText={offline ? OFFLINE_COLD_START_TEXT : undefined}
+        failedText={
+          offline
+            ? OFFLINE_COLD_START_TEXT
+            : apiErrorCode(me.error) === "maintenance"
+              ? maintenanceMessage
+              : undefined
+        }
         login={{
           requestLoginCode,
           logInWithCode,

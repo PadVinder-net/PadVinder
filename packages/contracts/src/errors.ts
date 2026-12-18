@@ -65,6 +65,8 @@ export const apiErrorCodes = {
   roundUnknown: "round_unknown",
   /** The check can no longer be changed (24 hours passed). */
   checkLocked: "check_locked",
+  /** Answered by the static maintenance site (infra/alwaysdata/maintenance), never by the API. */
+  maintenance: "maintenance",
   internalError: "internal_error",
 } as const;
 export type ApiErrorCode = (typeof apiErrorCodes)[keyof typeof apiErrorCodes];

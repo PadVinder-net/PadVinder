@@ -57,6 +57,11 @@ test("429 without our code is the limit per IP address: too_busy", async () => {
   });
 });
 
+test("503 maintenance maps to maintenance", async () => {
+  stubFetch(() => Response.json({ code: "maintenance", message: "x" }, { status: 503 }));
+  expect(await requestLoginCode("a@example.test")).toEqual({ ok: false, error: "maintenance" });
+});
+
 test("a network failure maps to failed and does not throw", async () => {
   stubFetch(() => {
     throw new TypeError("Failed to fetch");

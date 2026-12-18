@@ -156,6 +156,28 @@ test("without --apply it prints the plan and changes nothing", async () => {
   expect(output.join("\n")).toMatch(/create\s+site\s+staging\.padvinder\.net\/ /);
 });
 
+test("during maintenance --apply refuses before any change, and the plan only warns", async () => {
+  expect(await run(args({ apply: true }))).toBe(0);
+  const site = fake.resources.get("site")![0]!;
+  Object.assign(site, { type: "static", path: "/home/acmecorp/padvinder/staging/maintenance/" });
+  fake.requests.length = 0;
+  calls = [];
+  output = [];
+  const message =
+    "staging is in maintenance: provisioning would end it. Run pnpm infra:services --environment staging --maintenance-off first.";
+
+  expect(await run(args({ apply: true }))).toBe(1);
+  expect(writes()).toEqual([]);
+  expect(calls).toEqual([]);
+  expect(output).toContain(message);
+  expect(site.type).toBe("static");
+
+  output = [];
+  expect(await run(args())).toBe(0);
+  expect(output).toContain(`Warning: ${message}`);
+  expect(output.join("\n")).toMatch(/update\s+site/);
+});
+
 test("plan output never contains the password", async () => {
   expect(await run(args({ apply: true }))).toBe(0);
   fake.resources.get("database")![0]!.locale = `x${password}`;

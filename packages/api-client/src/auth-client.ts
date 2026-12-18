@@ -45,6 +45,8 @@ function toLoginError(failure: AuthFailure): LoginError {
       return "too_many_codes";
     case "TOO_MANY_LOGIN_CODES_TODAY":
       return "too_many_codes_today";
+    case "maintenance":
+      return "maintenance";
     default:
       return failure?.status === 429 ? "too_busy" : "failed";
   }

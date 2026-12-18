@@ -16,7 +16,8 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { AuthGate } from "./auth-gate";
+import { connectionMessage, maintenanceMessage } from "@padvinder/ui";
+import { AuthGate, OFFLINE_COLD_START_TEXT } from "./auth-gate";
 import { readRememberedView, writeRememberedView } from "../screens/map/remembered-view";
 
 const unauthorized = () =>
@@ -152,6 +153,25 @@ test("a server error shows the retry message, not the login screen", async () =>
   ).toBeVisible();
   expect(screen.getByRole("button", { name: "Probeer opnieuw" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Log in bij PadVinder" })).toBeNull();
+});
+
+test("the retry screen shows the maintenance text", async () => {
+  mockFetch({
+    "/api/me": Response.json(
+      {
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "PadVinder is in maintenance.",
+        code: "maintenance",
+      },
+      { status: 503 },
+    ),
+  });
+  renderGate();
+  expect(await screen.findByText(maintenanceMessage)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Probeer opnieuw" })).toBeVisible();
+  expect(screen.queryByText(OFFLINE_COLD_START_TEXT)).toBeNull();
+  expect(screen.queryByText(connectionMessage)).toBeNull();
 });
 
 test("after a failure on the network, the gate tries again when the connection is back", async () => {

@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { RootLayout } from "../../components/root-layout";
+import { reportServerAnswer } from "../../hooks/use-maintenance";
 import { FieldQueueProvider, useFieldQueue } from "./field-queue-provider";
 import { createCheckItem, removeCheckItem, stopRoundItem } from "./field-writes";
 import { KEEP_SENT_DAYS, type SentCopy } from "./queue-item";
@@ -46,6 +47,7 @@ const safetyTestRequired = () =>
   );
 
 afterEach(() => {
+  reportServerAnswer(200, null);
   window.dispatchEvent(new Event("online"));
   captureHandledError.mockReset();
   storeFault.open = null;
@@ -133,6 +135,28 @@ test("a check queued without a connection shows Offline, and is sent when it is 
   act(() => window.dispatchEvent(new Event("online")));
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   expect(queue.items).toEqual([]);
+});
+
+test("a send answered with maintenance shows Onderhoud, and the next answer clears it", async () => {
+  mockFetch({
+    "POST /api/drain-checks": Response.json(
+      {
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "PadVinder is in maintenance.",
+        code: "maintenance",
+      },
+      { status: 503 },
+    ),
+  });
+  renderQueue("account-maintenance");
+  await act(() => queue.enqueue(checkItem("account-maintenance")));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Onderhoud"));
+  expect(screen.getByRole("status")).toHaveTextContent("1 controle nog te versturen");
+
+  mockFetch({ "POST /api/drain-checks": Response.json({}, { status: 201 }) });
+  act(() => window.dispatchEvent(new Event("online")));
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
 });
 
 test("a refused check is listed with its reason and removed after the question", async () => {

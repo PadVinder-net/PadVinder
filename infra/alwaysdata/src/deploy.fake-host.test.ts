@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createAlwaysdataApi, type AlwaysdataApi } from "./api.ts";
 import { deploy, pruneReleases } from "./deploy.ts";
 import { shellQuote } from "./remote.ts";
+import { proxySiteFields } from "./resources.ts";
 import { startFakeAlwaysdata, type FakeAlwaysdata } from "./testing/fake-api.ts";
 import { startFakeHost, type FakeHost } from "./testing/fake-host.ts";
 
@@ -108,6 +109,10 @@ describe.skipIf(!hasTarball)("deploy to the fake host", () => {
       { id: 2, annotation: "padvinder-worker (staging)", is_disabled: true },
       { id: 3, annotation: "padvinder-api (production)", is_disabled: false },
       { id: 4, annotation: "padvinder-worker (production)", is_disabled: false },
+    ]);
+    fake.resources.set("site", [
+      { id: 5, ...proxySiteFields("acmecorp", "staging") },
+      { id: 6, ...proxySiteFields("acmecorp", "production") },
     ]);
     api = createAlwaysdataApi({
       apiKey: "test-key",

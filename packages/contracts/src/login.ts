@@ -14,6 +14,8 @@ export const loginErrors = [
   "too_many_codes_today",
   /** The limit per IP address: many people on one network at once. */
   "too_busy",
+  /** The maintenance site answered instead of the API. */
+  "maintenance",
   "failed",
 ] as const;
 export type LoginError = (typeof loginErrors)[number];
