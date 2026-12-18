@@ -53,6 +53,8 @@ export type Permission =
   | { action: "safetyTest.pass" }
   /** The list of a drain's checks, for the portal: the drain's organization. */
   | { action: "drainCheck.list"; target: OrganizationTarget }
+  /** The list of a route's rounds, for the portal: the route's organization. */
+  | { action: "round.list"; target: OrganizationTarget }
   | { action: "transect.create"; target: WorkingGroupTarget }
   | {
       action: "transect.update";
@@ -118,6 +120,7 @@ export function requiredConfirmation(permission: Permission): "none" | "confirme
     case "drainCheck.change":
     case "safetyTest.pass":
     case "drainCheck.list":
+    case "round.list":
       // Field actions: an admin walking a route needs no passkey, as viewing drains needs none.
       return "none";
     case "contact.view":
@@ -253,7 +256,10 @@ function decideByRoles(
     case "drainCheck.record":
     case "contact.view":
       return fieldRelationTo(actor, permission.target) === "outsider" ? "hidden" : "allowed";
-    case "drainCheck.list": {
+    case "drainCheck.list":
+    case "round.list": {
+      // The maintainer decided on 10 December 2026 (issue #92): a route's rounds, like a drain's
+      // checks, for coordinators and admins only.
       const relation = memberRelationTo(actor, permission.target);
       if (relation === "outsider") return "hidden";
       return relation === "volunteer" ? "forbidden" : "allowed";

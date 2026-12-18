@@ -1,4 +1,4 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import { RouteCrash } from "./layout/crash";
 import { PortalLayout } from "./layout/portal-layout";
 import { RequireAdminRole } from "./layout/require-admin-role";
@@ -116,11 +116,21 @@ const pages: RouteObject[] = [
       </RequireManagesSomething>
     ),
   },
+  // A transect's own address, linked from the lists and maps, opens its first tab, Rondes.
+  { path: "transects/:transectId", element: <Navigate to="rounds" replace /> },
   {
-    path: "transects/:transectId",
+    path: "transects/:transectId/rounds",
     element: (
       <RequireManagesSomething>
-        <TransectPage mode="view" />
+        <TransectPage mode="view" tab="rounds" />
+      </RequireManagesSomething>
+    ),
+  },
+  {
+    path: "transects/:transectId/drains",
+    element: (
+      <RequireManagesSomething>
+        <TransectPage mode="view" tab="drains" />
       </RequireManagesSomething>
     ),
   },

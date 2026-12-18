@@ -5,6 +5,11 @@
     "dist"
   ],
   "type": "module",
+  "exports": {
+    "./testing/login": "./src/testing/login.ts",
+    "./auth/sign-session-cookie": "./src/auth/sign-session-cookie.ts",
+    "./cli/run-admin-command": "./src/cli/run-admin-command.ts"
+  },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local src/main.ts | pino-pretty --singleLine",
     "build": "tsdown",
@@ -13,18 +18,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.29",
+    "@better-auth/passkey": "1.7.30",
     "@fastify/multipart": "^10.1.9",
     "@fastify/static": "^11.0.0",
-    "@fastify/swagger": "^9.9.5",
-    "@sentry/node": "11.21.0",
-    "better-auth": "1.7.29",
+    "@fastify/swagger": "^9.10.0",
+    "@sentry/node": "11.27.0",
+    "better-auth": "1.7.30",
     "drizzle-orm": "1.0.0-rc.6",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.9",
     "fastify-type-provider-zod": "7.0.0",
-    "nodemailer": "^10.6.2",
+    "nodemailer": "^10.6.6",
     "pg": "^8.23.1",
-    "pg-boss": "^12.40.0",
+    "pg-boss": "^12.41.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
@@ -35,11 +40,11 @@
     "@padvinder/mail": "workspace:*",
     "@padvinder/monitoring": "workspace:*",
     "@padvinder/queues": "workspace:*",
-    "@simplewebauthn/server": "14.1.0",
+    "@simplewebauthn/server": "14.2.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.0",
     "pino-pretty": "^13.2.0",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.10",
     "tsx": "^4.23.15",
     "uuid": "^14.0.3"
   }

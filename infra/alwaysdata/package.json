@@ -2,6 +2,11 @@
   "name": "@padvinder/infra-alwaysdata",
   "private": true,
   "type": "module",
+  "exports": {
+    "./remote": "./src/remote.ts",
+    "./config": "./src/config.ts",
+    "./environments": "./src/environments.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },

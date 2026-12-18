@@ -2,6 +2,7 @@ export * from "./access";
 export * from "./add-members";
 export * from "./accounts";
 export * from "./admin";
+export * from "./load-test";
 export * from "./client";
 export * from "./diagnostics";
 export * from "./heartbeats";
@@ -30,6 +31,7 @@ export * from "./drain-checks";
 export * from "./check-status";
 export * from "./check-people";
 export * from "./drain-check-lists";
+export * from "./round-lists";
 export * from "./animal-suggestions";
 export * from "./unique-violation";
 

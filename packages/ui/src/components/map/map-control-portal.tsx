@@ -6,8 +6,14 @@ type Position = "top-left" | "bottom-right";
 
 class PortalControl {
   readonly element = document.createElement("div");
+  readonly className: string | undefined;
+  constructor(className: string | undefined) {
+    this.className = className;
+  }
   onAdd() {
-    this.element.className = "maplibregl-ctrl";
+    this.element.className = this.className
+      ? `maplibregl-ctrl ${this.className}`
+      : "maplibregl-ctrl";
     return this.element;
   }
   onRemove() {
@@ -18,11 +24,14 @@ class PortalControl {
 /** Puts React children in a corner of the map, as a MapLibre control. */
 export function MapControlPortal({
   position,
+  className,
   children,
 }: {
   position: Position;
+  /** Classes of the control's own element, read once when it is added. */
+  className?: string;
   children: ReactNode;
 }) {
-  const control = useControl<PortalControl>(() => new PortalControl(), { position });
+  const control = useControl<PortalControl>(() => new PortalControl(className), { position });
   return createPortal(children, control.element);
 }

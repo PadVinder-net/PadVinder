@@ -73,6 +73,8 @@ export const rounds = pgTable(
     check("rounds_ended_pair_check", setExactlyWhen(isNotNull(table.endedAt), table.endedBy)),
     uniqueIndex("rounds_one_running_key").on(table.userId).where(isNull(table.endedAt)),
     index("rounds_transect_running_idx").on(table.transectId).where(isNull(table.endedAt)),
+    // A route's rounds in the portal, newest first, paged on (`started_at`, `id`).
+    index("rounds_transect_started_idx").on(table.transectId, table.startedAt, table.id),
     index("rounds_last_activity_running_idx").on(table.lastActivityAt).where(isNull(table.endedAt)),
   ],
 );

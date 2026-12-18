@@ -141,7 +141,9 @@ test("Bewaar sends the route once and opens the saved transect with a toast", as
   await user.click(screen.getByRole("button", { name: "Bewaar" }));
 
   expect(await screen.findByText("Traject Rondje Oost is bewaard.")).toBeVisible();
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${created.id}`));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/transects/${created.id}/drains`),
+  );
   expect(requestsTo(requests, "POST", createPath).map((request) => request.body)).toEqual([
     {
       workingGroupId: northGroup.id,
@@ -194,7 +196,7 @@ test("editing sends updatedAt and leaves out an unchanged route", async () => {
   expect(listedIds(onTransectList(1))).toEqual(["VBS-001"]);
   await user.click(screen.getByRole("switch", { name: "Actief" }));
   await user.click(screen.getByRole("button", { name: "Bewaar" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}`));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}/drains`));
   expect(requestsTo(requests, "PATCH", transectPath).map((request) => request.body)).toEqual([
     {
       updatedAt: saved.updatedAt,
@@ -346,7 +348,9 @@ test("Annuleer leaves at once without changes, and asks with changes", async () 
   const first = renderPortal(`/transects/${saved.id}/edit`);
   await editorReady();
   await user.click(screen.getByRole("button", { name: "Annuleer" }));
-  await waitFor(() => expect(first.router.state.location.pathname).toBe(`/transects/${saved.id}`));
+  await waitFor(() =>
+    expect(first.router.state.location.pathname).toBe(`/transects/${saved.id}/drains`),
+  );
   expect(screen.queryByRole("alertdialog")).toBeNull();
 
   await first.router.navigate(`/transects/${saved.id}/edit`);
@@ -366,7 +370,9 @@ test("Annuleer leaves at once without changes, and asks with changes", async () 
   await user.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Gooi weg" }),
   );
-  await waitFor(() => expect(first.router.state.location.pathname).toBe(`/transects/${saved.id}`));
+  await waitFor(() =>
+    expect(first.router.state.location.pathname).toBe(`/transects/${saved.id}/drains`),
+  );
 });
 
 test("a changed draft asks before any other way out, a clean or saved one does not", async () => {
@@ -435,7 +441,7 @@ test("a street network that fails says so, and is no change to the transect", as
   expect(screen.queryByRole("button", { name: "Ongedaan maken" })).toBeNull();
   expect(listedIds(onTransectList(1))).toEqual(["VBS-001"]);
   await user.click(screen.getByRole("button", { name: "Annuleer" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}`));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}/drains`));
 });
 
 test("the map previews the next leg at the pointer, and drops it on leaving and on a click", async () => {
@@ -510,7 +516,7 @@ test("a passkey confirmation sends the save again once, and toasts once", async 
   const modal = await screen.findByRole("dialog", { name: "Bevestig dat jij het bent" });
   await user.click(within(modal).getByRole("button", { name: "Gebruik je toegangssleutel" }));
   expect(await screen.findByText("Traject Rondje Noord is bewaard.")).toBeVisible();
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}`));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/transects/${saved.id}/drains`));
   expect(patches).toBe(2);
   expect(screen.getAllByText("Traject Rondje Noord is bewaard.")).toHaveLength(1);
 });
