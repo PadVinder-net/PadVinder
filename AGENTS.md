@@ -382,7 +382,7 @@ Every change has tests, with no exception for small changes. How to write them: 
 
 Do not assume an answer to these; ask or leave a clear note. Settled: the Zod, Fastify and OpenAPI library, Better Auth with Fastify, the Drizzle line column type, and Oxlint/Oxfmt (Oxlint's `correctness` category as errors; type checking separately through `tsc`).
 
-- Whether pg-boss works reliably on Alwaysdata, and whether four processes fit in 1 GB. It works locally.
+- Whether pg-boss works reliably on Alwaysdata (it works locally), and whether four processes fit in 1 GB. At rest they use about 570 MB, and 100 open apps add about 20 MB; under a burst of drain checks staging's API reached 420 MB, past the 800 MB budget, and kept memory afterwards (#152, #153; "100 volunteers at once" under "Verification" in `infra/alwaysdata/README.md`).
 - Whether the mail queue works on Alwaysdata: the worker sending over Alwaysdata's SMTP, a list of twenty at the pause without landing in spam, and the API's own pg-boss instance ("Mail from the worker" under "Verification" in `infra/alwaysdata/README.md`).
 - Whether Oxfmt sorts Tailwind classes, and whether type-aware linting is worth its cost in CI.
 - Whether Alwaysdata's SMTP delivers well enough; otherwise Lettermint or Brevo.
