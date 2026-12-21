@@ -46,7 +46,7 @@
     "@vitest/browser-playwright": "5.1.2",
     "jsdom": "^31.2.0",
     "playwright": "1.65.2",
-    "storybook": "^10.6.9",
+    "storybook": "^11.0.5",
     "tailwindcss": "^4.3.5",
     "typescript": "7.0.2",
     "vite": "^8.4.2",
