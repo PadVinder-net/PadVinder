@@ -11,7 +11,7 @@
   "dependencies": {
     "@padvinder/contracts": "workspace:*",
     "@padvinder/db": "workspace:*",
-    "nodemailer": "^10.6.6",
+    "nodemailer": "^10.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
